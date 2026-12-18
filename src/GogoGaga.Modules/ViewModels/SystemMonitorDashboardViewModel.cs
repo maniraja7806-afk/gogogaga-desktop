@@ -154,6 +154,11 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
     }
 
     [RelayCommand]
+    public void SetSamplingIntervalMs(int intervalMs)
+    {
+        _sampleTimer.Interval = Math.Clamp(intervalMs, 500, 10000);
+    }
+
     public void SelectGraphMetric(string metric)
     {
         SelectedGraphMetric = metric;

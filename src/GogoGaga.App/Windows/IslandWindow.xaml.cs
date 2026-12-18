@@ -36,6 +36,7 @@ public partial class IslandWindow : Window
     private readonly GogoDropServer _dropServer;
     private readonly DesktopActivityIntegrationService _integrations;
     private readonly GestureRecognitionService _gestures;
+    private readonly PerformanceOptimizationService _optimizer;
 
     private readonly DispatcherTimer _mascotFrameTimer;
     private readonly DispatcherTimer _hudRefreshTimer;
@@ -72,7 +73,8 @@ public partial class IslandWindow : Window
         FileShelfViewModel fileShelfVm,
         GogoDropServer dropServer,
         DesktopActivityIntegrationService integrations,
-        GestureRecognitionService gestures)
+        GestureRecognitionService gestures,
+        PerformanceOptimizationService optimizer)
     {
         InitializeComponent();
         _settings = settings;
@@ -91,6 +93,7 @@ public partial class IslandWindow : Window
         _dropServer = dropServer;
         _integrations = integrations;
         _gestures = gestures;
+        _optimizer = optimizer;
 
         _holdActionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(550) };
         _holdActionTimer.Tick += (_, _) =>
@@ -143,9 +146,15 @@ public partial class IslandWindow : Window
 
         _mascotFrameTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
-            Interval = TimeSpan.FromMilliseconds(22)
+            Interval = TimeSpan.FromMilliseconds(Math.Max(16, 1000 / Math.Max(15, _optimizer.EffectiveMascotFps)))
         };
         _mascotFrameTimer.Tick += OnMascotTick;
+
+        _optimizer.OptimizationUpdated += (_, _) => Dispatcher.InvokeAsync(() =>
+        {
+            _mascotFrameTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(16, 1000 / Math.Max(15, _optimizer.EffectiveMascotFps)));
+            _sysMonitorVm.SetSamplingIntervalMs(_optimizer.EffectiveMonitorIntervalMs);
+        });
 
         _hudRefreshTimer = new DispatcherTimer
         {
@@ -407,9 +416,9 @@ public partial class IslandWindow : Window
         _lastFrameSeconds = now;
         if (dt <= 0) dt = 0.016;
 
-        // Edge Light rendering
-        bool triggerActive = p.EdgeLightTrigger == EdgeLightTrigger.Always
-            || _isExpanded || IsMouseOver || HasActiveLiveActivity();
+        // Edge Light rendering (paused automatically when Battery Saver pauses decorative effects)
+        bool triggerActive = !_optimizer.AreDecorativeEffectsPaused && (p.EdgeLightTrigger == EdgeLightTrigger.Always
+            || _isExpanded || IsMouseOver || HasActiveLiveActivity());
 
         EdgeLightOverlay.IsLightEnabled = p.EdgeLightEnabled && triggerActive;
         if (EdgeLightOverlay.IsLightEnabled)

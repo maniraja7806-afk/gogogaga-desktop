@@ -125,6 +125,18 @@
                                 <TextBlock Text="Edge Gestures" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Battery Saver" ToolTip="Battery &amp; Performance Saver">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🔋" Width="24" FontSize="14" />
+                                <TextBlock Text="Battery Saver" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Cross-Device Clipboard" ToolTip="Cross-Device Clipboard">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="📱" Width="24" FontSize="14" />
+                                <TextBlock Text="Cross-Device Clip" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Clipboard" ToolTip="Clipboard">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="❏" Width="24" FontSize="14" />

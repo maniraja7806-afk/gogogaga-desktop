@@ -56,8 +56,14 @@ public sealed class GogoDropServer : IAsyncDisposable
     public long MaxFileSizeBytes { get; set; } = 500L * 1024 * 1024; // 500 MB default
     public string InboxDirectory { get; set; } = AppPaths.DropInboxDirectory;
 
+    public bool AllowClipboardSync { get; set; }
+    public string SharedClipboardText { get; private set; } = string.Empty;
+    public byte[]? SharedClipboardImagePng { get; private set; }
+
     public event EventHandler? StateChanged;
     public event EventHandler<ActiveTransferProgress>? TransferUpdated;
+    public event EventHandler<(string Kind, string Content, string Peer)>? ClipboardReceived;
+    public event EventHandler<PairedDeviceRecord>? DevicePaired;
 
     public GogoDropServer(IStorageRepository repository, IActivityBus activityBus)
     {
@@ -79,6 +85,18 @@ public sealed class GogoDropServer : IAsyncDisposable
             FileSizeBytes = fi.Length
         };
         _sharedFiles[item.Id] = item;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetClipboardTextForDevices(string text)
+    {
+        SharedClipboardText = text ?? string.Empty;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetClipboardImageForDevices(byte[]? pngBytes)
+    {
+        SharedClipboardImagePng = pngBytes;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -301,6 +319,64 @@ public sealed class GogoDropServer : IAsyncDisposable
             return Results.Ok(new { uploaded = saved });
         });
 
+        app.MapPost("/api/pair", async (HttpContext ctx) =>
+        {
+            string deviceName = ctx.Request.Query["device"].ToString();
+            if (string.IsNullOrWhiteSpace(deviceName))
+                deviceName = $"Mobile ({ctx.Connection.RemoteIpAddress?.ToString() ?? "LAN"})";
+
+            var hashHex = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(SessionToken)));
+            var rec = new PairedDeviceRecord
+            {
+                DeviceName = deviceName.Trim(),
+                TokenHash = hashHex,
+                PairedAtUtc = DateTime.UtcNow,
+                ExpiresAtUtc = ExpiresAtUtc ?? DateTime.UtcNow.AddHours(24),
+                AllowClipboardSync = AllowClipboardSync
+            };
+            await _repository.UpsertPairedDeviceAsync(rec);
+            DevicePaired?.Invoke(this, rec);
+            return Results.Ok(new { rec.Id, rec.DeviceName, rec.ExpiresAtUtc, rec.AllowClipboardSync });
+        });
+
+        app.MapGet("/api/clipboard", () =>
+        {
+            if (!AllowClipboardSync)
+                return Results.Json(new { enabled = false, text = string.Empty, hasImage = false });
+
+            return Results.Ok(new
+            {
+                enabled = true,
+                text = SharedClipboardText,
+                hasImage = SharedClipboardImagePng is { Length: > 0 }
+            });
+        });
+
+        app.MapGet("/api/clipboard/image", () =>
+        {
+            if (!AllowClipboardSync || SharedClipboardImagePng is not { Length: > 0 })
+                return Results.NotFound();
+            return Results.File(SharedClipboardImagePng, "image/png", "clipboard.png");
+        });
+
+        app.MapPost("/api/clipboard", async (HttpContext ctx) =>
+        {
+            if (!AllowClipboardSync)
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
+            var body = await reader.ReadToEndAsync(ctx.RequestAborted);
+            if (string.IsNullOrWhiteSpace(body))
+                return Results.BadRequest("Clipboard text cannot be empty.");
+
+            string kind = Uri.TryCreate(body.Trim(), UriKind.Absolute, out _) ? "Link" : "Text";
+            string peer = ctx.Connection.RemoteIpAddress?.ToString() ?? "Phone";
+            SharedClipboardText = body;
+            ClipboardReceived?.Invoke(this, (kind, body, peer));
+            _activityBus.Publish(new AppActivityEvent("Cross-Device Clipboard", $"Received {kind} from {peer}", MascotExpression.Happy, 2200));
+            return Results.Ok(new { received = true, kind, length = body.Length });
+        });
+
         await app.StartAsync();
         _app = app;
         IsRunning = true;
@@ -411,9 +487,41 @@ public sealed class GogoDropServer : IAsyncDisposable
     <div id="status"></div>
     <h3 style="margin-top: 22px; font-size: 16px;">Files shared from PC</h3>
     <div id="pcFiles">Loading...</div>
+    <h3 style="margin-top: 22px; font-size: 16px;">Cross-Device Clipboard &amp; Pairing</h3>
+    <button class="btn" style="background:#334155;margin-bottom:10px;" onclick="pairThisDevice()">Pair This Phone as Trusted Device</button>
+    <div id="clipPanel" style="display:none;">
+      <textarea id="clipBox" rows="3" style="width:100%;box-sizing:border-box;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:10px;padding:8px;margin-bottom:8px;" placeholder="Paste text or link to send to PC..."></textarea>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" onclick="sendClipboard()">Send to PC Clipboard</button>
+        <button class="btn" style="background:#0f172a;border:1px solid #38bdf8;" onclick="fetchClipboard()">Pull from PC</button>
+      </div>
+    </div>
+    <div id="clipStatus" style="margin-top:8px;font-size:12px;color:#94a3b8;"></div>
   </div>
   <script>
     const token = "{{token}}";
+    async function loadClipboardState() {
+      try {
+        const res = await fetch('/api/clipboard?token=' + encodeURIComponent(token));
+        const data = await res.json();
+        document.getElementById('clipPanel').style.display = data.enabled ? 'block' : 'none';
+        if (data.enabled && data.text) document.getElementById('clipBox').value = data.text;
+        document.getElementById('clipStatus').textContent = data.enabled ? 'Cross-device clipboard active' : 'Clipboard sync disabled on PC (enable explicit consent in GogoGaga).';
+      } catch {}
+    }
+    async function pairThisDevice() {
+      const name = encodeURIComponent(navigator.userAgent.includes('Android') ? 'Android Phone' : navigator.userAgent.includes('iPhone') ? 'iPhone' : 'Mobile Browser');
+      const res = await fetch('/api/pair?token=' + encodeURIComponent(token) + '&device=' + name, { method: 'POST' });
+      document.getElementById('clipStatus').textContent = res.ok ? 'Device paired with GogoGaga!' : 'Pairing failed.';
+    }
+    async function sendClipboard() {
+      const txt = document.getElementById('clipBox').value;
+      const res = await fetch('/api/clipboard?token=' + encodeURIComponent(token), { method: 'POST', body: txt });
+      document.getElementById('clipStatus').textContent = res.ok ? 'Sent to PC clipboard!' : 'Blocked or failed.';
+    }
+    async function fetchClipboard() {
+      await loadClipboardState();
+    }
     async function loadFiles() {
       const res = await fetch('/api/drop/files?token=' + encodeURIComponent(token));
       const files = await res.json();
@@ -443,6 +551,7 @@ public sealed class GogoDropServer : IAsyncDisposable
       xhr.send(fd);
     }
     loadFiles();
+    loadClipboardState();
   </script>
 </body>
 </html>

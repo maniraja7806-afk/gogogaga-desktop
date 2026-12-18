@@ -1,0 +1,65 @@
+<UserControl x:Class="GogoGaga.App.Views.BatterySaverView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Battery &amp; Performance Saver" FontSize="22" FontWeight="Bold" />
+                    <TextBlock Text="Intelligent resource throttling for GogoGaga only — never modifies Windows system power plans."
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Refresh Telemetry" Style="{StaticResource GhostButtonStyle}"
+                        Command="{Binding RefreshStatsCommand}" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <!-- Live Power & Performance KPI Cards -->
+            <UniformGrid Columns="4" Margin="0,0,0,16">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Power Source" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding PowerStateText}" FontSize="15" FontWeight="Bold" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Active Optimizer Mode" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding EffectiveModeText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Mascot Animation Rate" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding MascotFpsText}" FontSize="18" FontWeight="Bold" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding DecorativeEffectsText, StringFormat=Edge FX: {0}}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="App Footprint &amp; Poll" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding MemoryFootprintText}" FontSize="15" FontWeight="Bold" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding MonitorIntervalText, StringFormat=Monitor Interval: {0}}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Mode Selector & Auto Optimization -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Optimization Profile" FontSize="16" FontWeight="Bold" Margin="0,0,0,10" />
+
+                    <DockPanel Margin="0,0,0,12">
+                        <TextBlock Text="Manual Mode:" VerticalAlignment="Center" Width="160" />
+                        <ComboBox ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}" Width="220" HorizontalAlignment="Left" />
+                    </DockPanel>
+
+                    <CheckBox Content="Automatically reduce animation &amp; polling frequency when running on battery"
+                              IsChecked="{Binding AutoOptimizeOnBattery}" Margin="0,4,0,10" />
+
+                    <TextBlock Text="• Performance: 60 FPS mascot eyes, 1000 ms monitor polling, all edge effects active.&#x0a;• Balanced: 45 FPS on AC (30 FPS on battery), adaptive monitor interval.&#x0a;• Battery Saver: 20 FPS mascot eyes, 4000 ms monitor polling, pauses heavy edge animations on battery."
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
