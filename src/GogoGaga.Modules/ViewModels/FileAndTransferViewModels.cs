@@ -21,45 +21,119 @@ public sealed class FileShelfEntryViewModel
     public FileShelfItem Model { get; init; } = new();
     public string FormattedSize => DeveloperToolsEngine.FormatBytes(Model.FileSizeBytes);
     public ImageSource? Icon { get; init; }
+    public bool IsExpired => Model.ExpiresAtUtc.HasValue && Model.ExpiresAtUtc.Value <= DateTime.UtcNow;
+    public bool IsExpiringSoon => Model.ExpiresAtUtc.HasValue && !IsExpired && (Model.ExpiresAtUtc.Value - DateTime.UtcNow).TotalHours <= 2.0;
+    public string ExpirationBadge
+    {
+        get
+        {
+            if (Model.ExpirationPolicy == FileExpirationPolicy.Never || !Model.ExpiresAtUtc.HasValue)
+                return "Persistent";
+            var rem = Model.ExpiresAtUtc.Value - DateTime.UtcNow;
+            if (rem <= TimeSpan.Zero) return "Expired";
+            return rem.TotalHours >= 24 ? $"Exp {rem.TotalDays:F1}d" : $"Exp {Math.Max(1, (int)rem.TotalMinutes)}m";
+        }
+    }
 }
 
 public sealed partial class FileShelfViewModel : ObservableObject
 {
     private readonly IStorageRepository _repository;
     private readonly IActivityBus _activityBus;
+    private readonly GogoDropServer? _dropServer;
+    private List<FileShelfEntryViewModel> _allItems = new();
 
     public ObservableCollection<FileShelfEntryViewModel> Items { get; } = new();
+    public ObservableCollection<string> Collections { get; } = new(["All", "General", "Work", "Media", "Temp"]);
+    public ObservableCollection<string> AssignableCollections { get; } = new(["General", "Work", "Media", "Temp"]);
+    public IReadOnlyList<FileExpirationPolicy> ExpirationPolicies { get; } = Enum.GetValues<FileExpirationPolicy>();
 
     [ObservableProperty] private FileShelfEntryViewModel? _selectedItem;
     [ObservableProperty] private string _previewText = string.Empty;
     [ObservableProperty] private ImageSource? _previewImage;
-    [ObservableProperty] private string _statusMessage = "Drag & drop files here from Windows Explorer.";
+    [ObservableProperty] private string _statusMessage = "Drag & drop files here or onto the floating island to park them.";
+    [ObservableProperty] private string _searchQuery = string.Empty;
+    [ObservableProperty] private string _selectedCollectionFilter = "All";
+    [ObservableProperty] private string _targetCollection = "General";
+    [ObservableProperty] private string _newCollectionName = string.Empty;
+    [ObservableProperty] private FileExpirationPolicy _selectedExpirationPolicy = FileExpirationPolicy.Never;
+    [ObservableProperty] private int _customExpirationHours = 12;
+    [ObservableProperty] private int _expiringSoonCount;
+    [ObservableProperty] private int _expiredCount;
 
-    public FileShelfViewModel(IStorageRepository repository, IActivityBus activityBus)
+    public event EventHandler? OpenDropRequested;
+
+    public FileShelfViewModel(IStorageRepository repository, IActivityBus activityBus, GogoDropServer? dropServer = null)
     {
         _repository = repository;
         _activityBus = activityBus;
+        _dropServer = dropServer;
     }
 
-    partial void OnSelectedItemChanged(FileShelfEntryViewModel? value) => LoadPreview(value);
+    partial void OnSelectedItemChanged(FileShelfEntryViewModel? value)
+    {
+        LoadPreview(value);
+        if (value != null)
+        {
+            TargetCollection = string.IsNullOrWhiteSpace(value.Model.CollectionName) ? "General" : value.Model.CollectionName;
+            SelectedExpirationPolicy = value.Model.ExpirationPolicy;
+        }
+    }
+
+    partial void OnSearchQueryChanged(string value) => ApplyFilter();
+    partial void OnSelectedCollectionFilterChanged(string value) => ApplyFilter();
 
     public async Task LoadAsync()
     {
         var items = await _repository.GetFileShelfItemsAsync();
-        Items.Clear();
+        _allItems.Clear();
+
         foreach (var item in items)
         {
-            Items.Add(new FileShelfEntryViewModel
+            if (!string.IsNullOrWhiteSpace(item.CollectionName))
+            {
+                if (!Collections.Contains(item.CollectionName)) Collections.Add(item.CollectionName);
+                if (!AssignableCollections.Contains(item.CollectionName)) AssignableCollections.Add(item.CollectionName);
+            }
+
+            _allItems.Add(new FileShelfEntryViewModel
             {
                 Model = item,
                 Icon = DesktopWindowHelper.ExtractFileIcon(item.FilePath)
             });
+        }
+
+        ExpiringSoonCount = _allItems.Count(i => i.IsExpiringSoon);
+        ExpiredCount = _allItems.Count(i => i.IsExpired);
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        Items.Clear();
+        var q = SearchQuery?.Trim() ?? string.Empty;
+        foreach (var entry in _allItems)
+        {
+            if (SelectedCollectionFilter != "All" &&
+                !string.Equals(entry.Model.CollectionName, SelectedCollectionFilter, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (!string.IsNullOrEmpty(q) &&
+                !entry.Model.FileName.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !entry.Model.CollectionName.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !entry.Model.Extension.Contains(q, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            Items.Add(entry);
         }
     }
 
     public async Task AddFilesAsync(IEnumerable<string> paths)
     {
         int added = 0;
+        var col = string.IsNullOrWhiteSpace(TargetCollection) ? "General" : TargetCollection.Trim();
+        var expUtc = ComputeExpirationUtc(SelectedExpirationPolicy, CustomExpirationHours);
+
         foreach (var p in paths)
         {
             if (!File.Exists(p)) continue;
@@ -71,19 +145,113 @@ public sealed partial class FileShelfViewModel : ObservableObject
                 Extension = fi.Extension.ToLowerInvariant(),
                 FileSizeBytes = fi.Length,
                 IsMissing = false,
-                AddedAtUtc = DateTime.UtcNow
+                AddedAtUtc = DateTime.UtcNow,
+                CollectionName = col,
+                ExpirationPolicy = SelectedExpirationPolicy,
+                ExpiresAtUtc = expUtc
             };
             await _repository.UpsertFileShelfItemAsync(model);
+            await _repository.UpdateFileShelfMetadataAsync(model.Id, col, SelectedExpirationPolicy, expUtc);
             added++;
         }
 
         if (added > 0)
         {
-            _activityBus.Publish(new AppActivityEvent("File Shelf", $"Parked {added} file(s)", MascotExpression.Happy, 1800));
-            StatusMessage = $"Added {added} file(s) to shelf.";
+            _activityBus.Publish(new AppActivityEvent("File Shelf", $"Parked {added} file(s) in {col}", MascotExpression.Happy, 1800));
+            StatusMessage = $"Parked {added} file(s) into '{col}'. Original files stay untouched on disk.";
             await LoadAsync();
         }
     }
+
+    [RelayCommand]
+    public void CreateCollection()
+    {
+        var name = NewCollectionName?.Trim();
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (!Collections.Contains(name)) Collections.Add(name);
+        if (!AssignableCollections.Contains(name)) AssignableCollections.Add(name);
+        TargetCollection = name;
+        SelectedCollectionFilter = "All";
+        NewCollectionName = string.Empty;
+        StatusMessage = $"Collection '{name}' ready.";
+    }
+
+    [RelayCommand]
+    public async Task ApplyMetadataToSelectedAsync()
+    {
+        if (SelectedItem == null) return;
+        var col = string.IsNullOrWhiteSpace(TargetCollection) ? "General" : TargetCollection.Trim();
+        var expUtc = ComputeExpirationUtc(SelectedExpirationPolicy, CustomExpirationHours);
+        SelectedItem.Model.CollectionName = col;
+        SelectedItem.Model.ExpirationPolicy = SelectedExpirationPolicy;
+        SelectedItem.Model.ExpiresAtUtc = expUtc;
+        await _repository.UpdateFileShelfMetadataAsync(SelectedItem.Model.Id, col, SelectedExpirationPolicy, expUtc);
+        StatusMessage = $"Updated '{SelectedItem.Model.FileName}' -> {col} ({SelectedExpirationPolicy}).";
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task RemoveExpiredEntriesAsync()
+    {
+        var expired = _allItems.Where(i => i.IsExpired).ToList();
+        foreach (var e in expired)
+            await _repository.DeleteFileShelfItemAsync(e.Model.Id);
+        StatusMessage = expired.Count > 0
+            ? $"Removed {expired.Count} expired shelf entry/entries (original disk files untouched)."
+            : "No expired shelf entries found.";
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task RestoreCheckSelectedAsync()
+    {
+        if (SelectedItem == null) return;
+        if (File.Exists(SelectedItem.Model.FilePath))
+        {
+            StatusMessage = $"Original file verified at: {SelectedItem.Model.FilePath}";
+            OpenContainingFolder(SelectedItem);
+        }
+        else
+        {
+            SelectedItem.Model.IsMissing = true;
+            await _repository.UpsertFileShelfItemAsync(SelectedItem.Model);
+            StatusMessage = $"Warning: Original file no longer exists at {SelectedItem.Model.FilePath}";
+            await LoadAsync();
+        }
+    }
+
+    [RelayCommand]
+    public async Task SendSelectedToPhoneAsync()
+    {
+        if (SelectedItem == null || SelectedItem.Model.IsMissing || !File.Exists(SelectedItem.Model.FilePath))
+        {
+            StatusMessage = "Select an existing file first to share via GogoGaga Drop.";
+            return;
+        }
+        if (_dropServer == null)
+        {
+            StatusMessage = "GogoGaga Drop service is unavailable.";
+            return;
+        }
+
+        _dropServer.AddSharedFile(SelectedItem.Model.FilePath);
+        if (!_dropServer.IsRunning)
+            await _dropServer.StartSessionAsync(30);
+
+        StatusMessage = $"Shared '{SelectedItem.Model.FileName}' via GogoGaga Drop ({_dropServer.ShareUrl})";
+        _activityBus.Publish(new AppActivityEvent("Drop", $"Sharing {SelectedItem.Model.FileName}", MascotExpression.Excited, 2200));
+        OpenDropRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    public static DateTime? ComputeExpirationUtc(FileExpirationPolicy policy, int customHours = 12) => policy switch
+    {
+        FileExpirationPolicy.OneHour => DateTime.UtcNow.AddHours(1),
+        FileExpirationPolicy.SixHours => DateTime.UtcNow.AddHours(6),
+        FileExpirationPolicy.TwentyFourHours => DateTime.UtcNow.AddHours(24),
+        FileExpirationPolicy.SevenDays => DateTime.UtcNow.AddDays(7),
+        FileExpirationPolicy.Custom => DateTime.UtcNow.AddHours(Math.Clamp(customHours, 1, 720)),
+        _ => null
+    };
 
     [RelayCommand]
     public async Task RemoveItemAsync(FileShelfEntryViewModel? vm)
@@ -100,6 +268,7 @@ public sealed partial class FileShelfViewModel : ObservableObject
         await _repository.ClearFileShelfAsync();
         PreviewImage = null;
         PreviewText = string.Empty;
+        StatusMessage = "Cleared shelf entries (original files on disk were not deleted).";
         await LoadAsync();
     }
 
@@ -171,7 +340,7 @@ public sealed partial class FileShelfViewModel : ObservableObject
         }
         else
         {
-            PreviewText = $"{vm.Model.FileName}\nSize: {vm.FormattedSize}\nPath: {vm.Model.FilePath}";
+            PreviewText = $"{vm.Model.FileName}\nCollection: {vm.Model.CollectionName}\nExpiration: {vm.ExpirationBadge}\nSize: {vm.FormattedSize}\nPath: {vm.Model.FilePath}";
         }
     }
 }

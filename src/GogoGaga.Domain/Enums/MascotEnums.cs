@@ -123,7 +123,11 @@ public enum NotificationCategory
     Download = 4,
     Music = 5,
     Clipboard = 6,
-    Task = 7
+    Task = 7,
+    Application = 8,
+    Battery = 9,
+    Performance = 10,
+    Calendar = 11
 }
 
 public enum NotchShapePreset

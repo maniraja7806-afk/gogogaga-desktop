@@ -95,6 +95,18 @@
                                 <TextBlock Text="Focus Radar" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notifications" ToolTip="Notifications Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🔔" Width="24" FontSize="14" />
+                                <TextBlock Text="Notifications" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Command Palette" ToolTip="Command Palette (Ctrl+Space)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⌘" Width="24" FontSize="14" />
+                                <TextBlock Text="Command Palette" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Clipboard" ToolTip="Clipboard">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="❏" Width="24" FontSize="14" />

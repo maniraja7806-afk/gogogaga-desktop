@@ -1,0 +1,116 @@
+<UserControl x:Class="GogoGaga.App.Views.NotificationsCenterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Header & Controls -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Smart Notification Center" FontSize="22" FontWeight="Bold" />
+                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="10" Padding="9,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding UnreadCount, StringFormat={}{0} unread}" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Text="Centralized alerts, Do Not Disturb, priority overrides, sound presets and per-app history"
+                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <CheckBox Content="Do Not Disturb" IsChecked="{Binding DoNotDisturb}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding SoundOptions}" SelectedItem="{Binding SelectedSound}" Width="140" Margin="0,0,10,0" />
+                <Button Content="Test Alert" Style="{StaticResource GhostButtonStyle}" Command="{Binding SendTestNotificationCommand}" Margin="0,0,8,0" />
+                <Button Content="Mark All Read" Style="{StaticResource GhostButtonStyle}" Command="{Binding MarkAllReadCommand}" Margin="0,0,8,0" />
+                <Button Content="Clear All" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ClearAllCommand}" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Search & Filter Bar -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12" Margin="0,0,0,14">
+            <DockPanel>
+                <TextBox DockPanel.Dock="Right" Width="240" Style="{StaticResource ModernTextBoxStyle}"
+                         Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Search notifications by title, message or app" />
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,12,0">
+                    <ListBox ItemsSource="{Binding CategoryFilters}" SelectedItem="{Binding SelectedFilter}"
+                             Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="Padding" Value="12,6" />
+                                <Setter Property="Margin" Value="0,0,6,0" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" Background="{DynamicResource SurfaceAltBrush}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                    </ListBox>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Notifications List -->
+        <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding FilteredNotifications}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                <DockPanel>
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                        <Button Content="Read" Style="{StaticResource GhostButtonStyle}" Margin="0,0,6,0"
+                                                Command="{Binding DataContext.MarkReadCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="Delete" Style="{StaticResource GhostButtonStyle}"
+                                                Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="7,2" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding SourceApp}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                                            </Border>
+                                            <Border Background="#1F94A3B8" CornerRadius="6" Padding="7,2" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </Border>
+                                            <Border Background="#29F43F5E" CornerRadius="6" Padding="7,2" Margin="0,0,8,0"
+                                                    Visibility="{Binding IsPriority, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="PRIORITY" FontSize="10.5" FontWeight="Bold" Foreground="#F43F5E" />
+                                            </Border>
+                                            <TextBlock Text="{Binding CreatedAtUtc, StringFormat={}{0:g}}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding Message}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

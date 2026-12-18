@@ -7,23 +7,52 @@
     <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="0,0,0,12">
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
-                <TextBlock Text="File Shelf" FontSize="20" FontWeight="Bold" />
+                <TextBlock Text="Smart File Drop 2.0 — File Shelf" FontSize="22" FontWeight="Bold" />
                 <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button Content="Add Files..." Style="{StaticResource PrimaryButtonStyle}" Click="OnAddFilesClick" Margin="0,0,8,0" />
-                <Button Content="Copy To..." Style="{StaticResource GhostButtonStyle}" Click="OnCopyToClick" Margin="0,0,8,0" />
-                <Button Content="Move To..." Style="{StaticResource GhostButtonStyle}" Click="OnMoveToClick" Margin="0,0,8,0" />
+                <Button Content="Add Files..." Style="{StaticResource PrimaryButtonStyle}" Click="OnAddFilesClick" Margin="0,0,6,0" />
+                <Button Content="Send to Phone" Style="{StaticResource GhostButtonStyle}" Command="{Binding SendSelectedToPhoneCommand}" Margin="0,0,6,0" />
+                <Button Content="Restore Check" Style="{StaticResource GhostButtonStyle}" Command="{Binding RestoreCheckSelectedCommand}" Margin="0,0,6,0" />
+                <Button Content="Copy To..." Style="{StaticResource GhostButtonStyle}" Click="OnCopyToClick" Margin="0,0,6,0" />
+                <Button Content="Move To..." Style="{StaticResource GhostButtonStyle}" Click="OnMoveToClick" Margin="0,0,6,0" />
+                <Button Content="Purge Expired" Style="{StaticResource GhostButtonStyle}" Command="{Binding RemoveExpiredEntriesCommand}" Margin="0,0,6,0" />
                 <Button Content="Clear Shelf" Style="{StaticResource GhostButtonStyle}" Command="{Binding ClearAllCommand}" />
             </StackPanel>
         </DockPanel>
 
-        <Grid Grid.Row="1">
+        <!-- Collections, Expiration & Search Bar -->
+        <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="12" Margin="0,0,0,12">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="Filter:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
+                <ComboBox ItemsSource="{Binding Collections}" SelectedItem="{Binding SelectedCollectionFilter}" Width="115" Margin="0,0,12,0" />
+
+                <TextBlock Text="Search:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
+                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Width="165" Margin="0,0,12,0" />
+
+                <TextBlock Text="Collection:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
+                <ComboBox ItemsSource="{Binding AssignableCollections}" SelectedItem="{Binding TargetCollection}" Width="110" Margin="0,0,8,0" />
+
+                <TextBlock Text="Expiry:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12" />
+                <ComboBox ItemsSource="{Binding ExpirationPolicies}" SelectedItem="{Binding SelectedExpirationPolicy}" Width="125" Margin="0,0,8,0" />
+
+                <Button Content="Apply to Selected" Style="{StaticResource GhostButtonStyle}" Command="{Binding ApplyMetadataToSelectedCommand}" Margin="0,0,12,0" />
+
+                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewCollectionName, UpdateSourceTrigger=PropertyChanged}" Width="110" Margin="0,0,6,0" Tag="New collection..." />
+                <Button Content="+ Collection" Style="{StaticResource GhostButtonStyle}" Command="{Binding CreateCollectionCommand}" Margin="0,0,12,0" />
+
+                <TextBlock Text="{Binding ExpiringSoonCount, StringFormat=Expiring soon: {0}}" FontSize="11.5" Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBlock Text="{Binding ExpiredCount, StringFormat=Expired: {0}}" FontSize="11.5" Foreground="#F43F5E" VerticalAlignment="Center" />
+            </WrapPanel>
+        </Border>
+
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="14" />
@@ -50,8 +79,16 @@
                                     <Image Source="{Binding Icon}" Width="32" Height="32" Margin="0,0,10,0" />
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Model.FileName}" FontWeight="SemiBold" />
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding FormattedSize}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="6,1" Margin="0,0,6,0">
+                                                <TextBlock Text="{Binding Model.CollectionName}" FontSize="10.5" Foreground="{DynamicResource AccentBrush}" />
+                                            </Border>
+                                            <Border Background="#1F94A3B8" CornerRadius="5" Padding="6,1" Margin="0,0,6,0">
+                                                <TextBlock Text="{Binding ExpirationBadge}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding FormattedSize}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="EXPIRED" FontSize="11" Foreground="#F59E0B" FontWeight="Bold" Margin="0,0,6,0"
+                                                       Visibility="{Binding IsExpired, Converter={StaticResource BoolToVis}}" />
                                             <TextBlock Text="MISSING" FontSize="11" Foreground="#F43F5E" FontWeight="Bold"
                                                        Visibility="{Binding Model.IsMissing, Converter={StaticResource BoolToVis}}" />
                                         </StackPanel>
@@ -66,7 +103,7 @@
             <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
                 <StackPanel>
                     <TextBlock Text="File Preview &amp; Drag-Out" FontWeight="Bold" FontSize="15" Margin="0,0,0,8" />
-                    <TextBlock Text="Tip: Drag any parked file from the left list directly into Windows Explorer or another app." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <TextBlock Text="Drag any parked file from the left list into Windows Explorer, or click Send to Phone for instant LAN QR drop." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
                     <Image Source="{Binding PreviewImage}" MaxHeight="240" Stretch="Uniform" Margin="0,0,0,10" />
                     <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
                         <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" />

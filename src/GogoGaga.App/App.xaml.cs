@@ -22,6 +22,7 @@ public partial class App : System.Windows.Application
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private IslandWindow? _islandWindow;
     private DashboardWindow? _dashboardWindow;
+    private CommandPaletteWindow? _paletteWindow;
 
     public IServiceProvider Services => _services!;
 
@@ -74,9 +75,25 @@ public partial class App : System.Windows.Application
         _services.GetRequiredService<MascotReactionService>();
         _services.GetRequiredService<FocusTrackingService>();
         _services.GetRequiredService<ClipboardMonitorService>().Start();
+
+        var paletteService = _services.GetRequiredService<CommandPaletteService>();
+        paletteService.NavigateFeature = route => Dispatcher.Invoke(() => OpenDashboardTab(route));
+        paletteService.StartQuickTimerMinutes = mins => Dispatcher.Invoke(() =>
+        {
+            var tvm = _services.GetRequiredService<TimerProductivityViewModel>();
+            tvm.CountdownMinutes = mins;
+            tvm.SelectMode("Countdown");
+            if (!tvm.IsRunning) tvm.StartPauseCommand.Execute(null);
+        });
+
+        _services.GetRequiredService<FileShelfViewModel>().OpenDropRequested += (_, _) =>
+            Dispatcher.Invoke(() => OpenDashboardTab("GogoGaga Drop"));
+
         var hotkey = _services.GetRequiredService<GlobalHotkeyService>();
         hotkey.HotkeyPressed += (_, _) => Dispatcher.Invoke(ToggleIslandOrDashboard);
+        hotkey.PaletteHotkeyPressed += (_, _) => Dispatcher.Invoke(OpenCommandPalette);
         hotkey.Register(settings.Current.GlobalHotkey);
+        hotkey.RegisterPalette(settings.Current.CommandPaletteHotkey);
 
         CreateTrayIcon();
 
@@ -89,7 +106,8 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IStorageRepository>(_ => new SqliteStorageRepository(AppPaths.DatabasePath));
         services.AddSingleton<ISettingsService, SettingsService>();
         services.AddSingleton<IActivityBus, ActivityBus>();
-        services.AddSingleton<INotificationService, NotificationService>();
+        services.AddSingleton<SmartNotificationService>();
+        services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<SmartNotificationService>());
 
         services.AddSingleton<GlobalHotkeyService>();
         services.AddSingleton<ClipboardMonitorService>();
@@ -109,6 +127,9 @@ public partial class App : System.Windows.Application
         services.AddSingleton<NotchStudioViewModel>();
         services.AddSingleton<SystemMonitorDashboardViewModel>();
         services.AddSingleton<FocusRadarViewModel>();
+        services.AddSingleton<NotificationsCenterViewModel>();
+        services.AddSingleton<CommandPaletteService>();
+        services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<MascotStudioViewModel>();
         services.AddSingleton<ClipboardViewModel>();
         services.AddSingleton<NotesViewModel>();
@@ -131,6 +152,7 @@ public partial class App : System.Windows.Application
 
         services.AddSingleton<IslandWindow>();
         services.AddSingleton<DashboardWindow>();
+        services.AddSingleton<CommandPaletteWindow>();
     }
 
     public void OpenDashboardTab(string? tabName = null)
@@ -159,6 +181,13 @@ public partial class App : System.Windows.Application
         }
         if (!_islandWindow.IsVisible) _islandWindow.Show();
         _islandWindow.ToggleExpandFromHotkey();
+    }
+
+    public async void OpenCommandPalette()
+    {
+        if (_services == null) return;
+        _paletteWindow ??= _services.GetRequiredService<CommandPaletteWindow>();
+        await _paletteWindow.OpenAndFocusAsync();
     }
 
     private void CreateTrayIcon()

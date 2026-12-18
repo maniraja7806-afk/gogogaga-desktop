@@ -3,6 +3,7 @@ using System.Windows;
 using GogoGaga.App.Views;
 using GogoGaga.Core.Interfaces;
 using GogoGaga.Mascot.Engine;
+using GogoGaga.Modules.Services;
 using GogoGaga.Modules.ViewModels;
 using GogoGaga.Windows.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,8 @@ public partial class DashboardWindow : Window
                 "Notch Studio" => new NotchStudioView(_sp.GetRequiredService<NotchStudioViewModel>(), _sp.GetRequiredService<MascotStudioViewModel>()),
                 "Mascot Studio" => new MascotStudioView(_sp.GetRequiredService<MascotStudioViewModel>(), _sp.GetRequiredService<MascotEngineController>()),
                 "Focus Radar" => new FocusRadarView(_sp.GetRequiredService<FocusRadarViewModel>()),
+                "Notifications" => new NotificationsCenterView(_sp.GetRequiredService<NotificationsCenterViewModel>()),
+                "Command Palette" => new CommandPaletteView(_sp.GetRequiredService<CommandPaletteViewModel>()),
                 "System Monitor" => new SystemMonitorView(_sp.GetRequiredService<SystemMonitorDashboardViewModel>()),
                 "Clipboard" => new ClipboardView(_sp.GetRequiredService<ClipboardViewModel>()),
                 "Notes" => new NotesView(_sp.GetRequiredService<NotesViewModel>()),
