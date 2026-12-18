@@ -35,6 +35,7 @@ public sealed class MascotEngineController : IDisposable
 
     public EyeGazePhysics GazePhysics { get; } = new();
     public MascotAnimationState State { get; } = new();
+    public CustomizationProfile? ActiveProfile { get; set; }
     public Func<AppActivityEvent, bool>? EventFilter { get; set; }
 
     public MascotEngineController(IActivityBus activityBus)
@@ -83,8 +84,10 @@ public sealed class MascotEngineController : IDisposable
         double rightEyeCenterX,
         double rightEyeCenterY,
         double cursorX,
-        double cursorY)
+        double cursorY,
+        CustomizationProfile? profileOverride = null)
     {
+        var prof = profileOverride ?? ActiveProfile;
         dtSeconds = Math.Clamp(dtSeconds, 0.001, 0.1);
         _elapsedSeconds += dtSeconds;
 
@@ -118,9 +121,9 @@ public sealed class MascotEngineController : IDisposable
         }
 
         // Blinking state machine
-        UpdateBlinking(dtSeconds, eyePreset, animSpeed);
+        // Realistic blinking & pupil dilation per expression
+        UpdateBlinking(dtSeconds, eyePreset, prof, animSpeed);
 
-        // Pupil dilation per expression
         double desiredPupilScale = State.ActiveExpression switch
         {
             MascotExpression.Surprised or MascotExpression.Excited => 1.28,
@@ -131,20 +134,22 @@ public sealed class MascotEngineController : IDisposable
         };
         State.PupilScale += (desiredPupilScale - State.PupilScale) * Math.Min(1.0, dtSeconds * 10.0);
 
-        // Cursor-following gaze physics
-        GazePhysics.Update(
+        // Realistic natural eye movement physics
+        GazePhysics.UpdateNatural(
             dtSeconds,
+            eyePreset,
+            prof,
             leftEyeCenterX, leftEyeCenterY,
             rightEyeCenterX, rightEyeCenterY,
             cursorX, cursorY,
-            eyePreset.EyeWidth, eyePreset.EyeHeight, eyePreset.IrisSizeRatio,
-            eyePreset.CursorTrackingEnabled, eyePreset.CursorSensitivity,
-            eyePreset.IdleGazeEnabled, animSpeed);
+            State.ActiveExpression);
 
         State.CursorProximity = GazePhysics.CursorProximity;
     }
 
-    private void UpdateBlinking(double dtSeconds, EyePreset eyePreset, double animSpeed)
+    private double _currentBlinkDurationSeconds = 0.165;
+
+    private void UpdateBlinking(double dtSeconds, EyePreset eyePreset, CustomizationProfile? prof, double animSpeed)
     {
         if (State.ActiveExpression == MascotExpression.Happy || State.ActiveExpression == MascotExpression.Playful)
         {
@@ -152,7 +157,25 @@ public sealed class MascotEngineController : IDisposable
             return;
         }
 
-        double baseOpenness = State.ActiveExpression == MascotExpression.Sleepy ? 0.38 : 1.0;
+        double baseOpenness = State.ActiveExpression switch
+        {
+            MascotExpression.Sleepy => 0.38,
+            MascotExpression.Relaxed => 0.90,
+            MascotExpression.Curious => 1.05,
+            MascotExpression.Surprised => 1.12,
+            _ => 1.0
+        };
+
+        if (prof is { BlinkEnabled: false })
+        {
+            _isBlinking = false;
+            _doubleBlinkPending = false;
+            State.BlinkOpenness += (baseOpenness - State.BlinkOpenness) * Math.Min(1.0, dtSeconds * 10.0);
+            return;
+        }
+
+        double baseDurationMs = prof?.BlinkDurationMs ?? 165.0;
+        double doubleProb = prof?.DoubleBlinkProbability ?? 0.18;
 
         if (_doubleBlinkPending && !_isBlinking)
         {
@@ -162,13 +185,14 @@ public sealed class MascotEngineController : IDisposable
                 _doubleBlinkPending = false;
                 _isBlinking = true;
                 _blinkProgress = 0;
+                _currentBlinkDurationSeconds = Math.Clamp(baseDurationMs / 1000.0 * 0.85, 0.06, 0.45);
             }
         }
 
         if (_isBlinking)
         {
-            double blinkSpeed = State.ActiveExpression == MascotExpression.Sleepy ? 3.2 : 6.2 * animSpeed;
-            _blinkProgress += dtSeconds * blinkSpeed;
+            double dur = Math.Max(0.06, _currentBlinkDurationSeconds / Math.Max(0.4, animSpeed));
+            _blinkProgress += dtSeconds / dur;
             if (_blinkProgress >= 1.0)
             {
                 _isBlinking = false;
@@ -177,9 +201,8 @@ public sealed class MascotEngineController : IDisposable
             }
             else
             {
-                // Smooth close-open curve
                 double closeAmount = Math.Sin(_blinkProgress * Math.PI);
-                State.BlinkOpenness = baseOpenness * (1.0 - closeAmount);
+                State.BlinkOpenness = Math.Max(0.02, baseOpenness * (1.0 - closeAmount));
             }
         }
         else
@@ -189,12 +212,24 @@ public sealed class MascotEngineController : IDisposable
             {
                 _isBlinking = true;
                 _blinkProgress = 0;
-                double freq = Math.Clamp(eyePreset.BlinkFrequencySeconds, 1.2, 12.0);
-                _blinkCountdown = freq * (0.65 + _rng.NextDouble() * 0.7);
-                if (_rng.NextDouble() < 0.18)
+                bool isRelaxedLong = State.ActiveExpression is MascotExpression.Sleepy or MascotExpression.Relaxed || _rng.NextDouble() < 0.22;
+                double durFactor = isRelaxedLong ? 1.38 : 1.0;
+                _currentBlinkDurationSeconds = Math.Clamp(baseDurationMs / 1000.0 * durFactor, 0.06, 0.55);
+
+                double freq = Math.Clamp(eyePreset.BlinkFrequencySeconds, 1.2, 14.0);
+                double exprFreqMult = State.ActiveExpression switch
+                {
+                    MascotExpression.Focused => 1.35,
+                    MascotExpression.Surprised => 1.45,
+                    MascotExpression.Sleepy => 0.72,
+                    _ => 1.0
+                };
+                _blinkCountdown = freq * exprFreqMult * (0.62 + _rng.NextDouble() * 0.78);
+
+                if (_rng.NextDouble() < Math.Clamp(doubleProb, 0.0, 0.75))
                 {
                     _doubleBlinkPending = true;
-                    _doubleBlinkDelay = 0.18;
+                    _doubleBlinkDelay = 0.16;
                 }
             }
             else

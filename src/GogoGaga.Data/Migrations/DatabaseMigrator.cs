@@ -40,6 +40,10 @@ public static class DatabaseMigrator
         {
             await ApplyMigrationV2Async(connection);
         }
+        if (currentVersion < 3)
+        {
+            await ApplyMigrationV3Async(connection);
+        }
     }
 
     private static async Task ApplyMigrationV1Async(SqliteConnection connection)
@@ -308,6 +312,40 @@ public static class DatabaseMigrator
             );
 
             INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (2, @now);
+            """;
+
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.Transaction = (SqliteTransaction)tx;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV3Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+
+        var sql = """
+            CREATE TABLE IF NOT EXISTS monitor_positions (
+                monitor_id TEXT PRIMARY KEY,
+                bounds_x REAL NOT NULL,
+                bounds_y REAL NOT NULL,
+                bounds_w REAL NOT NULL,
+                bounds_h REAL NOT NULL,
+                resolution_w INTEGER NOT NULL,
+                resolution_h INTEGER NOT NULL,
+                dpi_scale REAL NOT NULL DEFAULT 1.0,
+                horizontal_x REAL NOT NULL,
+                vertical_y REAL NOT NULL DEFAULT 10.0,
+                horizontal_percent REAL NOT NULL DEFAULT 50.0,
+                updated_at_utc TEXT NOT NULL
+            );
+
+            INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (3, @now);
             """;
 
         await using (var cmd = connection.CreateCommand())

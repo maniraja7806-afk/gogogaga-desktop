@@ -150,4 +150,8 @@ public interface IStorageRepository
     // Mini Widgets
     Task<IReadOnlyList<MiniWidgetConfig>> GetMiniWidgetsAsync();
     Task SaveMiniWidgetsAsync(IEnumerable<MiniWidgetConfig> widgets);
+
+    // Per-Monitor Positioning Persistence
+    Task<IReadOnlyList<MonitorPositionRecord>> GetMonitorPositionsAsync();
+    Task UpsertMonitorPositionAsync(MonitorPositionRecord position);
 }

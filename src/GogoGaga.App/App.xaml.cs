@@ -52,6 +52,7 @@ public partial class App : System.Windows.Application
 
         var settings = _services.GetRequiredService<ISettingsService>();
         await settings.LoadAsync();
+        await _services.GetRequiredService<IslandPositioningService>().InitializeAsync();
 
         ThemeManager.ApplyTheme(settings.Current.ThemeMode, settings.Current.AccentColorHex, settings.Current.IslandTransparency);
         settings.ProfileChanged += (_, p) =>
@@ -104,6 +105,7 @@ public partial class App : System.Windows.Application
         CreateTrayIcon();
 
         _islandWindow = _services.GetRequiredService<IslandWindow>();
+        _islandWindow.ApplyInitialStartupPlacement();
         _islandWindow.Show();
     }
 
@@ -134,6 +136,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<GestureRecognitionService>();
         services.AddSingleton<PerformanceOptimizationService>();
         services.AddSingleton<DevicePairingService>();
+        services.AddSingleton<IslandPositioningService>();
         services.AddSingleton<DesktopSearchService>();
         services.AddSingleton<BackupRestoreService>();
         services.AddSingleton<MiniWidgetService>();
@@ -265,6 +268,7 @@ public partial class App : System.Windows.Application
                 _services.GetRequiredService<ProfileManagementService>().Dispose();
                 _services.GetRequiredService<PerformanceOptimizationService>().Dispose();
                 _services.GetRequiredService<BackupRestoreService>().Dispose();
+                _services.GetRequiredService<IslandPositioningService>().Dispose();
                 _services.GetRequiredService<MascotReactionService>().Dispose();
                 _services.GetRequiredService<WindowsAudioService>().Dispose();
                 _services.GetRequiredService<WorldClockViewModel>().Dispose();

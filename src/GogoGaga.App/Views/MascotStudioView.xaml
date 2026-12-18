@@ -63,6 +63,117 @@
                 </Grid>
             </Border>
 
+            <!-- EYE TRACKING STUDIO & REAL-TIME EYE CALIBRATION -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Natural Eye Tracking Studio &amp; Live Calibration" FontSize="17" FontWeight="Bold" />
+                            <TextBlock Text="Choose a movement personality (Natural, Expressive, Calm, Custom) and calibrate real-time pursuit, saccades, convergence &amp; blinking."
+                                       FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <Button Content="Natural" Style="{StaticResource GhostButtonStyle}" Command="{Binding ApplyEyeMovementPresetCommand}" CommandParameter="{x:Static enums:EyeMovementPreset.Natural}" Margin="0,0,5,0" />
+                            <Button Content="Expressive" Style="{StaticResource GhostButtonStyle}" Command="{Binding ApplyEyeMovementPresetCommand}" CommandParameter="{x:Static enums:EyeMovementPreset.Expressive}" Margin="0,0,5,0" />
+                            <Button Content="Calm" Style="{StaticResource GhostButtonStyle}" Command="{Binding ApplyEyeMovementPresetCommand}" CommandParameter="{x:Static enums:EyeMovementPreset.Calm}" Margin="0,0,8,0" />
+                            <Button Content="Save Tracking" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveEyeTrackingSettingsCommand}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="340" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Large Calibration Preview + Boundary Vector Radar -->
+                        <Border Grid.Column="0" Background="{DynamicResource WindowBgBrush}" CornerRadius="14" Padding="12" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.2">
+                            <StackPanel>
+                                <mascot:GogoMascotControl x:Name="CalibrationMascot" Width="300" Height="130" ScaleMultiplier="1.85" />
+                                <Canvas Width="210" Height="90" HorizontalAlignment="Center" Margin="0,6,0,4">
+                                    <Ellipse Canvas.Left="27" Canvas.Top="17" Width="56" Height="56" Stroke="#38BDF8" StrokeThickness="1.2" StrokeDashArray="3,2" />
+                                    <Ellipse Canvas.Left="127" Canvas.Top="17" Width="56" Height="56" Stroke="#38BDF8" StrokeThickness="1.2" StrokeDashArray="3,2" />
+                                    <Line x:Name="CalibGazeRay" X1="105" Y1="45" X2="105" Y2="45" Stroke="#F59E0B" StrokeThickness="2" />
+                                    <Ellipse x:Name="CalibLeftDot" Width="10" Height="10" Fill="#A855F7" Canvas.Left="50" Canvas.Top="40" />
+                                    <Ellipse x:Name="CalibRightDot" Width="10" Height="10" Fill="#A855F7" Canvas.Left="150" Canvas.Top="40" />
+                                </Canvas>
+                                <TextBlock Text="{Binding CalibrationCursorText}" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding CalibrationLeftPupilText}" FontSize="11" FontFamily="Consolas" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding CalibrationRightPupilText}" FontSize="11" FontFamily="Consolas" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding CalibrationGazeVectorText}" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding CalibrationBoundaryText}" FontSize="10.5" FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- All Eye Tracking Studio Controls -->
+                        <StackPanel Grid.Column="2">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <CheckBox Content="Cursor Tracking ON" IsChecked="{Binding ActiveEyePreset.CursorTrackingEnabled}" Margin="0,0,16,0" />
+                                <CheckBox Content="Realistic Blinking ON" IsChecked="{Binding BlinkEnabled}" Margin="0,0,16,0" />
+                                <CheckBox Content="Natural Idle Gaze ON" IsChecked="{Binding ActiveEyePreset.IdleGazeEnabled}" Margin="0,0,16,0" />
+                                <TextBlock Text="{Binding SelectedEyeMovementPreset, StringFormat=Preset: {0}}" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+
+                            <UniformGrid Columns="3">
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding ActiveEyePreset.CursorSensitivity, StringFormat=Tracking Sensitivity: {0:0.00}x}" FontSize="11.5" />
+                                    <Slider Minimum="0.2" Maximum="2.5" Value="{Binding ActiveEyePreset.CursorSensitivity}" ValueChanged="OnSliderChanged" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding EyeTrackingSpeed, StringFormat=Tracking Speed: {0:0.00}x}" FontSize="11.5" />
+                                    <Slider Minimum="0.3" Maximum="2.5" Value="{Binding EyeTrackingSpeed}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock Text="{Binding EyeSmoothness, StringFormat=Smoothness: {0:0.00}}" FontSize="11.5" />
+                                    <Slider Minimum="0.1" Maximum="1.0" Value="{Binding EyeSmoothness}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding SaccadeIntensity, StringFormat=Saccade Intensity: {0:0.00}}" FontSize="11.5" />
+                                    <Slider Minimum="0.0" Maximum="1.5" Value="{Binding SaccadeIntensity}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding AnticipationStrength, StringFormat=Anticipation Strength: {0:0.00}}" FontSize="11.5" />
+                                    <Slider Minimum="0.0" Maximum="1.0" Value="{Binding AnticipationStrength}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock Text="{Binding MicroMovementIntensity, StringFormat=Micro-Movements: {0:0.00}}" FontSize="11.5" />
+                                    <Slider Minimum="0.0" Maximum="1.0" Value="{Binding MicroMovementIntensity}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding IdleGazeFrequency, StringFormat=Idle Gaze Freq: {0:0.00}x}" FontSize="11.5" />
+                                    <Slider Minimum="0.2" Maximum="2.5" Value="{Binding IdleGazeFrequency}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding ActiveEyePreset.BlinkFrequencySeconds, StringFormat=Blink Interval: {0:0.0}s}" FontSize="11.5" />
+                                    <Slider Minimum="1.2" Maximum="12.0" Value="{Binding ActiveEyePreset.BlinkFrequencySeconds}" ValueChanged="OnSliderChanged" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock Text="{Binding BlinkDurationMs, StringFormat=Blink Duration: {0:0} ms}" FontSize="11.5" />
+                                    <Slider Minimum="70" Maximum="400" Value="{Binding BlinkDurationMs}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding DoubleBlinkProbability, StringFormat=Double-Blink Prob: {0:P0}}" FontSize="11.5" />
+                                    <Slider Minimum="0.0" Maximum="0.7" Value="{Binding DoubleBlinkProbability}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,6">
+                                    <TextBlock Text="{Binding ConvergenceStrength, StringFormat=Convergence: {0:0.00}}" FontSize="11.5" />
+                                    <Slider Minimum="0.0" Maximum="1.5" Value="{Binding ConvergenceStrength}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock Text="{Binding PupilMovementRange, StringFormat=Pupil Range: {0:0.00}x}" FontSize="11.5" />
+                                    <Slider Minimum="0.3" Maximum="1.25" Value="{Binding PupilMovementRange}" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="{Binding NaturalMovementIntensity, StringFormat=Natural Motion Intensity: {0:0.00}}" FontSize="11.5" />
+                                    <Slider Minimum="0.0" Maximum="1.5" Value="{Binding NaturalMovementIntensity}" />
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- TWO-COLUMN ANIMATED EYE DESIGN PREVIEW CARDS -->
             <TextBlock Text="Eye Design Collection (14 Animated Styles)" FontSize="17" FontWeight="Bold" Margin="0,0,0,10" />
             <ItemsControl x:Name="EyeCardsControl" ItemsSource="{Binding EyeCards}" Margin="0,0,0,18">

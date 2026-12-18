@@ -23,6 +23,7 @@
                 BorderThickness="1.1"
                 CornerRadius="22"
                 MouseLeftButtonDown="OnShellMouseDown"
+                MouseMove="OnShellMouseMove"
                 MouseLeftButtonUp="OnShellMouseUp">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity="0.50" Color="#000000" />
@@ -31,6 +32,20 @@
             <Grid>
                 <!-- Animated Edge Light Overlay -->
                 <controls:NotchEdgeLightControl x:Name="EdgeLightOverlay" Panel.ZIndex="10" />
+
+                <!-- Subtle Positioning & Snap Drag Overlay -->
+                <Border x:Name="DragPositionBadge"
+                        Panel.ZIndex="25"
+                        Visibility="Collapsed"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="#D80F172A"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="10,4">
+                    <TextBlock x:Name="DragPositionBadgeText" Text="↔ 50%" FontSize="11.5" FontWeight="SemiBold" Foreground="#F8FAFC" />
+                </Border>
 
                 <!-- MINIMAL BAR MODE INDICATOR -->
                 <Border x:Name="MinimalBarView" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"

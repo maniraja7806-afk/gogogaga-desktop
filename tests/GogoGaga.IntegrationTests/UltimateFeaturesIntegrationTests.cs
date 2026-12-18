@@ -13,6 +13,7 @@ using Xunit;
 
 namespace GogoGaga.IntegrationTests;
 
+[Collection("LocalDropHttp")]
 public sealed class UltimateFeaturesIntegrationTests : IDisposable
 {
     private readonly string _tempDir;

@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
+using System.Windows.Media;
 using GogoGaga.Core.Events;
 using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
@@ -18,10 +18,12 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
 {
     private readonly MascotStudioViewModel _vm;
     private readonly MascotEngineController _controller;
-    private readonly DispatcherTimer _previewTimer;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly List<(GogoMascotControl Control, MascotEngineController Engine)> _cardPreviews = new();
     private double _lastSec;
+    private double _lastCursorPollSec;
+    private System.Windows.Point _cachedCursor;
+    private bool _isRenderingAttached;
 
     public MascotStudioView(MascotStudioViewModel vm, MascotEngineController controller)
     {
@@ -31,47 +33,101 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
         DataContext = vm;
 
         LivePreviewMascot.Controller = _controller;
-
-        _previewTimer = new DispatcherTimer(DispatcherPriority.Render)
-        {
-            Interval = TimeSpan.FromMilliseconds(28)
-        };
-        _previewTimer.Tick += OnPreviewTick;
+        CalibrationMascot.Controller = _controller;
 
         Loaded += (_, _) =>
         {
             LivePreviewMascot.EyePreset = _vm.ActiveEyePreset;
             LivePreviewMascot.MascotPreset = _vm.ActiveMascotPreset;
-            _previewTimer.Start();
+            CalibrationMascot.EyePreset = _vm.ActiveEyePreset;
+            CalibrationMascot.MascotPreset = _vm.ActiveMascotPreset;
+            if (!_isRenderingAttached)
+            {
+                CompositionTarget.Rendering += OnCompositionRendering;
+                _isRenderingAttached = true;
+            }
         };
-        Unloaded += (_, _) => _previewTimer.Stop();
+        Unloaded += (_, _) =>
+        {
+            if (_isRenderingAttached)
+            {
+                CompositionTarget.Rendering -= OnCompositionRendering;
+                _isRenderingAttached = false;
+            }
+        };
     }
 
-    private void OnPreviewTick(object? sender, EventArgs e)
+    private void OnCompositionRendering(object? sender, EventArgs e)
     {
         double now = _clock.Elapsed.TotalSeconds;
         double dt = now - _lastSec;
+        if (dt < 0.015) return; // Cap up to ~60 FPS cleanly
         _lastSec = now;
-        if (dt <= 0) dt = 0.016;
+        if (dt > 0.1) dt = 0.016;
 
-        var cursor = DesktopWindowHelper.GetCursorScreenPosition();
+        // Throttle Win32 GetCursorPos calls cleanly
+        double pollIntervalSec = Math.Clamp(_vm.CurrentSettingsSnapshot.CursorPollIntervalMs, 12, 60) / 1000.0;
+        if (now - _lastCursorPollSec >= pollIntervalSec)
+        {
+            _cachedCursor = DesktopWindowHelper.GetCursorScreenPosition();
+            _lastCursorPollSec = now;
+        }
+        var cursor = _cachedCursor;
 
-        // Main live preview
-        var (l, r) = LivePreviewMascot.GetEyeCentersScreen();
-        _controller.Step(dt, _vm.ActiveEyePreset, l.X, l.Y, r.X, r.Y, cursor.X, cursor.Y);
+        // Main live preview + Real-Time Calibration Preview
+        var targetControl = CalibrationMascot.IsVisible ? CalibrationMascot : LivePreviewMascot;
+        var (l, r) = targetControl.GetEyeCentersScreen();
+        var snap = _vm.CurrentSettingsSnapshot;
+        _controller.ActiveProfile = snap;
+        _controller.Step(dt, _vm.ActiveEyePreset, l.X, l.Y, r.X, r.Y, cursor.X, cursor.Y, snap);
+
         LivePreviewMascot.EyePreset = _vm.ActiveEyePreset;
         LivePreviewMascot.MascotPreset = _vm.ActiveMascotPreset;
         LivePreviewMascot.Visibility = _vm.EyesEnabled ? Visibility.Visible : Visibility.Collapsed;
         LivePreviewMascot.InvalidateAnimationFrame();
 
-        // All 14 live animated eye cards stepped efficiently on one shared timer
+        CalibrationMascot.EyePreset = _vm.ActiveEyePreset;
+        CalibrationMascot.MascotPreset = _vm.ActiveMascotPreset;
+        CalibrationMascot.InvalidateAnimationFrame();
+        UpdateCalibrationVisualizer(cursor);
+
+        // All 14 live animated eye cards stepped efficiently inside the same frame pass
         foreach (var (ctrl, eng) in _cardPreviews)
         {
             var preset = ctrl.EyePreset ?? _vm.ActiveEyePreset;
             var (cl, cr) = ctrl.GetEyeCentersScreen();
-            eng.Step(dt, preset, cl.X, cl.Y, cr.X, cr.Y, cursor.X, cursor.Y);
+            eng.Step(dt, preset, cl.X, cl.Y, cr.X, cr.Y, cursor.X, cursor.Y, snap);
             ctrl.InvalidateAnimationFrame();
         }
+    }
+
+    private void UpdateCalibrationVisualizer(System.Windows.Point cursor)
+    {
+        var eng = _controller.GazePhysics.Engine;
+        _vm.CalibrationCursorText = $"Cursor: ({cursor.X:0}, {cursor.Y:0})  Speed: {eng.CursorSpeedPxPerSec:0} px/s";
+        _vm.CalibrationLeftPupilText = $"Left Pupil: ({eng.LeftPupilOffsetX:0.0}, {eng.LeftPupilOffsetY:0.0})";
+        _vm.CalibrationRightPupilText = $"Right Pupil: ({eng.RightPupilOffsetX:0.0}, {eng.RightPupilOffsetY:0.0})";
+        _vm.CalibrationGazeVectorText = $"Gaze Dir: ({eng.GazeDirectionX:0.00}, {eng.GazeDirectionY:0.00}) • Conv: {eng.ConvergenceAmount * 100:0}% {(eng.IsSaccading ? "• SACCADE" : "• FIXATION")}";
+        _vm.CalibrationBoundaryText = $"Max Travel: ±{eng.AllowedRadiusX:0.0} x ±{eng.AllowedRadiusY:0.0} px";
+
+        // Update 2D Canvas dots inside CalibrationCanvas
+        double rx = Math.Max(1.0, eng.AllowedRadiusX);
+        double ry = Math.Max(1.0, eng.AllowedRadiusY);
+        double boxR = 26.0;
+        double lxPos = 55 + (eng.LeftPupilOffsetX / rx) * boxR;
+        double lyPos = 45 + (eng.LeftPupilOffsetY / ry) * boxR;
+        double rxPos = 155 + (eng.RightPupilOffsetX / rx) * boxR;
+        double ryPos = 45 + (eng.RightPupilOffsetY / ry) * boxR;
+
+        Canvas.SetLeft(CalibLeftDot, lxPos - 5);
+        Canvas.SetTop(CalibLeftDot, lyPos - 5);
+        Canvas.SetLeft(CalibRightDot, rxPos - 5);
+        Canvas.SetTop(CalibRightDot, ryPos - 5);
+
+        CalibGazeRay.X1 = 105;
+        CalibGazeRay.Y1 = 45;
+        CalibGazeRay.X2 = 105 + eng.GazeDirectionX * 36;
+        CalibGazeRay.Y2 = 45 + eng.GazeDirectionY * 36;
     }
 
     private void OnCardMascotLoaded(object sender, RoutedEventArgs e)

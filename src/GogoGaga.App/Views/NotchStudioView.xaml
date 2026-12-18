@@ -41,7 +41,7 @@
                     </DockPanel>
 
                     <Border Background="#07090F" CornerRadius="14" Height="116" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1">
-                        <Grid>
+                        <Grid x:Name="PreviewCanvasGrid">
                             <Border x:Name="PreviewNotchPill"
                                     Width="220" Height="44"
                                     Background="#05060A"
@@ -141,6 +141,81 @@
                             <Slider Minimum="0.7" Maximum="1.4" Value="{Binding Draft.NotchScale}" ValueChanged="OnSliderChanged" />
                         </StackPanel>
                     </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- 1B. DISPLAY & POSITION -> HORIZONTAL POSITION & MULTI-MONITOR -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Display &amp; Position — Free Horizontal Positioning" FontSize="17" FontWeight="Bold" />
+                            <TextBlock Text="Place the floating island anywhere horizontally (or drag directly on desktop). Remembered permanently per monitor across restarts &amp; sleep."
+                                       FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <CheckBox Content="Drag-to-Position" IsChecked="{Binding Draft.DragToPositionEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,12,0" />
+                            <CheckBox Content="Lock Position" IsChecked="{Binding Draft.IsPositionLocked}" Click="OnToggleOrFieldChanged" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="{Binding HorizontalPositionPercent, StringFormat=Horizontal Position: {0:0.0}% (0% Far Left • 50% Centre • 100% Far Right)}" FontWeight="SemiBold" FontSize="12.5" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentXCoordinate, StringFormat=Screen X: {0:0} px}" FontSize="12" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                            </DockPanel>
+                            <Slider Minimum="0" Maximum="100" TickFrequency="1" Value="{Binding HorizontalPositionPercent}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button Content="Far Left" Style="{StaticResource GhostButtonStyle}" Command="{Binding AlignHorizontalCommand}" CommandParameter="0" Margin="0,0,5,0" Padding="9,6" />
+                            <Button Content="Left" Style="{StaticResource GhostButtonStyle}" Command="{Binding AlignHorizontalCommand}" CommandParameter="25" Margin="0,0,5,0" Padding="9,6" />
+                            <Button Content="Centre" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AlignHorizontalCommand}" CommandParameter="50" Margin="0,0,5,0" Padding="11,6" />
+                            <Button Content="Right" Style="{StaticResource GhostButtonStyle}" Command="{Binding AlignHorizontalCommand}" CommandParameter="75" Margin="0,0,5,0" Padding="9,6" />
+                            <Button Content="Far Right" Style="{StaticResource GhostButtonStyle}" Command="{Binding AlignHorizontalCommand}" CommandParameter="100" Margin="0,0,5,0" Padding="9,6" />
+                            <Button Content="Reset" Style="{StaticResource GhostButtonStyle}" Command="{Binding ResetHorizontalPositionCommand}" Padding="9,6" />
+                        </StackPanel>
+                    </Grid>
+
+                    <UniformGrid Columns="4" Margin="0,4,0,8">
+                        <StackPanel Margin="0,0,10,0">
+                            <CheckBox Content="Smart Edge &amp; Centre Snapping" IsChecked="{Binding Draft.SnapToPositionEnabled}" Click="OnToggleOrFieldChanged" Margin="0,18,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Snap Strength" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding SnapStrengths}" SelectedItem="{Binding Draft.SnapStrength}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="{Binding Draft.SnapThresholdPx, StringFormat=Snap Threshold: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="6" Maximum="56" Value="{Binding Draft.SnapThresholdPx}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Target Display" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}" DisplayMemberPath="DisplayLabel" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <ItemsControl ItemsSource="{Binding SavedMonitorPositions}" Margin="0,4,0,0">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8" Padding="9,5" Margin="0,0,8,4">
+                                    <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
+                                        <Run Text="{Binding MonitorId}" FontWeight="SemiBold" />
+                                        <Run Text=" • " /><Run Text="{Binding ResolutionWidth}" /><Run Text="x" /><Run Text="{Binding ResolutionHeight}" />
+                                        <Run Text=" • DPI " /><Run Text="{Binding DpiScale, StringFormat={}{0:0.00}x}" />
+                                        <Run Text=" • Saved " /><Run Text="{Binding HorizontalPercent, StringFormat={}{0:0.0}%}" />
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
 

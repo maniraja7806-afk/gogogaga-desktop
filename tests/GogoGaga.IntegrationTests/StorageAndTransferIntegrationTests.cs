@@ -108,6 +108,7 @@ public sealed class SqliteStorageIntegrationTests : IDisposable
     }
 }
 
+[Collection("LocalDropHttp")]
 public sealed class GogoDropServerIntegrationTests : IAsyncLifetime
 {
     private readonly string _tempDir;

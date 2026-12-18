@@ -66,6 +66,12 @@ public partial class NotchStudioView : System.Windows.Controls.UserControl
         PreviewEdgeLight.CornerRadiusValue = cr;
         PreviewMascot.Visibility = p.EyesEnabled && previewH >= 24 ? Visibility.Visible : Visibility.Collapsed;
         PreviewMascot.EyePreset = _mascotVm.ActiveEyePreset;
+
+        // Reflect HorizontalPositionPercent inside the preview container
+        double containerW = PreviewCanvasGrid.ActualWidth > 40 ? PreviewCanvasGrid.ActualWidth : 640;
+        double maxOffset = Math.Max(0, (containerW - previewW) * 0.5 - 12);
+        double frac = (Math.Clamp(p.HorizontalPositionPercent, 0, 100) - 50.0) / 50.0;
+        PreviewNotchPill.RenderTransform = new TranslateTransform(frac * maxOffset, 0);
     }
 
     private void OnPreviewTick(object? sender, EventArgs e)

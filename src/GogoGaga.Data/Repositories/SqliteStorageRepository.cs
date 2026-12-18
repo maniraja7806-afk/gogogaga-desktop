@@ -1426,6 +1426,77 @@ public sealed class SqliteStorageRepository : IStorageRepository
         return list;
     }
 
+    // Per-Monitor Positioning Persistence
+    public async Task<IReadOnlyList<MonitorPositionRecord>> GetMonitorPositionsAsync()
+    {
+        var list = new List<MonitorPositionRecord>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT monitor_id, bounds_x, bounds_y, bounds_w, bounds_h,
+                   resolution_w, resolution_h, dpi_scale,
+                   horizontal_x, vertical_y, horizontal_percent, updated_at_utc
+            FROM monitor_positions;
+            """;
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new MonitorPositionRecord
+            {
+                MonitorId = r.GetString(0),
+                BoundsX = r.GetDouble(1),
+                BoundsY = r.GetDouble(2),
+                BoundsWidth = r.GetDouble(3),
+                BoundsHeight = r.GetDouble(4),
+                ResolutionWidth = r.GetInt32(5),
+                ResolutionHeight = r.GetInt32(6),
+                DpiScale = r.GetDouble(7),
+                HorizontalX = r.GetDouble(8),
+                VerticalY = r.GetDouble(9),
+                HorizontalPercent = r.GetDouble(10),
+                UpdatedAtUtc = DateTime.Parse(r.GetString(11)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task UpsertMonitorPositionAsync(MonitorPositionRecord position)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO monitor_positions(
+                monitor_id, bounds_x, bounds_y, bounds_w, bounds_h,
+                resolution_w, resolution_h, dpi_scale,
+                horizontal_x, vertical_y, horizontal_percent, updated_at_utc)
+            VALUES (@id, @bx, @by, @bw, @bh, @rw, @rh, @dpi, @hx, @vy, @pct, @dt)
+            ON CONFLICT(monitor_id) DO UPDATE SET
+                bounds_x = excluded.bounds_x,
+                bounds_y = excluded.bounds_y,
+                bounds_w = excluded.bounds_w,
+                bounds_h = excluded.bounds_h,
+                resolution_w = excluded.resolution_w,
+                resolution_h = excluded.resolution_h,
+                dpi_scale = excluded.dpi_scale,
+                horizontal_x = excluded.horizontal_x,
+                vertical_y = excluded.vertical_y,
+                horizontal_percent = excluded.horizontal_percent,
+                updated_at_utc = excluded.updated_at_utc;
+            """,
+            ("@id", position.MonitorId),
+            ("@bx", position.BoundsX),
+            ("@by", position.BoundsY),
+            ("@bw", position.BoundsWidth),
+            ("@bh", position.BoundsHeight),
+            ("@rw", position.ResolutionWidth),
+            ("@rh", position.ResolutionHeight),
+            ("@dpi", position.DpiScale),
+            ("@hx", position.HorizontalX),
+            ("@vy", position.VerticalY),
+            ("@pct", position.HorizontalPercent),
+            ("@dt", position.UpdatedAtUtc.ToString("O")));
+    }
+
     public async Task SaveMiniWidgetsAsync(IEnumerable<MiniWidgetConfig> widgets)
     {
         await using var conn = await OpenAsync();

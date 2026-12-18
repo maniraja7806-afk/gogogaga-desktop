@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using GogoGaga.Core.Interfaces;
 using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
+using GogoGaga.Modules.Services;
 using GogoGaga.Windows.Interop;
 
 namespace GogoGaga.Modules.ViewModels;
@@ -12,11 +13,15 @@ public sealed record EdgeLightColorSwatch(string Name, string Hex);
 public sealed partial class NotchStudioViewModel : ObservableObject
 {
     private readonly ISettingsService _settings;
+    private readonly IslandPositioningService? _positioning;
 
     [ObservableProperty] private CustomizationProfile _draft = new();
     [ObservableProperty] private bool _hasUnsavedChanges;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private int _edgeLightIntensityPercent = 75;
+    [ObservableProperty] private double _horizontalPositionPercent = 50.0;
+    [ObservableProperty] private double _currentXCoordinate;
+    [ObservableProperty] private MonitorDescriptor? _selectedMonitor;
 
     public IReadOnlyList<NotchShapePreset> Shapes { get; } = Enum.GetValues<NotchShapePreset>();
     public IReadOnlyList<NotchRestingLayout> RestingLayouts { get; } = Enum.GetValues<NotchRestingLayout>();
@@ -28,7 +33,9 @@ public sealed partial class NotchStudioViewModel : ObservableObject
     public IReadOnlyList<EdgeLightSpeed> EdgeSpeeds { get; } = Enum.GetValues<EdgeLightSpeed>();
     public IReadOnlyList<EdgeLightTrigger> EdgeTriggers { get; } = Enum.GetValues<EdgeLightTrigger>();
     public IReadOnlyList<IslandMonitorLayout> MonitorLayouts { get; } = Enum.GetValues<IslandMonitorLayout>();
+    public IReadOnlyList<SnapStrength> SnapStrengths { get; } = Enum.GetValues<SnapStrength>();
     public IReadOnlyList<MonitorDescriptor> Monitors { get; private set; } = DesktopWindowHelper.GetMonitors();
+    public IReadOnlyList<MonitorPositionRecord> SavedMonitorPositions => _positioning?.SavedMonitorPositions ?? [];
 
     public IReadOnlyList<EdgeLightColorSwatch> EdgeColorSwatches { get; } =
     [
@@ -45,9 +52,10 @@ public sealed partial class NotchStudioViewModel : ObservableObject
 
     public event EventHandler<CustomizationProfile>? LivePreviewRequested;
 
-    public NotchStudioViewModel(ISettingsService settings)
+    public NotchStudioViewModel(ISettingsService settings, IslandPositioningService? positioning = null)
     {
         _settings = settings;
+        _positioning = positioning;
     }
 
     public void LoadFromSettings()
@@ -55,9 +63,79 @@ public sealed partial class NotchStudioViewModel : ObservableObject
         Monitors = DesktopWindowHelper.GetMonitors();
         Draft = _settings.Current.Clone();
         EdgeLightIntensityPercent = (int)Math.Round(Draft.EdgeLightIntensity * 100);
+        HorizontalPositionPercent = Math.Clamp(Draft.HorizontalPositionPercent, 0, 100);
+        SelectedMonitor = Monitors.FirstOrDefault(m => string.Equals(m.DeviceName, Draft.SelectedMonitorId, StringComparison.OrdinalIgnoreCase))
+            ?? Monitors.ElementAtOrDefault(Math.Clamp(Draft.MonitorIndex, 0, Math.Max(0, Monitors.Count - 1)))
+            ?? Monitors.FirstOrDefault();
+        UpdateComputedCoordinate();
         HasUnsavedChanges = false;
         StatusMessage = string.Empty;
         LivePreviewRequested?.Invoke(this, Draft);
+    }
+
+    partial void OnHorizontalPositionPercentChanged(double value)
+    {
+        if (Draft == null) return;
+        double clamped = Math.Clamp(value, 0.0, 100.0);
+        if (Math.Abs(Draft.HorizontalPositionPercent - clamped) < 0.01)
+        {
+            UpdateComputedCoordinate();
+            return;
+        }
+        Draft.HorizontalPositionPercent = clamped;
+        UpdateComputedCoordinate();
+        PersistMonitorPlacementSnapshot();
+        MarkChangedAndApplyLive();
+    }
+
+    partial void OnSelectedMonitorChanged(MonitorDescriptor? value)
+    {
+        if (value == null || Draft == null) return;
+        if (string.Equals(Draft.SelectedMonitorId, value.DeviceName, StringComparison.OrdinalIgnoreCase)) return;
+        Draft.SelectedMonitorId = value.DeviceName;
+        Draft.MonitorIndex = value.Index;
+        UpdateComputedCoordinate();
+        PersistMonitorPlacementSnapshot();
+        MarkChangedAndApplyLive();
+    }
+
+    [RelayCommand]
+    public void AlignHorizontal(string percentText)
+    {
+        if (!double.TryParse(percentText, out var pct)) pct = 50.0;
+        HorizontalPositionPercent = Math.Clamp(pct, 0.0, 100.0);
+        StatusMessage = $"Aligned island horizontally to {HorizontalPositionPercent:0}%.";
+    }
+
+    [RelayCommand]
+    public void ResetHorizontalPosition()
+    {
+        HorizontalPositionPercent = 50.0;
+        Draft.IslandOffsetX = 0;
+        Draft.IslandOffsetY = 10;
+        Draft.IsPositionLocked = false;
+        PersistMonitorPlacementSnapshot();
+        MarkChangedAndApplyLive();
+        StatusMessage = "Reset island position to screen centre (50%).";
+    }
+
+    private void UpdateComputedCoordinate()
+    {
+        var mon = SelectedMonitor ?? Monitors.FirstOrDefault();
+        double monLeft = mon?.BoundsDip.Left ?? 0;
+        double monWidth = mon?.BoundsDip.Width ?? 1920;
+        double visW = Math.Round(Draft.IslandCompactWidth * Math.Clamp(Draft.NotchScale, 0.7, 1.4));
+        CurrentXCoordinate = Math.Round(IslandPositioningService.ComputeVisibleLeftFromPercent(
+            HorizontalPositionPercent, monLeft, monWidth, visW), 0);
+    }
+
+    private void PersistMonitorPlacementSnapshot()
+    {
+        var mon = SelectedMonitor ?? Monitors.FirstOrDefault();
+        if (mon == null || _positioning == null) return;
+        _ = _positioning.SaveHorizontalPositionAsync(
+            mon, mon.Index, HorizontalPositionPercent, CurrentXCoordinate, Draft.IslandOffsetY);
+        OnPropertyChanged(nameof(SavedMonitorPositions));
     }
 
     partial void OnEdgeLightIntensityPercentChanged(int value)
@@ -190,7 +268,11 @@ public sealed partial class NotchStudioViewModel : ObservableObject
             AccentColorHex = Draft.AccentColorHex,
             EyePresetId = Draft.EyePresetId,
             MascotPresetId = Draft.MascotPresetId,
-            EyesEnabled = Draft.EyesEnabled
+            EyesEnabled = Draft.EyesEnabled,
+            SelectedMonitorId = Draft.SelectedMonitorId,
+            HorizontalPositionPercent = Draft.HorizontalPositionPercent,
+            SavedHorizontalX = Draft.SavedHorizontalX,
+            IsPositionLocked = Draft.IsPositionLocked
         };
         Draft = def;
         EdgeLightIntensityPercent = (int)Math.Round(def.EdgeLightIntensity * 100);

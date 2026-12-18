@@ -264,3 +264,19 @@ public enum MiniWidgetType
     SystemUptime = 16,
     UpcomingReminders = 17
 }
+
+public enum EyeMovementPreset
+{
+    Natural = 0,
+    Expressive = 1,
+    Calm = 2,
+    Custom = 3
+}
+
+public enum SnapStrength
+{
+    Off = 0,
+    Gentle = 1,
+    Normal = 2,
+    Magnetic = 3
+}

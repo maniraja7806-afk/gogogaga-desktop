@@ -182,5 +182,47 @@ public sealed class CustomizationProfile
     public int DataRetentionDays { get; set; } = 90;
     public string EnabledToolsCsv { get; set; } = "All";
 
+    // Free Horizontal & Multi-Monitor Positioning
+    public string SelectedMonitorId { get; set; } = string.Empty;
+    public double HorizontalPositionPercent { get; set; } = 50.0;
+    public double? SavedHorizontalX { get; set; }
+    public bool DragToPositionEnabled { get; set; } = true;
+    public bool SnapToPositionEnabled { get; set; } = true;
+    public SnapStrength SnapStrength { get; set; } = SnapStrength.Normal;
+    public double SnapThresholdPx { get; set; } = 22.0;
+    public bool IsPositionLocked { get; set; } = false;
+
+    // Advanced Natural Eye Tracking Studio Settings
+    public EyeMovementPreset EyeTrackingPreset { get; set; } = EyeMovementPreset.Natural;
+    public double EyeTrackingSpeed { get; set; } = 1.0;
+    public double EyeSmoothness { get; set; } = 0.72;
+    public double SaccadeIntensity { get; set; } = 0.85;
+    public double AnticipationStrength { get; set; } = 0.25;
+    public double MicroMovementIntensity { get; set; } = 0.35;
+    public double IdleGazeFrequency { get; set; } = 1.0;
+    public bool BlinkEnabled { get; set; } = true;
+    public double BlinkDurationMs { get; set; } = 165.0;
+    public double DoubleBlinkProbability { get; set; } = 0.18;
+    public double ConvergenceStrength { get; set; } = 0.78;
+    public double PupilMovementRange { get; set; } = 1.0;
+    public double NaturalMovementIntensity { get; set; } = 0.85;
+    public int CursorPollIntervalMs { get; set; } = 16;
+
     public CustomizationProfile Clone() => (CustomizationProfile)MemberwiseClone();
+}
+
+public sealed class MonitorPositionRecord
+{
+    public string MonitorId { get; set; } = string.Empty;
+    public double BoundsX { get; set; }
+    public double BoundsY { get; set; }
+    public double BoundsWidth { get; set; }
+    public double BoundsHeight { get; set; }
+    public int ResolutionWidth { get; set; }
+    public int ResolutionHeight { get; set; }
+    public double DpiScale { get; set; } = 1.0;
+    public double HorizontalX { get; set; }
+    public double VerticalY { get; set; } = 10.0;
+    public double HorizontalPercent { get; set; } = 50.0;
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }

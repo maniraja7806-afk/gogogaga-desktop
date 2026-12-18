@@ -39,8 +39,8 @@ public partial class IslandWindow : Window
     private readonly PerformanceOptimizationService _optimizer;
     private readonly MiniWidgetService _miniWidgets;
     private readonly MiniWidgetsViewModel _miniWidgetsVm;
+    private readonly IslandPositioningService _positioning;
 
-    private readonly DispatcherTimer _mascotFrameTimer;
     private readonly DispatcherTimer _hudRefreshTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
     private readonly DispatcherTimer _hoverOpenTimer;
@@ -48,6 +48,9 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _holdActionTimer;
     private readonly Stopwatch _frameClock = Stopwatch.StartNew();
     private double _lastFrameSeconds;
+    private double _lastCursorSampleSeconds;
+    private System.Windows.Point _cachedCursorPos;
+    private bool _renderingAttached;
 
     private bool _isExpanded;
     private bool _isQuickNoteFocused;
@@ -58,6 +61,15 @@ public partial class IslandWindow : Window
     private bool _edgeRevealActive;
     private int _activeFollowMonitorIndex;
     private string _tempNotificationText = string.Empty;
+
+    // Zero-jump Horizontal Drag-to-Position State
+    private bool _isMousePressedOnShell;
+    private bool _isDraggingPosition;
+    private double _dragStartCursorX;
+    private double _dragStartVisibleLeftDip;
+    private double _dragCurrentPercent = 50.0;
+    private double _dragCurrentVisibleLeftDip;
+    private MonitorDescriptor? _dragMonitor;
 
     public IslandWindow(
         ISettingsService settings,
@@ -78,7 +90,8 @@ public partial class IslandWindow : Window
         GestureRecognitionService gestures,
         PerformanceOptimizationService optimizer,
         MiniWidgetService miniWidgets,
-        MiniWidgetsViewModel miniWidgetsVm)
+        MiniWidgetsViewModel miniWidgetsVm,
+        IslandPositioningService positioning)
     {
         InitializeComponent();
         _settings = settings;
@@ -100,6 +113,7 @@ public partial class IslandWindow : Window
         _optimizer = optimizer;
         _miniWidgets = miniWidgets;
         _miniWidgetsVm = miniWidgetsVm;
+        _positioning = positioning;
 
         _holdActionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(550) };
         _holdActionTimer.Tick += (_, _) =>
@@ -134,6 +148,8 @@ public partial class IslandWindow : Window
         };
 
         _settings.ProfileChanged += (_, p) => Dispatcher.Invoke(() => ApplyProfileLayout(p, animate: false));
+        _positioning.PositionPersistenceRequested += (_, _) => Dispatcher.Invoke(PersistCurrentPlacementImmediately);
+        _positioning.DisplayOrPowerRestored += (_, _) => Dispatcher.Invoke(() => ApplyProfileLayout(_settings.Current, animate: false));
         _mascotVm.ActivePresetVisualChanged += (_, _) => Dispatcher.Invoke(SyncMascotPresets);
         _activityBus.ActivityPublished += (_, ev) => Dispatcher.InvokeAsync(() =>
         {
@@ -150,15 +166,8 @@ public partial class IslandWindow : Window
             ShowTemporaryBanner(alertText);
         });
 
-        _mascotFrameTimer = new DispatcherTimer(DispatcherPriority.Render)
-        {
-            Interval = TimeSpan.FromMilliseconds(Math.Max(16, 1000 / Math.Max(15, _optimizer.EffectiveMascotFps)))
-        };
-        _mascotFrameTimer.Tick += OnMascotTick;
-
         _optimizer.OptimizationUpdated += (_, _) => Dispatcher.InvokeAsync(() =>
         {
-            _mascotFrameTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(16, 1000 / Math.Max(15, _optimizer.EffectiveMascotFps)));
             _sysMonitorVm.SetSamplingIntervalMs(_optimizer.EffectiveMonitorIntervalMs);
         });
 
@@ -172,7 +181,7 @@ public partial class IslandWindow : Window
         _collapseDelayTimer.Tick += (_, _) =>
         {
             _collapseDelayTimer.Stop();
-            if (_settings.Current.AutoCollapse && !_isQuickNoteFocused && !IsMouseOver)
+            if (_settings.Current.AutoCollapse && !_isQuickNoteFocused && !IsMouseOver && !_isDraggingPosition)
             {
                 SetExpanded(false);
             }
@@ -181,11 +190,52 @@ public partial class IslandWindow : Window
         Loaded += (_, _) =>
         {
             SyncMascotPresets();
-            ApplyProfileLayout(_settings.Current, animate: false);
+            ApplyProfileLayout(_settings.Current, animate: false, allowShowWindow: false);
             RefreshHud();
-            _mascotFrameTimer.Start();
+            AttachRenderingLoop();
             _hudRefreshTimer.Start();
         };
+        Unloaded += (_, _) => DetachRenderingLoop();
+        Closing += (_, _) =>
+        {
+            PersistCurrentPlacementImmediately();
+            DetachRenderingLoop();
+        };
+    }
+
+    public void ApplyInitialStartupPlacement()
+    {
+        SyncMascotPresets();
+        ApplyProfileLayout(_settings.Current, animate: false, allowShowWindow: false);
+    }
+
+    private void AttachRenderingLoop()
+    {
+        if (_renderingAttached) return;
+        CompositionTarget.Rendering += OnCompositionRendering;
+        _renderingAttached = true;
+    }
+
+    private void DetachRenderingLoop()
+    {
+        if (!_renderingAttached) return;
+        CompositionTarget.Rendering -= OnCompositionRendering;
+        _renderingAttached = false;
+    }
+
+    private void PersistCurrentPlacementImmediately()
+    {
+        try
+        {
+            var monitors = DesktopWindowHelper.GetMonitors();
+            var mon = _dragMonitor ?? monitors.FirstOrDefault();
+            if (mon == null) return;
+            double visibleW = Math.Max(40, Width - 28);
+            double visLeft = Left + 14;
+            double pct = IslandPositioningService.ComputePercentFromVisibleLeft(visLeft, mon.BoundsDip.Left, mon.BoundsDip.Width, visibleW);
+            _ = _positioning.SaveHorizontalPositionAsync(mon, mon.Index, pct, visLeft, _settings.Current.IslandOffsetY);
+        }
+        catch { }
     }
 
     public void ToggleExpandFromHotkey()
@@ -240,8 +290,10 @@ public partial class IslandWindow : Window
         };
     }
 
-    private void ApplyProfileLayout(CustomizationProfile p, bool animate)
+    private void ApplyProfileLayout(CustomizationProfile p, bool animate, bool allowShowWindow = true)
     {
+        if (_isDraggingPosition) return;
+
         // Master ShowNotch / Hidden visibility check (overridden temporarily by Top-Edge Reveal gesture)
         if ((!p.ShowNotch || p.VisibilityMode == NotchVisibilityMode.Hidden || (_smartHidden && !_isExpanded)) && !_edgeRevealActive)
         {
@@ -249,7 +301,7 @@ public partial class IslandWindow : Window
             return;
         }
 
-        if (!IsVisible) Show();
+        if (allowShowWindow && !IsVisible) Show();
         Topmost = p.AlwaysOnTop;
 
         bool isMinimalCollapsed = !_isExpanded && p.VisibilityMode == NotchVisibilityMode.Minimal && !HasActiveLiveActivity();
@@ -282,22 +334,14 @@ public partial class IslandWindow : Window
         IslandShell.SetResourceReference(Border.BackgroundProperty,
             eyesOnly || p.NotchStyle == NotchVisualStyle.Notch ? "NotchBlackPillBrush" : "IslandBgBrush");
 
-        double targetW = (_isExpanded ? p.IslandExpandedWidth : compactW) + 28;
+        double visibleW = _isExpanded ? p.IslandExpandedWidth : compactW;
+        double targetW = visibleW + 28;
         double targetH = (_isExpanded ? p.IslandExpandedHeight : compactH) + 28;
 
         var monitors = DesktopWindowHelper.GetMonitors();
-        int monIdx = ResolveTargetMonitorIndex(p, monitors);
-        var mon = monitors.ElementAtOrDefault(monIdx) ?? monitors.FirstOrDefault();
-
-        double monLeft = mon?.BoundsDip.Left ?? 0;
-        double monTop = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line
-            ? (mon?.BoundsDip.Top ?? 0)
-            : (mon?.WorkAreaDip.Top ?? 0);
-        double monWidth = mon?.BoundsDip.Width ?? SystemParameters.PrimaryScreenWidth;
-
-        double topOffset = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line ? -14 : p.IslandOffsetY - 14;
-        double targetLeft = monLeft + (monWidth - targetW) * 0.5 + p.IslandOffsetX;
-        double targetTop = monTop + topOffset;
+        var placement = _positioning.ResolvePlacement(p, monitors, visibleW, _activeFollowMonitorIndex, 14.0);
+        double targetLeft = placement.WindowLeftDip;
+        double targetTop = placement.WindowTopDip;
 
         if (animate)
         {
@@ -412,15 +456,17 @@ public partial class IslandWindow : Window
         ApplyProfileLayout(_settings.Current, animate: true);
     }
 
-    private void OnMascotTick(object? sender, EventArgs e)
+    private void OnCompositionRendering(object? sender, EventArgs e)
     {
         var p = _settings.Current;
         if (!IsVisible) return;
 
         double now = _frameClock.Elapsed.TotalSeconds;
+        double minFrameInterval = 1.0 / Math.Max(15, _optimizer.EffectiveMascotFps);
         double dt = now - _lastFrameSeconds;
+        if (dt < minFrameInterval) return;
         _lastFrameSeconds = now;
-        if (dt <= 0) dt = 0.016;
+        if (dt <= 0 || dt > 0.1) dt = 0.016;
 
         // Edge Light rendering (paused automatically when Battery Saver pauses decorative effects)
         bool triggerActive = !_optimizer.AreDecorativeEffectsPaused && (p.EdgeLightTrigger == EdgeLightTrigger.Always
@@ -443,16 +489,25 @@ public partial class IslandWindow : Window
 
         if (!p.EyesEnabled) return;
 
-        var cursor = DesktopWindowHelper.GetCursorScreenPosition();
+        double pollSec = Math.Clamp(p.CursorPollIntervalMs, 12, 60) / 1000.0;
+        if (now - _lastCursorSampleSeconds >= pollSec)
+        {
+            _cachedCursorPos = DesktopWindowHelper.GetCursorScreenPosition();
+            _lastCursorSampleSeconds = now;
+        }
+        var cursor = _cachedCursorPos;
+
         var activeControl = _isExpanded ? ExpandedMascot : CompactMascot;
         var (leftCenter, rightCenter) = activeControl.GetEyeCentersScreen();
 
+        _mascotController.ActiveProfile = p;
         _mascotController.Step(
             dt,
             _mascotVm.ActiveEyePreset,
             leftCenter.X, leftCenter.Y,
             rightCenter.X, rightCenter.Y,
-            cursor.X, cursor.Y);
+            cursor.X, cursor.Y,
+            p);
 
         _mascotReactions.EvaluateCursorApproach(_mascotController.State.CursorProximity);
         activeControl.InvalidateAnimationFrame();
@@ -655,11 +710,20 @@ public partial class IslandWindow : Window
         if (e.ChangedButton != MouseButton.Left) return;
         if (e.OriginalSource is DependencyObject d && IsInteractiveControl(d)) return;
 
-        if (_settings.Current.GestureHoldQuickActionsEnabled)
+        _isMousePressedOnShell = true;
+        _isDraggingPosition = false;
+        _dragStartCursorX = DesktopWindowHelper.GetCursorScreenPosition().X;
+        _dragStartVisibleLeftDip = Left + 14.0;
+        var monitors = DesktopWindowHelper.GetMonitors();
+        var p = _settings.Current;
+        var placement = _positioning.ResolvePlacement(p, monitors, Math.Max(40, Width - 28), _activeFollowMonitorIndex, 14.0);
+        _dragMonitor = placement.Monitor;
+
+        if (p.GestureHoldQuickActionsEnabled)
             _holdActionTimer.Start();
 
-        bool requiresDoubleClick = _settings.Current.GestureDoubleClickExpandEnabled;
-        if (!requiresDoubleClick || e.ClickCount >= 2)
+        bool requiresDoubleClick = p.GestureDoubleClickExpandEnabled;
+        if (e.ClickCount >= 2 || (!requiresDoubleClick && !p.DragToPositionEnabled))
         {
             _holdActionTimer.Stop();
             SetExpanded(!_isExpanded);
@@ -667,8 +731,88 @@ public partial class IslandWindow : Window
         }
     }
 
-    private void OnShellMouseUp(object sender, MouseButtonEventArgs e)
-        => _holdActionTimer.Stop();
+    private void OnShellMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (!_isMousePressedOnShell || e.LeftButton != MouseButtonState.Pressed) return;
+
+        var p = _settings.Current;
+        var curScreen = DesktopWindowHelper.GetCursorScreenPosition();
+        double deltaPx = curScreen.X - _dragStartCursorX;
+        double dpi = _dragMonitor?.DpiScale > 0 ? _dragMonitor.DpiScale : 1.0;
+        double deltaDip = deltaPx / dpi;
+
+        if (!_isDraggingPosition)
+        {
+            if (Math.Abs(deltaDip) < SystemParameters.MinimumHorizontalDragDistance)
+                return;
+
+            if (!p.DragToPositionEnabled || p.IsPositionLocked)
+            {
+                if (p.IsPositionLocked)
+                    ShowTemporaryBanner("🔒 Position Locked");
+                return;
+            }
+
+            _isDraggingPosition = true;
+            _holdActionTimer.Stop();
+            _hoverOpenTimer.Stop();
+            BeginAnimation(LeftProperty, null);
+            IslandShell.CaptureMouse();
+            DragPositionBadge.Visibility = Visibility.Visible;
+        }
+
+        double visibleW = Math.Max(40, Width - 28);
+        double monLeft = _dragMonitor?.BoundsDip.Left ?? 0;
+        double monWidth = _dragMonitor?.BoundsDip.Width ?? SystemParameters.PrimaryScreenWidth;
+
+        double proposedVisibleLeft = _dragStartVisibleLeftDip + deltaDip;
+        var snap = IslandPositioningService.EvaluateSnap(
+            proposedVisibleLeft,
+            monLeft,
+            monWidth,
+            visibleW,
+            p.SnapToPositionEnabled,
+            p.SnapStrength,
+            p.SnapThresholdPx);
+
+        _dragCurrentVisibleLeftDip = snap.VisibleLeftDip;
+        _dragCurrentPercent = snap.HorizontalPercent;
+        Left = _dragCurrentVisibleLeftDip - 14.0;
+
+        DragPositionBadgeText.Text = snap.SnapTargetLabel != null
+            ? $"🧲 Snap: {snap.SnapTargetLabel}"
+            : $"↔ {snap.HorizontalPercent:0.0}% ({_dragCurrentVisibleLeftDip:0} px)";
+    }
+
+    private async void OnShellMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _holdActionTimer.Stop();
+        _isMousePressedOnShell = false;
+
+        if (_isDraggingPosition)
+        {
+            _isDraggingPosition = false;
+            if (IslandShell.IsMouseCaptured) IslandShell.ReleaseMouseCapture();
+            DragPositionBadge.Visibility = Visibility.Collapsed;
+
+            var mon = _dragMonitor ?? DesktopWindowHelper.GetMonitors().FirstOrDefault();
+            if (mon != null)
+            {
+                await _positioning.SaveHorizontalPositionAsync(
+                    mon, mon.Index, _dragCurrentPercent, _dragCurrentVisibleLeftDip, _settings.Current.IslandOffsetY);
+                _gestures.Report("Horizontal Drag", $"Placed at {_dragCurrentPercent:0.0}% ({_dragCurrentVisibleLeftDip:0} px)");
+            }
+            return;
+        }
+
+        // Single-click toggle when DoubleClickExpand is off
+        if (!_settings.Current.GestureDoubleClickExpandEnabled &&
+            e.OriginalSource is DependencyObject d && !IsInteractiveControl(d))
+        {
+            SetExpanded(!_isExpanded);
+            _gestures.Report("Click Expand", _isExpanded ? "Expanded" : "Collapsed");
+        }
+    }
 
     private void OnIslandMouseWheel(object sender, MouseWheelEventArgs e)
     {

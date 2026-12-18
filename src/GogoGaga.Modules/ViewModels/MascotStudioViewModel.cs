@@ -41,6 +41,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     public IReadOnlyList<MascotSkin> MascotSkins { get; } = Enum.GetValues<MascotSkin>();
     public IReadOnlyList<MascotExpression> Expressions { get; } = Enum.GetValues<MascotExpression>();
     public IReadOnlyList<MascotPersonality> Personalities { get; } = Enum.GetValues<MascotPersonality>();
+    public IReadOnlyList<EyeMovementPreset> EyeMovementPresets { get; } = Enum.GetValues<EyeMovementPreset>();
 
     [ObservableProperty] private EyePreset _activeEyePreset = new();
     [ObservableProperty] private MascotPreset _activeMascotPreset = new();
@@ -49,6 +50,26 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     [ObservableProperty] private bool _eyesEnabled = true;
     [ObservableProperty] private string _newPresetName = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
+
+    // Advanced Eye Tracking Studio & Calibration Telemetry
+    [ObservableProperty] private EyeMovementPreset _selectedEyeMovementPreset = EyeMovementPreset.Natural;
+    [ObservableProperty] private double _eyeTrackingSpeed = 1.0;
+    [ObservableProperty] private double _eyeSmoothness = 0.72;
+    [ObservableProperty] private double _saccadeIntensity = 0.85;
+    [ObservableProperty] private double _anticipationStrength = 0.25;
+    [ObservableProperty] private double _microMovementIntensity = 0.35;
+    [ObservableProperty] private double _idleGazeFrequency = 1.0;
+    [ObservableProperty] private bool _blinkEnabled = true;
+    [ObservableProperty] private double _blinkDurationMs = 165.0;
+    [ObservableProperty] private double _doubleBlinkProbability = 0.18;
+    [ObservableProperty] private double _convergenceStrength = 0.78;
+    [ObservableProperty] private double _pupilMovementRange = 1.0;
+    [ObservableProperty] private double _naturalMovementIntensity = 0.85;
+    [ObservableProperty] private string _calibrationCursorText = "Cursor: (0, 0)";
+    [ObservableProperty] private string _calibrationLeftPupilText = "Left Pupil: (0.0, 0.0)";
+    [ObservableProperty] private string _calibrationRightPupilText = "Right Pupil: (0.0, 0.0)";
+    [ObservableProperty] private string _calibrationGazeVectorText = "Gaze: (0.00, 0.00) • Parallel";
+    [ObservableProperty] private string _calibrationBoundaryText = "Boundary: ±0.0 x ±0.0 px";
 
     public event EventHandler? ActivePresetVisualChanged;
 
@@ -85,9 +106,130 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         ActiveMascotPreset = selectedMascot.Clone();
         PreviewExpression = ActiveMascotPreset.DefaultExpression;
         SelectedPersonality = _settings.Current.MascotPersonality;
+        SyncEyeTrackingFromSettings(_settings.Current);
         UpdateCardSelectionFlags(ActiveEyePreset.Id);
         NotifyVisualChanged();
     }
+
+    private bool _suppressEyeTrackingAutoSave;
+
+    partial void OnEyeTrackingSpeedChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnEyeSmoothnessChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnSaccadeIntensityChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnAnticipationStrengthChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnMicroMovementIntensityChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnIdleGazeFrequencyChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnBlinkEnabledChanged(bool value) => AutoMarkCustomAndSave();
+    partial void OnBlinkDurationMsChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnDoubleBlinkProbabilityChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnConvergenceStrengthChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnPupilMovementRangeChanged(double value) => AutoMarkCustomAndSave();
+    partial void OnNaturalMovementIntensityChanged(double value) => AutoMarkCustomAndSave();
+
+    private void AutoMarkCustomAndSave()
+    {
+        if (_suppressEyeTrackingAutoSave) return;
+        SelectedEyeMovementPreset = EyeMovementPreset.Custom;
+        _ = SaveEyeTrackingSettingsAsync();
+    }
+
+    private void SyncEyeTrackingFromSettings(CustomizationProfile p)
+    {
+        _suppressEyeTrackingAutoSave = true;
+        SelectedEyeMovementPreset = p.EyeTrackingPreset;
+        EyeTrackingSpeed = p.EyeTrackingSpeed;
+        EyeSmoothness = p.EyeSmoothness;
+        SaccadeIntensity = p.SaccadeIntensity;
+        AnticipationStrength = p.AnticipationStrength;
+        MicroMovementIntensity = p.MicroMovementIntensity;
+        IdleGazeFrequency = p.IdleGazeFrequency;
+        BlinkEnabled = p.BlinkEnabled;
+        BlinkDurationMs = p.BlinkDurationMs;
+        DoubleBlinkProbability = p.DoubleBlinkProbability;
+        ConvergenceStrength = p.ConvergenceStrength;
+        PupilMovementRange = p.PupilMovementRange;
+        NaturalMovementIntensity = p.NaturalMovementIntensity;
+        _suppressEyeTrackingAutoSave = false;
+    }
+
+    [RelayCommand]
+    public async Task ApplyEyeMovementPresetAsync(EyeMovementPreset preset)
+    {
+        _suppressEyeTrackingAutoSave = true;
+        SelectedEyeMovementPreset = preset;
+        switch (preset)
+        {
+            case EyeMovementPreset.Expressive:
+                EyeTrackingSpeed = 1.45;
+                EyeSmoothness = 0.55;
+                SaccadeIntensity = 1.25;
+                AnticipationStrength = 0.45;
+                MicroMovementIntensity = 0.55;
+                IdleGazeFrequency = 1.5;
+                BlinkDurationMs = 140;
+                DoubleBlinkProbability = 0.28;
+                ConvergenceStrength = 1.05;
+                PupilMovementRange = 1.12;
+                NaturalMovementIntensity = 1.25;
+                break;
+
+            case EyeMovementPreset.Calm:
+                EyeTrackingSpeed = 0.65;
+                EyeSmoothness = 0.90;
+                SaccadeIntensity = 0.45;
+                AnticipationStrength = 0.12;
+                MicroMovementIntensity = 0.20;
+                IdleGazeFrequency = 0.65;
+                BlinkDurationMs = 215;
+                DoubleBlinkProbability = 0.10;
+                ConvergenceStrength = 0.55;
+                PupilMovementRange = 0.82;
+                NaturalMovementIntensity = 0.60;
+                break;
+
+            case EyeMovementPreset.Natural:
+                EyeTrackingSpeed = 1.0;
+                EyeSmoothness = 0.72;
+                SaccadeIntensity = 0.85;
+                AnticipationStrength = 0.25;
+                MicroMovementIntensity = 0.35;
+                IdleGazeFrequency = 1.0;
+                BlinkDurationMs = 165;
+                DoubleBlinkProbability = 0.18;
+                ConvergenceStrength = 0.78;
+                PupilMovementRange = 1.0;
+                NaturalMovementIntensity = 0.85;
+                break;
+        }
+        _suppressEyeTrackingAutoSave = false;
+        await SaveEyeTrackingSettingsAsync();
+        StatusMessage = $"Applied '{preset}' natural eye movement preset.";
+    }
+
+    [RelayCommand]
+    public async Task SaveEyeTrackingSettingsAsync()
+    {
+        if (_suppressEyeTrackingAutoSave) return;
+        var p = _settings.Current.Clone();
+        p.EyeTrackingPreset = SelectedEyeMovementPreset;
+        p.EyeTrackingSpeed = EyeTrackingSpeed;
+        p.EyeSmoothness = EyeSmoothness;
+        p.SaccadeIntensity = SaccadeIntensity;
+        p.AnticipationStrength = AnticipationStrength;
+        p.MicroMovementIntensity = MicroMovementIntensity;
+        p.IdleGazeFrequency = IdleGazeFrequency;
+        p.BlinkEnabled = BlinkEnabled;
+        p.BlinkDurationMs = BlinkDurationMs;
+        p.DoubleBlinkProbability = DoubleBlinkProbability;
+        p.ConvergenceStrength = ConvergenceStrength;
+        p.PupilMovementRange = PupilMovementRange;
+        p.NaturalMovementIntensity = NaturalMovementIntensity;
+        await _settings.SaveAsync(p);
+        await _repository.UpsertEyePresetAsync(ActiveEyePreset);
+        NotifyVisualChanged();
+    }
+
+    public CustomizationProfile CurrentSettingsSnapshot => _settings.Current;
 
     partial void OnSelectedPersonalityChanged(MascotPersonality value)
     {

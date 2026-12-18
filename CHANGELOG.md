@@ -2,6 +2,12 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.1.0] - 2026-12-18
+
+### Added (Free Horizontal Positioning & Natural Eye Movement Engine)
+- **Free Horizontal Multi-Monitor Positioning**: Added `IslandPositioningService` + SQLite v3 migration (`monitor_positions`) enabling zero-jump horizontal dragging anywhere on screen (`0%–100%`), optional edge/centre snapping preview (`SnapStrength`), `Position Lock`, alignment controls in Notch Studio, PerMonitorV2 DPI scaling, primary fallback on monitor disconnect, sleep/resume listeners, and pre-show startup restoration.
+- **NaturalEyeMovementEngine**: Upgraded all 14 eye styles with smooth pursuit, saccades, velocity anticipation, fixation micro-saccades, binocular convergence, shape-specific pupil boundary clipping, expression-aware eyelid dynamics, realistic variable/double blinking, `Natural / Expressive / Calm / Custom` presets, and a live `CompositionTarget.Rendering` Eye Calibration Visualizer in Mascot Studio.
+
 ## [2.0.0] - 2026-12-18
 
 ### Added (Ultimate Desktop Companion — 15 Advanced Upgrades)
