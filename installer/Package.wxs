@@ -1,0 +1,57 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="GogoGaga"
+           Manufacturer="maniraja7806-afk"
+           Version="1.0.0.0"
+           UpgradeCode="E4E7F47B-8C9A-4D4B-A14E-6B9F3B2E8A01"
+           Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of GogoGaga is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="GogoGagaIcon.ico" SourceFile="..\assets\Icons\gogogaga.ico" />
+    <Property Id="ARPPRODUCTICON" Value="GogoGagaIcon.ico" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="GogoGaga" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="GogoGaga" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Files Include="..\publish\win-x64\**" />
+    </ComponentGroup>
+
+    <Component Id="ApplicationShortcuts" Directory="ApplicationProgramsFolder" Guid="8E512E6C-1E23-4C57-A661-99D1431E0931">
+      <Shortcut Id="StartMenuShortcut"
+                Name="GogoGaga"
+                Description="GogoGaga — Your Desktop, Your Companion"
+                Target="[INSTALLFOLDER]GogoGaga.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="GogoGagaIcon.ico" />
+      <Shortcut Id="UninstallShortcut"
+                Name="Uninstall GogoGaga"
+                Target="[System64Folder]msiexec.exe"
+                Arguments="/x [ProductCode]" />
+      <RemoveFolder Id="CleanStartMenuFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\GogoGaga" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Component Id="DesktopShortcutComponent" Directory="DesktopFolder" Guid="B7F1E9E2-5C21-4F7A-9B0B-112233445566">
+      <Shortcut Id="DesktopShortcut"
+                Name="GogoGaga"
+                Description="GogoGaga — Your Desktop, Your Companion"
+                Target="[INSTALLFOLDER]GogoGaga.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="GogoGagaIcon.ico" />
+      <RegistryValue Root="HKCU" Key="Software\GogoGaga" Name="desktop_shortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="ProductFeature" Title="GogoGaga Desktop Companion" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentRef Id="ApplicationShortcuts" />
+      <ComponentRef Id="DesktopShortcutComponent" />
+    </Feature>
+  </Package>
+</Wix>

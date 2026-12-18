@@ -1,0 +1,43 @@
+name: Build, Test & Release GogoGaga
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore & Build
+        run: |
+          dotnet restore GogoGaga.sln
+          dotnet restore src/GogoGaga.App/GogoGaga.App.csproj -r win-x64
+          dotnet build GogoGaga.sln -c Release --no-restore
+
+      - name: Run Unit & Integration Tests
+        run: dotnet test GogoGaga.sln -c Release --no-build
+
+      - name: Publish & Package MSI + Setup
+        run: |
+          dotnet tool install --global wix
+          pwsh -File scripts/package.ps1 -Version 1.0.0
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            installer/bin/GogoGaga-1.0.0-win-x64.msi
+            installer/bin/GogoGaga-1.0.0-win-x64-Setup.exe
+            installer/bin/GogoGaga-1.0.0-win-x64.zip
