@@ -224,7 +224,7 @@ public static class DatabaseMigrator
                 created_at_utc TEXT NOT NULL
             );
 
-            INSERT INTO schema_migrations(version, applied_at_utc) VALUES (1, @now);
+            INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (1, @now);
             """;
 
         await using (var cmd = connection.CreateCommand())
