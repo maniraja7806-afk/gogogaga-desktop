@@ -1,0 +1,288 @@
+using System.Drawing;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace GogoGaga.Windows.Interop;
+
+public sealed record MonitorDescriptor(int Index, string DeviceName, Rect BoundsDip, Rect WorkAreaDip, double DpiScale, bool IsPrimary);
+public sealed record OpenWindowDescriptor(IntPtr Handle, string Title, string ProcessName);
+
+public static class Win32Native
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    public struct MEMORYSTATUSEX
+    {
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FILETIME
+    {
+        public uint dwLowDateTime;
+        public uint dwHighDateTime;
+        public ulong ToUInt64() => ((ulong)dwHighDateTime << 32) | dwLowDateTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct SHFILEINFO
+    {
+        public IntPtr hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+        public string szTypeName;
+    }
+
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+    [DllImport("user32.dll")]
+    public static extern int GetWindowTextLength(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+    [DllImport("user32.dll")]
+    public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool AddClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetDC(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    public static extern uint GetPixel(IntPtr hdc, int nXPos, int nYPos);
+
+    [DllImport("user32.dll")]
+    public static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("shcore.dll")]
+    public static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr SHGetFileInfo(string pszPath, uint dwFileAttributes, ref SHFILEINFO psfi, uint cbFileInfo, uint uFlags);
+
+    public const uint SHGFI_ICON = 0x000000100;
+    public const uint SHGFI_LARGEICON = 0x000000000;
+    public const uint SHGFI_USEFILEATTRIBUTES = 0x000000010;
+    public const int WM_CLIPBOARDUPDATE = 0x031D;
+    public const int WM_HOTKEY = 0x0312;
+}
+
+public static class DesktopWindowHelper
+{
+    public static System.Windows.Point GetCursorScreenPosition()
+    {
+        Win32Native.GetCursorPos(out var pt);
+        return new System.Windows.Point(pt.X, pt.Y);
+    }
+
+    public static System.Windows.Media.Color GetPixelColorAt(int screenX, int screenY)
+    {
+        IntPtr hdc = Win32Native.GetDC(IntPtr.Zero);
+        try
+        {
+            uint pixel = Win32Native.GetPixel(hdc, screenX, screenY);
+            byte r = (byte)(pixel & 0x000000FF);
+            byte g = (byte)((pixel & 0x0000FF00) >> 8);
+            byte b = (byte)((pixel & 0x00FF0000) >> 16);
+            return System.Windows.Media.Color.FromRgb(r, g, b);
+        }
+        finally
+        {
+            Win32Native.ReleaseDC(IntPtr.Zero, hdc);
+        }
+    }
+
+    public static IReadOnlyList<MonitorDescriptor> GetMonitors()
+    {
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        var list = new List<MonitorDescriptor>(screens.Length);
+        for (int i = 0; i < screens.Length; i++)
+        {
+            var s = screens[i];
+            double scale = 1.0;
+            try
+            {
+                var pt = new Win32Native.POINT
+                {
+                    X = s.Bounds.Left + s.Bounds.Width / 2,
+                    Y = s.Bounds.Top + s.Bounds.Height / 2
+                };
+                var hMon = Win32Native.MonitorFromPoint(pt, 2);
+                if (hMon != IntPtr.Zero && Win32Native.GetDpiForMonitor(hMon, 0, out var dpiX, out _) == 0 && dpiX > 0)
+                {
+                    scale = dpiX / 96.0;
+                }
+            }
+            catch
+            {
+                scale = 1.0;
+            }
+
+            var boundsDip = new Rect(s.Bounds.Left / scale, s.Bounds.Top / scale, s.Bounds.Width / scale, s.Bounds.Height / scale);
+            var workDip = new Rect(s.WorkingArea.Left / scale, s.WorkingArea.Top / scale, s.WorkingArea.Width / scale, s.WorkingArea.Height / scale);
+            list.Add(new MonitorDescriptor(i, s.DeviceName, boundsDip, workDip, scale, s.Primary));
+        }
+        return list;
+    }
+
+    public static Rect? GetForegroundWindowBoundsPixels()
+    {
+        var hwnd = Win32Native.GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return null;
+        if (!Win32Native.GetWindowRect(hwnd, out var rect)) return null;
+        int w = rect.Right - rect.Left;
+        int h = rect.Bottom - rect.Top;
+        if (w <= 0 || h <= 0) return null;
+        return new Rect(rect.Left, rect.Top, w, h);
+    }
+
+    public static IReadOnlyList<OpenWindowDescriptor> GetOpenWindows(IntPtr? excludeHandle = null)
+    {
+        var result = new List<OpenWindowDescriptor>();
+        Win32Native.EnumWindows((hWnd, _) =>
+        {
+            if (excludeHandle.HasValue && hWnd == excludeHandle.Value) return true;
+            if (!Win32Native.IsWindowVisible(hWnd)) return true;
+
+            int len = Win32Native.GetWindowTextLength(hWnd);
+            if (len <= 0) return true;
+
+            var sb = new StringBuilder(len + 1);
+            Win32Native.GetWindowText(hWnd, sb, sb.Capacity);
+            var title = sb.ToString().Trim();
+            if (string.IsNullOrWhiteSpace(title) || title == "Program Manager") return true;
+
+            Win32Native.GetWindowThreadProcessId(hWnd, out var pid);
+            string procName = "App";
+            try
+            {
+                using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+                procName = p.ProcessName;
+            }
+            catch { }
+
+            result.Add(new OpenWindowDescriptor(hWnd, title, procName));
+            return true;
+        }, IntPtr.Zero);
+
+        return result;
+    }
+
+    public static void ActivateWindow(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        if (Win32Native.IsIconic(hwnd))
+            Win32Native.ShowWindow(hwnd, 9); // SW_RESTORE
+        Win32Native.SetForegroundWindow(hwnd);
+    }
+
+    public static ImageSource? ExtractFileIcon(string filePath)
+    {
+        try
+        {
+            var shinfo = new Win32Native.SHFILEINFO();
+            uint flags = Win32Native.SHGFI_ICON | Win32Native.SHGFI_LARGEICON;
+            if (!File.Exists(filePath) && !Directory.Exists(filePath))
+                flags |= Win32Native.SHGFI_USEFILEATTRIBUTES;
+
+            var res = Win32Native.SHGetFileInfo(filePath, 0x80, ref shinfo, (uint)Marshal.SizeOf(shinfo), flags);
+            if (res == IntPtr.Zero || shinfo.hIcon == IntPtr.Zero) return null;
+
+            try
+            {
+                var img = Imaging.CreateBitmapSourceFromHIcon(
+                    shinfo.hIcon,
+                    Int32Rect.Empty,
+                    BitmapSizeOptions.FromEmptyOptions());
+                img.Freeze();
+                return img;
+            }
+            finally
+            {
+                Win32Native.DestroyIcon(shinfo.hIcon);
+            }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+}

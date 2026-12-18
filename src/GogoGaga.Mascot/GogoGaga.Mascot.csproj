@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GogoGaga.Domain\GogoGaga.Domain.csproj" />
+    <ProjectReference Include="..\GogoGaga.Core\GogoGaga.Core.csproj" />
+    <ProjectReference Include="..\GogoGaga.Animations\GogoGaga.Animations.csproj" />
+    <ProjectReference Include="..\GogoGaga.Windows\GogoGaga.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+  </ItemGroup>
+</Project>
