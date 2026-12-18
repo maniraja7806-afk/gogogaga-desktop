@@ -1,0 +1,94 @@
+using GogoGaga.Domain.Enums;
+
+namespace GogoGaga.Domain.Models;
+
+public sealed class EyePreset
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Classic Gogo";
+    public EyeStyle Style { get; set; } = EyeStyle.ClassicRound;
+    public CustomEyeShape CustomShape { get; set; } = CustomEyeShape.Circle;
+    public double EyeWidth { get; set; } = 32.0;
+    public double EyeHeight { get; set; } = 36.0;
+    public double EyeSpacing { get; set; } = 16.0;
+    public double IrisSizeRatio { get; set; } = 0.62;
+    public double PupilSizeRatio { get; set; } = 0.52;
+    public string IrisColorHex { get; set; } = "#38BDF8";
+    public string IrisSecondaryColorHex { get; set; } = "#818CF8";
+    public string PupilColorHex { get; set; } = "#0F172A";
+    public string ScleraColorHex { get; set; } = "#F8FAFC";
+    public string GlowColorHex { get; set; } = "#38BDF8";
+    public double GlowIntensity { get; set; } = 0.55;
+    public string BorderColorHex { get; set; } = "#6366F1";
+    public double BorderThickness { get; set; } = 1.6;
+    public double HighlightOpacity { get; set; } = 0.90;
+    public double ReflectionIntensity { get; set; } = 0.45;
+    public double AnimationSpeed { get; set; } = 1.0;
+    public double BlinkFrequencySeconds { get; set; } = 4.2;
+    public bool CursorTrackingEnabled { get; set; } = true;
+    public double CursorSensitivity { get; set; } = 1.0;
+    public bool IdleGazeEnabled { get; set; } = true;
+    public bool IsBuiltIn { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public EyePreset Clone() => (EyePreset)MemberwiseClone();
+}
+
+public sealed class MascotPreset
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Gogo Classic";
+    public MascotSkin Skin { get; set; } = MascotSkin.Futuristic;
+    public double MascotSize { get; set; } = 1.0;
+    public string BodyColorHex { get; set; } = "#1E293B";
+    public string BodySecondaryColorHex { get; set; } = "#0F172A";
+    public string AccentColorHex { get; set; } = "#6366F1";
+    public string EyePresetId { get; set; } = "builtin-classic-round";
+    public MascotExpression DefaultExpression { get; set; } = MascotExpression.Neutral;
+    public bool IsBuiltIn { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public MascotPreset Clone() => (MascotPreset)MemberwiseClone();
+}
+
+public sealed class CustomizationProfile
+{
+    public string Id { get; set; } = "default";
+    public string Name { get; set; } = "Default Profile";
+    public AppThemeMode ThemeMode { get; set; } = AppThemeMode.Dark;
+    public string AccentColorHex { get; set; } = "#6366F1";
+    public double IslandCompactWidth { get; set; } = 390;
+    public double IslandCompactHeight { get; set; } = 48;
+    public double IslandExpandedWidth { get; set; } = 640;
+    public double IslandExpandedHeight { get; set; } = 340;
+    public double IslandCornerRadius { get; set; } = 24;
+    public double IslandTransparency { get; set; } = 0.90;
+    public double IslandOffsetX { get; set; } = 0;
+    public double IslandOffsetY { get; set; } = 10;
+    public int MonitorIndex { get; set; } = 0;
+    public bool AlwaysOnTop { get; set; } = true;
+    public bool AutoCollapse { get; set; } = true;
+    public int AutoCollapseDelayMs { get; set; } = 1200;
+    public bool ExpandOnHover { get; set; } = true;
+    public string CompactWidgetsCsv { get; set; } = "Mascot,Time,Weather,Music,Timer,Transfer";
+    public string MascotPresetId { get; set; } = "mascot-futuristic";
+    public string EyePresetId { get; set; } = "builtin-classic-round";
+    public string GlobalHotkey { get; set; } = "Ctrl+Alt+G";
+    public bool StartWithWindows { get; set; } = false;
+    public bool ClipboardMonitoringEnabled { get; set; } = true;
+    public bool ExcludeSensitiveClipboard { get; set; } = true;
+    public int ClipboardHistoryLimit { get; set; } = 150;
+    public bool SystemMonitorEnabled { get; set; } = true;
+    public int SystemMonitorIntervalMs { get; set; } = 2000;
+    public bool NotificationsEnabled { get; set; } = true;
+    public string WeatherLocation { get; set; } = "Bengaluru";
+    public string WeatherProviderUrl { get; set; } = "https://api.open-meteo.com/v1/forecast";
+    public string WeatherApiKey { get; set; } = string.Empty;
+    public bool UseCelsius { get; set; } = true;
+    public bool Use24HourClock { get; set; } = false;
+    public bool VoiceTypingConsentGranted { get; set; } = false;
+    public int DataRetentionDays { get; set; } = 90;
+    public string EnabledToolsCsv { get; set; } = "All";
+
+    public CustomizationProfile Clone() => (CustomizationProfile)MemberwiseClone();
+}

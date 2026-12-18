@@ -1,0 +1,240 @@
+using Microsoft.Data.Sqlite;
+
+namespace GogoGaga.Data.Migrations;
+
+public static class DatabaseMigrator
+{
+    public static async Task MigrateAsync(SqliteConnection connection)
+    {
+        await using (var pragma = connection.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;";
+            await pragma.ExecuteNonQueryAsync();
+        }
+
+        await using (var createMigrations = connection.CreateCommand())
+        {
+            createMigrations.CommandText = """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at_utc TEXT NOT NULL
+                );
+                """;
+            await createMigrations.ExecuteNonQueryAsync();
+        }
+
+        int currentVersion = 0;
+        await using (var checkCmd = connection.CreateCommand())
+        {
+            checkCmd.CommandText = "SELECT COALESCE(MAX(version), 0) FROM schema_migrations;";
+            var obj = await checkCmd.ExecuteScalarAsync();
+            if (obj != null && obj != DBNull.Value)
+                currentVersion = Convert.ToInt32(obj);
+        }
+
+        if (currentVersion < 1)
+        {
+            await ApplyMigrationV1Async(connection);
+        }
+    }
+
+    private static async Task ApplyMigrationV1Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+
+        var sql = """
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS customization_profiles (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                json_data TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 0,
+                updated_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS eye_presets (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                style INTEGER NOT NULL,
+                json_data TEXT NOT NULL,
+                is_built_in INTEGER NOT NULL DEFAULT 0,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS mascot_presets (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                skin INTEGER NOT NULL,
+                json_data TEXT NOT NULL,
+                is_built_in INTEGER NOT NULL DEFAULT 0,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS clipboard_entries (
+                id TEXT PRIMARY KEY,
+                entry_type INTEGER NOT NULL,
+                content TEXT NOT NULL,
+                preview_text TEXT NOT NULL,
+                image_path TEXT NULL,
+                category TEXT NOT NULL,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                content_hash TEXT NOT NULL,
+                created_at_utc TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_clipboard_created ON clipboard_entries(is_pinned DESC, created_at_utc DESC);
+
+            CREATE TABLE IF NOT EXISTS notes (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                is_checklist INTEGER NOT NULL DEFAULT 0,
+                checklist_json TEXT NOT NULL DEFAULT '[]',
+                category TEXT NOT NULL,
+                color_hex TEXT NOT NULL,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                reminder_at_utc TEXT NULL,
+                created_at_utc TEXT NOT NULL,
+                updated_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS bookmarks (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                folder TEXT NOT NULL,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS search_engines (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                url_template TEXT NOT NULL,
+                keyword TEXT NOT NULL,
+                is_built_in INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS file_shelf_items (
+                id TEXT PRIMARY KEY,
+                file_path TEXT NOT NULL UNIQUE,
+                file_name TEXT NOT NULL,
+                extension TEXT NOT NULL,
+                file_size_bytes INTEGER NOT NULL,
+                added_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS calendar_events (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                start_time_local TEXT NOT NULL,
+                end_time_local TEXT NOT NULL,
+                recurrence INTEGER NOT NULL DEFAULT 0,
+                reminder_minutes_before INTEGER NOT NULL DEFAULT 10,
+                reminder_fired INTEGER NOT NULL DEFAULT 0,
+                category_color_hex TEXT NOT NULL,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS notifications (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                category INTEGER NOT NULL,
+                is_read INTEGER NOT NULL DEFAULT 0,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS app_shortcuts (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                executable_path TEXT NOT NULL,
+                arguments TEXT NOT NULL,
+                working_directory TEXT NOT NULL,
+                category TEXT NOT NULL,
+                is_favorite INTEGER NOT NULL DEFAULT 0,
+                launch_count INTEGER NOT NULL DEFAULT 0,
+                last_launched_at_utc TEXT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS music_playlists (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                track_paths_json TEXT NOT NULL,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS weather_cache (
+                location_key TEXT PRIMARY KEY,
+                json_data TEXT NOT NULL,
+                updated_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS exchange_rate_cache (
+                id TEXT PRIMARY KEY,
+                json_data TEXT NOT NULL,
+                fetched_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS conversion_history (
+                id TEXT PRIMARY KEY,
+                category TEXT NOT NULL,
+                from_unit TEXT NOT NULL,
+                to_unit TEXT NOT NULL,
+                input_value REAL NOT NULL,
+                output_value REAL NOT NULL,
+                is_live_rate INTEGER NOT NULL,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS timer_sessions (
+                id TEXT PRIMARY KEY,
+                mode TEXT NOT NULL,
+                label TEXT NOT NULL,
+                duration_seconds INTEGER NOT NULL,
+                completed INTEGER NOT NULL,
+                completed_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS transfer_history (
+                id TEXT PRIMARY KEY,
+                file_name TEXT NOT NULL,
+                file_size_bytes INTEGER NOT NULL,
+                direction INTEGER NOT NULL,
+                status INTEGER NOT NULL,
+                peer_info TEXT NOT NULL,
+                local_path TEXT NOT NULL,
+                error_message TEXT NULL,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS world_clock_cities (
+                id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                time_zone_id TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS recent_activities (
+                id TEXT PRIMARY KEY,
+                area TEXT NOT NULL,
+                description TEXT NOT NULL,
+                created_at_utc TEXT NOT NULL
+            );
+
+            INSERT INTO schema_migrations(version, applied_at_utc) VALUES (1, @now);
+            """;
+
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.Transaction = (SqliteTransaction)tx;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+}
