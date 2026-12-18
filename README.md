@@ -2,42 +2,40 @@
 
 **Your Desktop, Your Companion.**
 
-GogoGaga is a native Windows 10/11 desktop companion inspired by the convenience of Dynamic Island, built with C#, .NET 8, WPF, SQLite, NAudio, and ASP.NET Core. It combines a customizable floating desktop island, an expressive animated mascot with cursor-following eyes, a full productivity toolkit, File Shelf drag-and-drop, local Wi-Fi QR file sharing (**GogoGaga Drop**), media playback, system monitoring, and developer utilities.
+GogoGaga is a native Windows 10/11 desktop companion inspired by Dynamic Island and crafted with C#, .NET 8, WPF, SQLite (schema v2), NAudio, and ASP.NET Core. It unites an expressive cursor-following animated mascot, customizable floating island/notch/edge-light studio, universal command palette (`Ctrl+Space`), focus radar, live per-app system monitoring, smart notifications, cross-device LAN clipboard & file sharing (**GogoGaga Drop**), mini widget studio, and verified SQLite backup/restore.
 
 ---
 
-## Key Features
+## Core & Ultimate Companion Features
 
-- **Notch Studio, Visibility Modes & Edge Light**:
-  - **6 Notch Shapes** (`Default`, `Compact`, `Wide`, `Circular`, `Minimal`, `Dynamic`) + **3 Styles** (`Line`, `Notch`, `Island`) + **5 Resting Layouts** (`EyesOnly`, `Corners`, `Centered`, `ClockOnly`, `Custom`).
-  - **4 Visibility Modes** (`Always`, `Smart` over maximized/fullscreen apps, `Minimal` top indicator, `Hidden` with tray/hotkey restore) + multi-display selection (`Primary`, `Secondary`, `All`, `FollowActive`).
-  - **Edge Light Effects**: Real animated `Comet`, `Twin Comets`, and `Breathe` outline lighting with 9 preset colours + custom hex picker, `0–100%` intensity, `Slow/Normal/Fast` speed, and `Always` vs `Events & Hover` trigger.
-- **Live System Monitor & 60s History**:
-  - Real Windows monitoring for **CPU** (total %, model, logical processors), **Memory** (used/available/total GB & %), **Disk** (multi-drive capacity + real-time Read/Write KB/s), **Wi-Fi** (SSID, signal strength, connected/disconnected, down/up KB/s—no passwords exposed), **Battery** (charge %, remaining time, or `"No battery detected"` on desktops), and **Volume** (real Windows CoreAudio master volume slider, mute/unmute, output & microphone devices).
-  - **60-Second Scrolling History Graphs** (bounded in-memory ring buffer) with hover tooltips, Min/Max/Avg/Current stats, and **Top Processes** panel (CPU/Memory sort + safe End Task with confirmation).
-- **Floating Desktop Island**: Compact black pill eyes-only resting mode with cursor-following eyes, hover (`HoverDelayMs`) or click expansion, `Ctrl+Alt+G` hotkey, Dark/Light themes, custom accent colours, multi-monitor & PerMonitorV2 DPI support, configurable compact system indicators & alerts, and direct file drag-and-drop.
-- **Animated Mascot & Eye Studio**:
-  - **14 distinct eye styles**: Vayli, Bubble, Honey, Jade, Galaxy, Neon, Anime, Pixel, Cyber, Crystal, Heart, Flame, Ocean, and Shadow — rendered live on both the floating island mascot and interactive 2-column preview cards.
-  - **Collapsed eyes-only mode & Eyes ON/OFF**: Displays pure cursor-following eyes in the collapsed notch when idle, switches temporarily for live activities (music, timers, transfers, notifications), and restores the classic compact bar when Eyes are turned OFF.
-  - **Cursor-following eye physics**: Smooth, boundary-clamped pupil tracking using mouse coordinates only (no webcam/camera).
-  - **16 facial expressions & 9 mascot skins**: Reacts live to real app events (clipboard copy, notes saved, downloads, music playback, timers, notifications).
-  - **Live Studio**: Real-time preview, preset creation, rename, delete, JSON import/export, and restore defaults.
-- **Complete Productivity Toolkit**:
-  - **Clipboard History Manager**: Text, links, and image snapshots with search, pinning, categories, and sensitive-content filtering.
-  - **Notes & Checklists**: Autosave while typing, colours, pinning, categories, search, and quick-note entry from the island.
-  - **Bookmarks & Quick Search**: Bookmark folders plus Google, YouTube, GitHub, Stack Overflow, DuckDuckGo, and custom search engines.
-  - **Weather**: Current, hourly, and 7-day forecast via Open-Meteo (or configurable provider) with SQLite offline fallback cache.
-  - **Unit & Currency Converter**: 8 categories with live vs cached currency rate indicator and history.
-  - **Calculator, Timers & Calendar**: Scientific calculator, Countdown/Stopwatch/Pomodoro, monthly calendar with recurring reminders.
-- **File Management & Wireless Sharing**:
-  - **File Shelf**: Drag files in and out of Windows Explorer, shell icons, previews, copy/move, and missing-file detection.
-  - **GogoGaga Drop**: QR-paired local Wi-Fi HTTP server (ASP.NET Core Kestrel) with cryptographic tokens, multi-file upload/download, cancel/retry, and history.
-  - **File Utilities**: Async search, Windows recent files, folder size calculator, and MD5/SHA1/SHA256/SHA512 hash checker.
-- **Media, System & Smart Utilities**:
-  - **Local Music Player**: NAudio playback, TagLibSharp album art/metadata, playlists, shuffle, repeat, and island mini-player.
-  - **Screenshot & Screen Recording**: Full-screen, active window, interactive region snip, plus FFmpeg / built-in AVI screen recording with Pause/Resume/Stop.
-  - **System Monitor & Quick Windows Controls**: CPU, RAM, Disk, Battery, Network, Uptime, and `ms-settings:` shortcuts.
-  - **Developer & Extra Utilities**: JSON formatter/validator, Base64, URL, Case converter, UUID, Password, Hash, QR generator & reader, Screen Colour Picker, Image Metadata Viewer, App Launcher, World Clock, Local TTS, Voice Typing (explicit microphone opt-in), Scratchpad, Text Cleaner, and Quick Window Switcher.
+1. **Intelligent Desktop Companion**: Cursor-following animated mascot (`GetCursorPos`), 14 unique procedural eye styles (*Vayli, Bubble, Honey, Jade, Galaxy, Neon, Anime, Pixel, Cyber, Crystal, Heart, Flame, Ocean, Shadow*), 17 expressions, 6 selectable personalities (*Calm, Playful, Curious, Professional, Energetic, Sleepy*), cursor-approach awareness, and per-event reaction filters (webcam/camera never used).
+2. **Focus Radar**: Opt-in local active foreground app tracking (`GetForegroundProcessName`), daily & weekly summaries, manual app categorization (*Productive, Distracting, Neutral*), Pomodoro/custom focus sessions, daily goals, and optional DND suppression.
+3. **App-Specific System & Resource Monitor**: Real Windows readings for **CPU, Memory, Multi-Drive Disk, Wi-Fi (SSID/signal/speeds, no passwords), Battery, CoreAudio Volume & Microphone**, 60-second scrolling history graphs (Min/Max/Avg/Current), **Top 10 CPU / Memory / Disk Processes**, Browser process grouping banner, and protected-process safe End Task confirmation.
+4. **Smart Notification Center**: Per-app notification history, category filters (*System, Applications, Reminders, Downloads, FileTransfer, Battery, Performance, Calendar, Timer, Task*), Do Not Disturb with priority bypass, selectable notification sounds, and mark-read/delete controls.
+5. **Universal Command Palette (`Ctrl+Space`)**: Floating launcher searching installed Windows apps, custom shortcuts, files/folders (respecting private exclusions), notes, bookmarks, GogoGaga modules, `ms-settings:` pages, live math calculations, and instant commands (`open downloads`, `timer 25 minutes`, `volume 50`, `note ...`, `search github ...`, `cpu status`, `battery status`) with favorites & recents.
+6. **Smart File Drop 2.0 (File Shelf)**: Windows Explorer drag-in & drag-out, named collections, configurable expiration policies (`Never, 1h, 6h, 24h, 7d, Custom`) with warnings, missing-file detection, and one-click Share to Phone via GogoGaga Drop without ever deleting original disk files.
+7. **Dynamic Island Application Integrations**: Real-time island integrations for Music (with album artwork & controls), Windows Downloads folder watcher, GogoGaga Drop progress & cancel, Timer Pause/Resume/Stop, Battery alerts, Notifications banner, and Screen Capture/Recording pills—each toggleable independently.
+8. **Personalization Profiles**: Built-in **Default, Study, Gaming, Work, Relax, Presentation** profiles plus custom create/duplicate/rename/delete, instant switching, and optional opt-in time-based schedule switching.
+9. **Desktop Edge Gestures**: Configurable top-center cursor reveal, double-click expand, scroll-wheel master volume adjustment over the island, drag-file-to-open-File-Shelf, press-and-hold quick actions, move-away auto-collapse delays, and an interactive **Gesture Testing Pad**.
+10. **Battery & Performance Saver**: Automatic battery/AC detection plus manual **Performance / Balanced / Battery Saver** modes throttling GogoGaga's own mascot FPS, monitoring polling intervals, and decorative edge light effects without altering Windows power plans.
+11. **Cross-Device Clipboard & Trusted Device Pairing**: Extends GogoGaga Drop over local Wi-Fi (`Kestrel`) with QR pairing, hashed session tokens in SQLite (`paired_devices`), expiration/revocation, and explicit opt-in consent before syncing PC↔Phone text, links, images, or files.
+12. **Custom Mascot Creator**: Full 14-style eye customization (size, spacing, iris/pupil ratios, brightness, glow, highlights, reflection, animation speed, blink frequency), mascot shell skins, personality selector, duplicate preset, JSON import/export, and live preview.
+13. **Smart Desktop Search**: Instant local search across Documents, PDFs, Images, Videos, Downloads, Folders, Notes, Bookmarks, and Apps with type/date/folder filters, sorting, previews, and **Private Folder Exclusions** that are never read or indexed.
+14. **Backup & Restore Centre**: Verified SQLite database backups (`PRAGMA integrity_check`), selective JSON export/restore (Settings/Profiles, Mascots, Notes, Bookmarks, Calendar Reminders), automatic pre-restore recovery snapshots, scheduled backups, history tracking, and confirmation prompts.
+15. **GogoGaga Mini Widgets Studio**: 18 configurable live mini widgets (*Digital Clock, World Clock, CPU, Memory, Disk, Wi-Fi, Battery, Volume, Calendar, Focus Timer, Stopwatch, Weather, Music Player, Quick Notes, Clipboard, Network Speed, System Uptime, Upcoming Reminders*) rendered dynamically inside the expanded floating island.
+16. **Complete Desktop Utility Suite Preserved**: Floating **Notch Studio** (6 shapes, 3 styles, 4 visibility modes, 3 Edge Light animations), Clipboard History Manager, Notes & Checklists, Bookmarks & Search, Weather (offline cached), Unit & Currency Converter, Scientific Calculator, Calendar & Reminders, Local Music Player, Screenshot & Screen Recorder, Developer Utilities, File Hash Checker, World Clock, TTS, and Voice Typing (opt-in).
+
+---
+
+## Navigation Structure
+
+`DashboardWindow` organizes all workspaces into 6 collapsible sidebar groups:
+- **Home**: Overview, Mascot Studio, Mini Widgets
+- **Productivity**: Clipboard, Notes, Links & Search, Focus Radar, Calendar, Command Palette
+- **Files**: File Shelf, GogoGaga Drop, Cross-Device Clip, Smart Search, Backup & Restore
+- **System**: System Monitor, Notifications, Battery Saver, Desktop Integrations
+- **Personalization**: Notch Studio, Profiles, Edge Gestures, Settings & Studio
+- **Utilities**: Music Player, Weather & Converter, Calculator & Timer, Developer Utilities, Capture & System, Files, Apps & Extras
 
 ---
 
@@ -45,7 +43,7 @@ GogoGaga is a native Windows 10/11 desktop companion inspired by the convenience
 
 - **Language & Framework**: C# / .NET 8 (`net8.0` & `net8.0-windows`)
 - **UI**: WPF + XAML + `CommunityToolkit.Mvvm`
-- **Database**: SQLite (`Microsoft.Data.Sqlite`) with versioned migrations and repository pattern
+- **Database**: SQLite (`Microsoft.Data.Sqlite`) with versioned migrations (Schema V1 + V2) and repository pattern
 - **Networking & QR**: ASP.NET Core Minimal API (`Kestrel`), `QRCoder`, `ZXing.Net`
 - **Audio & Media**: `NAudio`, `TagLibSharp`, `System.Speech`
 - **Logging & Testing**: `Serilog`, `xUnit`
@@ -53,20 +51,14 @@ GogoGaga is a native Windows 10/11 desktop companion inspired by the convenience
 
 ---
 
-## Architecture
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full project dependency map and event flow, [docs/FEATURES.md](docs/FEATURES.md) for module details, and [docs/SECURITY.md](docs/SECURITY.md) for privacy guarantees.
-
----
-
 ## Installation & Launch
 
-### From Release / Local Package
-1. Download or locate the `win-x64` package (`installer/bin/GogoGaga-1.0.0-win-x64.zip`) or `.msi` installer (`GogoGaga-1.0.0-win-x64.msi` when built on a signing/CI host).
-2. Extract the archive and run `installer/install.ps1` (or launch `GogoGaga.exe` directly for portable usage).
-3. To uninstall, run `installer/uninstall.ps1` or remove via Windows Installed Apps.
+### From Local Package / MSI Installer
+1. Build or locate `installer/bin/GogoGaga-2.0.0-win-x64.msi` (or portable `installer/bin/GogoGaga-2.0.0-win-x64.zip`).
+2. Run the `.msi` installer (per-user install to `%LocalAppData%\GogoGaga` with Start Menu & Desktop shortcuts), or extract the `.zip` and run `GogoGaga.exe`.
+3. To uninstall, remove **GogoGaga** via Windows Installed Apps or run `uninstall.ps1`.
 
-### Build from Source
+### Build & Test from Source
 ```powershell
 git clone https://github.com/maniraja7806-afk/gogogaga-desktop.git
 cd gogogaga-desktop
@@ -76,9 +68,9 @@ dotnet build GogoGaga.sln -c Release --no-restore
 dotnet test GogoGaga.sln -c Release --no-build
 ```
 
-Run the application:
+Create the Release `.zip` and `.msi`:
 ```powershell
-.\src\GogoGaga.App\bin\Release\net8.0-windows\win-x64\GogoGaga.exe
+.\scripts\package.ps1 -Version "2.0.0"
 ```
 
 ---
@@ -88,30 +80,20 @@ Run the application:
 | Shortcut | Action |
 |---|---|
 | `Ctrl + Alt + G` | Toggle / expand floating desktop island (customizable in Settings) |
-| `Enter` (Calculator) | Evaluate current mathematical expression |
-| `Esc` (Region/Color Overlay) | Cancel screenshot region selection or screen colour picker |
+| `Ctrl + Space` | Open Universal Command Palette anywhere on Windows |
+| `Scroll Wheel` (over Island) | Adjust Windows master output volume (when Edge Gestures volume scroll is enabled) |
+| `Enter` / `Up` / `Down` | Navigate and execute results inside Command Palette |
+| `Esc` | Dismiss Command Palette or Screenshot/Color Picker overlay |
 
 ---
 
-## Known Limitations
+## Privacy & Security
 
-- **Windows 11 Smart App Control**: Unsigned locally compiled binaries are blocked from execution on systems where Windows 11 Smart App Control is enforced (`0x800711C7`) unless signed with a trusted Authenticode certificate or run in Evaluation/Off mode.
-- **Voice Typing**: Requires an active microphone, Windows Speech Recognition language pack, and explicit user consent toggle in Smart Utilities.
-- **MP4/WebM Screen Recording**: Uses `ffmpeg` on `PATH` when available; falls back to an uncompressed/MJPEG `.avi` recorder when `ffmpeg` is absent.
-
----
-
-## Roadmap
-
-- Code-signed MSIX/MSI releases via CI (`GitHub Actions` workflow included in `.github/workflows/release.yml`).
-- Plugin system for community island widgets and custom mascot animations.
-- Additional localization packs.
-
----
-
-## Contributing
-
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+- **100% Local-First**: No hidden telemetry or cloud uploads.
+- **No Camera / Biometric Tracking**: Mascot eyes track Windows mouse cursor coordinates (`GetCursorPos`) only.
+- **Explicit Consent Gates**: Active foreground app tracking (Focus Radar), cross-device LAN clipboard sync, microphone Voice Typing, and scheduled profile switching are all disabled by default until explicitly enabled by the user.
+- **Private Folder Exclusions**: Smart Desktop Search and Command Palette skip user-excluded folders completely.
+- **Safe File & Process Handling**: Clearing File Shelf never deletes original user files on disk; End Task requires explicit confirmation and protects critical Windows processes; paired device tokens are stored as SHA-256 hashes (`TokenHash`); Wi-Fi passwords are never read or exposed.
 
 ---
 

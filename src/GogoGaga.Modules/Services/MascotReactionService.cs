@@ -21,8 +21,23 @@ public sealed class MascotReactionService : IDisposable
         _settings = settings;
         _activityBus = activityBus;
         _controller = controller;
+        _controller.EventFilter = IsReactionAllowed;
         _activityBus.ActivityPublished += OnActivityPublished;
         ApplyPersonality();
+    }
+
+    private bool IsReactionAllowed(AppActivityEvent e)
+    {
+        var p = _settings.Current;
+        return e.Source switch
+        {
+            "Music" => p.ReactOnMusic,
+            "GogoGaga Drop" => p.ReactOnFileTransfer,
+            "Search" or "CommandPalette" or "Command Palette" => p.ReactOnSearch,
+            "SystemWarning" => p.ReactOnSystemWarning,
+            "Timer" or "Reminder" or "System" => p.ReactOnNotifications,
+            _ => true
+        };
     }
 
     public void ApplyPersonality()
@@ -57,19 +72,7 @@ public sealed class MascotReactionService : IDisposable
     private void OnActivityPublished(object? sender, AppActivityEvent e)
     {
         var p = _settings.Current;
-        var src = e.Source;
-
-        bool allowed = src switch
-        {
-            "Music" => p.ReactOnMusic,
-            "GogoGaga Drop" => p.ReactOnFileTransfer,
-            "Search" or "CommandPalette" => p.ReactOnSearch,
-            "SystemWarning" => p.ReactOnSystemWarning,
-            "Timer" or "Reminder" or "System" => p.ReactOnNotifications,
-            _ => true
-        };
-
-        if (!allowed) return;
+        if (!IsReactionAllowed(e)) return;
 
         if (e.SuggestedExpression.HasValue)
         {

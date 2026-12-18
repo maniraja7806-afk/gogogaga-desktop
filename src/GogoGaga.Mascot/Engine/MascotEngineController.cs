@@ -35,6 +35,7 @@ public sealed class MascotEngineController : IDisposable
 
     public EyeGazePhysics GazePhysics { get; } = new();
     public MascotAnimationState State { get; } = new();
+    public Func<AppActivityEvent, bool>? EventFilter { get; set; }
 
     public MascotEngineController(IActivityBus activityBus)
     {
@@ -60,6 +61,7 @@ public sealed class MascotEngineController : IDisposable
 
     private void OnActivityPublished(object? sender, AppActivityEvent e)
     {
+        if (EventFilter != null && !EventFilter(e)) return;
         if (e.SuggestedExpression == null) return;
         if (e.IsPersistentState)
         {

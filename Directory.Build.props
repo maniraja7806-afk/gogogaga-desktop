@@ -8,10 +8,10 @@
     <Company>maniraja7806-afk</Company>
     <Authors>maniraja7806-afk</Authors>
     <Copyright>Copyright (c) 2026 maniraja7806-afk</Copyright>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
+    <InformationalVersion>2.0.0</InformationalVersion>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="System.IO" />
