@@ -125,3 +125,82 @@ public enum NotificationCategory
     Clipboard = 6,
     Task = 7
 }
+
+public enum NotchShapePreset
+{
+    Default = 0,
+    Compact = 1,
+    Wide = 2,
+    Circular = 3,
+    Minimal = 4,
+    Dynamic = 5
+}
+
+public enum NotchRestingLayout
+{
+    EyesOnly = 0,
+    Corners = 1,
+    Centered = 2,
+    ClockOnly = 3,
+    Custom = 4
+}
+
+public enum NotchOpenTrigger
+{
+    Hover = 0,
+    Click = 1
+}
+
+public enum DisplaySelectionMode
+{
+    Primary = 0,
+    Secondary = 1,
+    All = 2,
+    FollowActive = 3
+}
+
+public enum NotchVisibilityMode
+{
+    Always = 0,
+    Smart = 1,
+    Minimal = 2,
+    Hidden = 3
+}
+
+public enum NotchVisualStyle
+{
+    Island = 0,
+    Notch = 1,
+    Line = 2
+}
+
+public enum EdgeLightEffect
+{
+    Comet = 0,
+    TwinComets = 1,
+    Breathe = 2
+}
+
+public enum EdgeLightSpeed
+{
+    Slow = 0,
+    Normal = 1,
+    Fast = 2
+}
+
+public enum EdgeLightTrigger
+{
+    Always = 0,
+    EventsAndHover = 1
+}
+
+public enum IslandMonitorLayout
+{
+    None = 0,
+    CpuRam = 1,
+    CpuRamDisk = 2,
+    CpuRamWifi = 3,
+    BatteryVolume = 4,
+    Custom = 5,
+    FullPreview = 6
+}

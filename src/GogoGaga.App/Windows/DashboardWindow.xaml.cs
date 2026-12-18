@@ -13,6 +13,7 @@ public partial class DashboardWindow : Window
 {
     private readonly IServiceProvider _sp;
     private readonly Dictionary<string, System.Windows.Controls.UserControl> _views = new();
+    private bool _sidebarCollapsed;
 
     public DashboardWindow(IServiceProvider sp)
     {
@@ -23,7 +24,6 @@ public partial class DashboardWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        // Hide to keep the floating island & background services alive
         e.Cancel = true;
         Hide();
     }
@@ -35,7 +35,9 @@ public partial class DashboardWindow : Window
             view = name switch
             {
                 "Overview" => new OverviewView(_sp.GetRequiredService<INotificationService>(), _sp.GetRequiredService<IStorageRepository>()),
+                "Notch Studio" => new NotchStudioView(_sp.GetRequiredService<NotchStudioViewModel>(), _sp.GetRequiredService<MascotStudioViewModel>()),
                 "Mascot Studio" => new MascotStudioView(_sp.GetRequiredService<MascotStudioViewModel>(), _sp.GetRequiredService<MascotEngineController>()),
+                "System Monitor" => new SystemMonitorView(_sp.GetRequiredService<SystemMonitorDashboardViewModel>()),
                 "Clipboard" => new ClipboardView(_sp.GetRequiredService<ClipboardViewModel>()),
                 "Notes" => new NotesView(_sp.GetRequiredService<NotesViewModel>()),
                 "Links & Search" => new LinksSearchView(_sp.GetRequiredService<LinksSearchViewModel>()),
@@ -59,11 +61,40 @@ public partial class DashboardWindow : Window
         }
 
         MainContentHost.Content = view;
+        UpdateActiveNavHighlight(name);
+    }
+
+    private void UpdateActiveNavHighlight(string activeName)
+    {
+        foreach (var child in NavStack.Children)
+        {
+            if (child is System.Windows.Controls.Button btn)
+            {
+                btn.Tag = string.Equals(btn.CommandParameter?.ToString(), activeName, StringComparison.OrdinalIgnoreCase)
+                    ? "ACTIVE"
+                    : null;
+            }
+        }
     }
 
     private void OnNavClick(object sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Button btn && btn.Tag is string tag)
-            SelectSection(tag);
+        if (sender is System.Windows.Controls.Button btn && btn.CommandParameter is string route)
+            SelectSection(route);
+    }
+
+    private void OnToggleSidebarClick(object sender, RoutedEventArgs e)
+    {
+        _sidebarCollapsed = !_sidebarCollapsed;
+        SidebarCol.Width = new GridLength(_sidebarCollapsed ? 68 : 236);
+        var labelVis = _sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        BrandTextStack.Visibility = labelVis;
+        foreach (var child in NavStack.Children)
+        {
+            if (child is System.Windows.Controls.Button btn && btn.Content is System.Windows.Controls.StackPanel sp && sp.Children.Count > 1)
+            {
+                sp.Children[1].Visibility = labelVis;
+            }
+        }
     }
 }

@@ -8,7 +8,14 @@ GogoGaga is a native Windows 10/11 desktop companion inspired by the convenience
 
 ## Key Features
 
-- **Floating Desktop Island**: Glassmorphism pill at top-center with hover/click expansion, `Ctrl+Alt+G` global hotkey, Dark/Light themes, custom accent colours, multi-monitor & PerMonitorV2 DPI support, configurable compact widgets, and direct drag-and-drop onto the island.
+- **Notch Studio, Visibility Modes & Edge Light**:
+  - **6 Notch Shapes** (`Default`, `Compact`, `Wide`, `Circular`, `Minimal`, `Dynamic`) + **3 Styles** (`Line`, `Notch`, `Island`) + **5 Resting Layouts** (`EyesOnly`, `Corners`, `Centered`, `ClockOnly`, `Custom`).
+  - **4 Visibility Modes** (`Always`, `Smart` over maximized/fullscreen apps, `Minimal` top indicator, `Hidden` with tray/hotkey restore) + multi-display selection (`Primary`, `Secondary`, `All`, `FollowActive`).
+  - **Edge Light Effects**: Real animated `Comet`, `Twin Comets`, and `Breathe` outline lighting with 9 preset colours + custom hex picker, `0–100%` intensity, `Slow/Normal/Fast` speed, and `Always` vs `Events & Hover` trigger.
+- **Live System Monitor & 60s History**:
+  - Real Windows monitoring for **CPU** (total %, model, logical processors), **Memory** (used/available/total GB & %), **Disk** (multi-drive capacity + real-time Read/Write KB/s), **Wi-Fi** (SSID, signal strength, connected/disconnected, down/up KB/s—no passwords exposed), **Battery** (charge %, remaining time, or `"No battery detected"` on desktops), and **Volume** (real Windows CoreAudio master volume slider, mute/unmute, output & microphone devices).
+  - **60-Second Scrolling History Graphs** (bounded in-memory ring buffer) with hover tooltips, Min/Max/Avg/Current stats, and **Top Processes** panel (CPU/Memory sort + safe End Task with confirmation).
+- **Floating Desktop Island**: Compact black pill eyes-only resting mode with cursor-following eyes, hover (`HoverDelayMs`) or click expansion, `Ctrl+Alt+G` hotkey, Dark/Light themes, custom accent colours, multi-monitor & PerMonitorV2 DPI support, configurable compact system indicators & alerts, and direct file drag-and-drop.
 - **Animated Mascot & Eye Studio**:
   - **14 distinct eye styles**: Vayli, Bubble, Honey, Jade, Galaxy, Neon, Anime, Pixel, Cyber, Crystal, Heart, Flame, Ocean, and Shadow — rendered live on both the floating island mascot and interactive 2-column preview cards.
   - **Collapsed eyes-only mode & Eyes ON/OFF**: Displays pure cursor-following eyes in the collapsed notch when idle, switches temporarily for live activities (music, timers, transfers, notifications), and restores the classic compact bar when Eyes are turned OFF.

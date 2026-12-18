@@ -100,7 +100,10 @@ public partial class App : System.Windows.Application
         services.AddSingleton<WeatherService>();
         services.AddSingleton<CurrencyRateService>();
         services.AddSingleton<MusicPlayerService>();
+        services.AddSingleton<WindowsAudioService>();
 
+        services.AddSingleton<NotchStudioViewModel>();
+        services.AddSingleton<SystemMonitorDashboardViewModel>();
         services.AddSingleton<MascotStudioViewModel>();
         services.AddSingleton<ClipboardViewModel>();
         services.AddSingleton<NotesViewModel>();
@@ -137,9 +140,18 @@ public partial class App : System.Windows.Application
             _dashboardWindow.SelectSection(tabName);
     }
 
-    private void ToggleIslandOrDashboard()
+    private async void ToggleIslandOrDashboard()
     {
         if (_islandWindow == null) return;
+        var settings = _services!.GetRequiredService<ISettingsService>();
+        if (!settings.Current.ShowNotch || settings.Current.VisibilityMode == Domain.Enums.NotchVisibilityMode.Hidden)
+        {
+            var prof = settings.Current.Clone();
+            prof.ShowNotch = true;
+            if (prof.VisibilityMode == Domain.Enums.NotchVisibilityMode.Hidden)
+                prof.VisibilityMode = Domain.Enums.NotchVisibilityMode.Always;
+            await settings.SaveAsync(prof);
+        }
         if (!_islandWindow.IsVisible) _islandWindow.Show();
         _islandWindow.ToggleExpandFromHotkey();
     }
@@ -163,9 +175,11 @@ public partial class App : System.Windows.Application
         };
 
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Toggle Floating Island", null, (_, _) => Dispatcher.Invoke(ToggleIslandOrDashboard));
+        menu.Items.Add("Show / Toggle Floating Notch", null, (_, _) => Dispatcher.Invoke(ToggleIslandOrDashboard));
         menu.Items.Add("Open Dashboard", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Overview")));
+        menu.Items.Add("Notch Studio", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Notch Studio")));
         menu.Items.Add("Mascot & Eye Studio", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Mascot Studio")));
+        menu.Items.Add("System Monitor", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("System Monitor")));
         menu.Items.Add("GogoGaga Drop (Wi-Fi Share)", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("GogoGaga Drop")));
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add("Exit GogoGaga", null, (_, _) => Dispatcher.Invoke(ShutdownApp));
@@ -189,6 +203,8 @@ public partial class App : System.Windows.Application
                 _services.GetRequiredService<TimerProductivityViewModel>().Dispose();
                 _services.GetRequiredService<CalendarViewModel>().Dispose();
                 _services.GetRequiredService<CaptureAndSystemViewModel>().Dispose();
+                _services.GetRequiredService<SystemMonitorDashboardViewModel>().Dispose();
+                _services.GetRequiredService<WindowsAudioService>().Dispose();
                 _services.GetRequiredService<WorldClockViewModel>().Dispose();
             }
         }

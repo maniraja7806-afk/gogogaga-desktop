@@ -71,7 +71,40 @@ public sealed class CustomizationProfile
     public bool AlwaysOnTop { get; set; } = true;
     public bool AutoCollapse { get; set; } = true;
     public int AutoCollapseDelayMs { get; set; } = 1200;
+    public int HoverDelayMs { get; set; } = 140;
     public bool ExpandOnHover { get; set; } = true;
+    public bool ShowNotch { get; set; } = true;
+    public double NotchScale { get; set; } = 1.0;
+    public NotchShapePreset NotchShape { get; set; } = NotchShapePreset.Default;
+    public NotchRestingLayout RestingLayout { get; set; } = NotchRestingLayout.EyesOnly;
+    public NotchOpenTrigger OpenTrigger { get; set; } = NotchOpenTrigger.Hover;
+    public DisplaySelectionMode DisplayMode { get; set; } = DisplaySelectionMode.Primary;
+    public NotchVisibilityMode VisibilityMode { get; set; } = NotchVisibilityMode.Always;
+    public NotchVisualStyle NotchStyle { get; set; } = NotchVisualStyle.Island;
+
+    // Edge Light Customization
+    public bool EdgeLightEnabled { get; set; } = false;
+    public EdgeLightEffect EdgeLightEffect { get; set; } = EdgeLightEffect.Comet;
+    public string EdgeLightColorHex { get; set; } = "#38BDF8";
+    public double EdgeLightIntensity { get; set; } = 0.75;
+    public EdgeLightSpeed EdgeLightSpeed { get; set; } = EdgeLightSpeed.Normal;
+    public EdgeLightTrigger EdgeLightTrigger { get; set; } = EdgeLightTrigger.Always;
+
+    // Island Monitoring & Alerts
+    public IslandMonitorLayout IslandMonitorLayout { get; set; } = IslandMonitorLayout.CpuRam;
+    public string IslandMonitorCustomCsv { get; set; } = "CPU,RAM,WiFi";
+    public bool AlertHighCpuEnabled { get; set; } = true;
+    public double AlertHighCpuThreshold { get; set; } = 90.0;
+    public bool AlertHighRamEnabled { get; set; } = true;
+    public double AlertHighRamThreshold { get; set; } = 88.0;
+    public bool AlertLowDiskEnabled { get; set; } = true;
+    public double AlertLowDiskThresholdGb { get; set; } = 10.0;
+    public bool AlertNetworkDisconnectedEnabled { get; set; } = true;
+    public bool AlertBatteryLowEnabled { get; set; } = true;
+    public int AlertBatteryLowThreshold { get; set; } = 20;
+    public bool AlertChargingStartedEnabled { get; set; } = true;
+    public bool AlertVolumeMutedEnabled { get; set; } = false;
+
     public string CompactWidgetsCsv { get; set; } = "Mascot,Time,Weather,Music,Timer,Transfer";
     public string MascotPresetId { get; set; } = "mascot-futuristic";
     public string EyePresetId { get; set; } = "builtin-vayli";

@@ -8,18 +8,18 @@
 
             <!-- Quick Tools Grid -->
             <UniformGrid Columns="4" Margin="0,0,0,16">
+                <Button Content="Notch Studio" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="Notch Studio" />
                 <Button Content="Mascot Studio" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="Mascot Studio" />
-                <Button Content="Clipboard Manager" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="Clipboard" />
+                <Button Content="System Monitor" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="System Monitor" />
+                <Button Content="Clipboard Manager" Style="{StaticResource GhostButtonStyle}" Margin="0,0,0,8" Padding="12,14" Click="OnLaunchTab" Tag="Clipboard" />
                 <Button Content="Notes &amp; Checklists" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="Notes" />
-                <Button Content="Links &amp; Search" Style="{StaticResource GhostButtonStyle}" Margin="0,0,0,8" Padding="12,14" Click="OnLaunchTab" Tag="Links &amp; Search" />
+                <Button Content="Links &amp; Search" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="Links &amp; Search" />
                 <Button Content="File Shelf" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="File Shelf" />
-                <Button Content="GogoGaga Drop" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="GogoGaga Drop" />
-                <Button Content="Music Player" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,8" Padding="12,14" Click="OnLaunchTab" Tag="Music Player" />
-                <Button Content="Weather &amp; Converter" Style="{StaticResource GhostButtonStyle}" Margin="0,0,0,8" Padding="12,14" Click="OnLaunchTab" Tag="Weather &amp; Converter" />
+                <Button Content="GogoGaga Drop" Style="{StaticResource GhostButtonStyle}" Margin="0,0,0,8" Padding="12,14" Click="OnLaunchTab" Tag="GogoGaga Drop" />
+                <Button Content="Music Player" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="12,14" Click="OnLaunchTab" Tag="Music Player" />
+                <Button Content="Weather &amp; Converter" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="12,14" Click="OnLaunchTab" Tag="Weather &amp; Converter" />
                 <Button Content="Calculator &amp; Timer" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="12,14" Click="OnLaunchTab" Tag="Calculator &amp; Timer" />
-                <Button Content="Calendar" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="12,14" Click="OnLaunchTab" Tag="Calendar" />
-                <Button Content="Capture &amp; System" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="12,14" Click="OnLaunchTab" Tag="Capture &amp; System" />
-                <Button Content="Developer Utilities" Style="{StaticResource GhostButtonStyle}" Padding="12,14" Click="OnLaunchTab" Tag="Developer Utilities" />
+                <Button Content="Calendar" Style="{StaticResource GhostButtonStyle}" Padding="12,14" Click="OnLaunchTab" Tag="Calendar" />
             </UniformGrid>
 
             <Grid>

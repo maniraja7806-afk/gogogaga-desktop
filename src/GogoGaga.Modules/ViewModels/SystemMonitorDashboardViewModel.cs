@@ -1,0 +1,362 @@
+using System.Collections.ObjectModel;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GogoGaga.Core.Interfaces;
+using GogoGaga.Domain.Models;
+using GogoGaga.Modules.Services;
+using GogoGaga.Windows.Interop;
+using GogoGaga.Windows.Services;
+
+namespace GogoGaga.Modules.ViewModels;
+
+public sealed class ProcessRowViewModel
+{
+    public int Pid { get; init; }
+    public string Name { get; init; } = string.Empty;
+    public double CpuPercent { get; init; }
+    public double MemoryMb { get; init; }
+    public string MemoryDisplay => $"{MemoryMb:0.0} MB";
+    public string CpuDisplay => $"{CpuPercent:0.0}%";
+    public ImageSource? Icon { get; init; }
+    public bool IsProtected => SystemMonitorService.IsProtectedSystemProcess(Name, Pid);
+}
+
+public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, IDisposable
+{
+    private readonly SystemMonitorService _monitor;
+    private readonly WindowsAudioService _audio;
+    private readonly ISettingsService _settings;
+    private readonly System.Timers.Timer _sampleTimer;
+
+    // Bounded 60-second in-memory rolling ring buffers (max 60 samples)
+    private const int MaxHistorySamples = 60;
+    private readonly Queue<HistoryGraphPoint> _cpuBuffer = new(MaxHistorySamples);
+    private readonly Queue<HistoryGraphPoint> _ramBuffer = new(MaxHistorySamples);
+    private readonly Queue<HistoryGraphPoint> _diskBuffer = new(MaxHistorySamples);
+    private readonly Queue<HistoryGraphPoint> _netBuffer = new(MaxHistorySamples);
+    private readonly Dictionary<string, ImageSource?> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+
+    // Alert cooldown tracking (avoids repeated spam)
+    private readonly Dictionary<string, DateTime> _alertCooldowns = new();
+    private bool? _lastNetConnected;
+    private bool? _lastCharging;
+    private bool? _lastMuted;
+    private bool _suppressVolumeWrite;
+
+    public event EventHandler<string>? LiveSystemAlert;
+    public event EventHandler? MetricsUpdated;
+
+    public ObservableCollection<DiskDriveInfoItem> Drives { get; } = new();
+    public ObservableCollection<ProcessRowViewModel> TopProcesses { get; } = new();
+    public IReadOnlyList<string> GraphMetrics { get; } = ["CPU", "Memory", "Disk", "Network"];
+
+    [ObservableProperty] private string _selectedGraphMetric = "CPU";
+    [ObservableProperty] private IReadOnlyList<HistoryGraphPoint> _activeGraphPoints = [];
+    [ObservableProperty] private double _graphMaxY = 100.0;
+    [ObservableProperty] private string _graphUnit = "%";
+    [ObservableProperty] private string _graphColorHex = "#38BDF8";
+    [ObservableProperty] private string _graphCurrentText = "0%";
+    [ObservableProperty] private string _graphMinText = "Min: 0%";
+    [ObservableProperty] private string _graphMaxText = "Max: 0%";
+    [ObservableProperty] private string _graphAvgText = "Avg: 0%";
+
+    // CPU
+    [ObservableProperty] private double _cpuPercent;
+    [ObservableProperty] private string _cpuModel = "Detecting...";
+    [ObservableProperty] private string _cpuCoreInfo = string.Empty;
+
+    // Memory
+    [ObservableProperty] private double _ramPercent;
+    [ObservableProperty] private double _ramUsedGb;
+    [ObservableProperty] private double _ramAvailableGb;
+    [ObservableProperty] private double _ramTotalGb;
+
+    // Disk
+    [ObservableProperty] private DiskDriveInfoItem? _selectedDrive;
+    [ObservableProperty] private double _diskReadKbps;
+    [ObservableProperty] private double _diskWriteKbps;
+    [ObservableProperty] private double _selectedDrivePercent;
+    [ObservableProperty] private string _selectedDriveCapacityText = string.Empty;
+
+    // Wi-Fi & Network
+    [ObservableProperty] private string _wifiSsid = "Checking...";
+    [ObservableProperty] private string _wifiStatus = "Disconnected";
+    [ObservableProperty] private int _wifiSignalPercent;
+    [ObservableProperty] private string _wifiAdapterName = string.Empty;
+    [ObservableProperty] private double _networkDownKbps;
+    [ObservableProperty] private double _networkUpKbps;
+
+    // Battery
+    [ObservableProperty] private bool _hasBattery;
+    [ObservableProperty] private int _batteryPercent;
+    [ObservableProperty] private bool _isCharging;
+    [ObservableProperty] private string _batterySummary = "Checking...";
+
+    // Volume
+    [ObservableProperty] private int _masterVolumePercent;
+    [ObservableProperty] private bool _isOutputMuted;
+    [ObservableProperty] private string _outputDeviceName = string.Empty;
+    [ObservableProperty] private string _inputDeviceSummary = string.Empty;
+
+    // Top Processes
+    [ObservableProperty] private bool _sortByCpu = true;
+    [ObservableProperty] private string _processActionStatus = string.Empty;
+    [ObservableProperty] private string _uptimeText = string.Empty;
+
+    private int _procTickCounter;
+
+    public SystemMonitorDashboardViewModel(
+        SystemMonitorService monitor,
+        WindowsAudioService audio,
+        ISettingsService settings)
+    {
+        _monitor = monitor;
+        _audio = audio;
+        _settings = settings;
+
+        _sampleTimer = new System.Timers.Timer(1000);
+        _sampleTimer.Elapsed += async (_, _) => await SampleOnceAsync();
+        _sampleTimer.Start();
+        _ = SampleOnceAsync();
+    }
+
+    partial void OnSelectedGraphMetricChanged(string value) => RefreshGraphBinding();
+    partial void OnSelectedDriveChanged(DiskDriveInfoItem? value) => UpdateSelectedDriveText();
+    partial void OnSortByCpuChanged(bool value) => _ = RefreshProcessesAsync();
+
+    partial void OnMasterVolumePercentChanged(int value)
+    {
+        if (!_suppressVolumeWrite)
+            _audio.SetMasterVolume(value);
+    }
+
+    [RelayCommand]
+    public void ToggleMute()
+    {
+        IsOutputMuted = _audio.ToggleOutputMute();
+    }
+
+    [RelayCommand]
+    public void SelectGraphMetric(string metric)
+    {
+        SelectedGraphMetric = metric;
+    }
+
+    [RelayCommand]
+    public void SetProcessSort(string mode)
+    {
+        SortByCpu = !string.Equals(mode, "Memory", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [RelayCommand]
+    public async Task RefreshProcessesAsync()
+    {
+        var procs = await Task.Run(() => _monitor.SampleTopProcesses(SortByCpu, 25));
+        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        {
+            TopProcesses.Clear();
+            foreach (var p in procs)
+            {
+                ImageSource? icon = null;
+                if (!string.IsNullOrEmpty(p.ExecutablePath))
+                {
+                    if (!_iconCache.TryGetValue(p.ExecutablePath, out icon))
+                    {
+                        icon = DesktopWindowHelper.ExtractFileIcon(p.ExecutablePath);
+                        _iconCache[p.ExecutablePath] = icon;
+                    }
+                }
+                TopProcesses.Add(new ProcessRowViewModel
+                {
+                    Pid = p.Pid,
+                    Name = p.Name,
+                    CpuPercent = p.CpuPercent,
+                    MemoryMb = p.MemoryMb,
+                    Icon = icon
+                });
+            }
+        });
+    }
+
+    public (bool Success, string Message) EndProcessConfirmed(ProcessRowViewModel? proc)
+    {
+        if (proc == null) return (false, "No process selected.");
+        var res = SystemMonitorService.TryTerminateProcess(proc.Pid, proc.Name);
+        ProcessActionStatus = res.Message;
+        _ = RefreshProcessesAsync();
+        return res;
+    }
+
+    private async Task SampleOnceAsync()
+    {
+        if (!_settings.Current.SystemMonitorEnabled) return;
+
+        var snap = await Task.Run(() => _monitor.CaptureSnapshot());
+        var audio = await Task.Run(() => _audio.GetSnapshot());
+        var now = DateTime.Now;
+
+        EnqueueBounded(_cpuBuffer, new HistoryGraphPoint(now, snap.CpuPercent, "CPU"));
+        EnqueueBounded(_ramBuffer, new HistoryGraphPoint(now, snap.RamPercent, "Memory"));
+        EnqueueBounded(_diskBuffer, new HistoryGraphPoint(now, Math.Round((snap.DiskReadKbps + snap.DiskWriteKbps) / 1024.0, 2), "Disk"));
+        EnqueueBounded(_netBuffer, new HistoryGraphPoint(now, Math.Round(snap.NetworkDownKbps + snap.NetworkUpKbps, 1), "Network"));
+
+        _procTickCounter++;
+        bool refreshProcs = _procTickCounter % 2 == 1;
+
+        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        {
+            CpuPercent = Math.Round(snap.CpuPercent, 1);
+            CpuModel = snap.CpuModelName;
+            CpuCoreInfo = $"{snap.LogicalProcessors} Logical Processors";
+
+            RamPercent = snap.RamPercent;
+            RamUsedGb = snap.RamUsedGb;
+            RamAvailableGb = snap.RamAvailableGb;
+            RamTotalGb = snap.RamTotalGb;
+
+            DiskReadKbps = snap.DiskReadKbps;
+            DiskWriteKbps = snap.DiskWriteKbps;
+
+            var prevDriveName = SelectedDrive?.Name;
+            Drives.Clear();
+            foreach (var d in snap.Drives) Drives.Add(d);
+            SelectedDrive = Drives.FirstOrDefault(d => d.Name == prevDriveName) ?? Drives.FirstOrDefault();
+            UpdateSelectedDriveText();
+
+            WifiSsid = snap.Wifi.Ssid;
+            WifiStatus = snap.Wifi.ConnectionStatus;
+            WifiSignalPercent = snap.Wifi.SignalPercent;
+            WifiAdapterName = snap.Wifi.AdapterName;
+            NetworkDownKbps = snap.NetworkDownKbps;
+            NetworkUpKbps = snap.NetworkUpKbps;
+
+            HasBattery = snap.HasBattery;
+            BatteryPercent = snap.BatteryPercent;
+            IsCharging = snap.IsCharging;
+            BatterySummary = snap.BatteryStatusText;
+
+            _suppressVolumeWrite = true;
+            MasterVolumePercent = audio.MasterVolumePercent;
+            _suppressVolumeWrite = false;
+            IsOutputMuted = audio.IsOutputMuted;
+            OutputDeviceName = audio.OutputDeviceName;
+            InputDeviceSummary = audio.HasInputDevice
+                ? $"{audio.InputDeviceName} {(audio.IsInputMuted ? "(Muted)" : "(Active)")}"
+                : "No microphone detected";
+
+            UptimeText = $"{(int)snap.Uptime.TotalHours}h {snap.Uptime.Minutes:00}m";
+            RefreshGraphBinding();
+            EvaluateAlerts(snap, audio);
+            MetricsUpdated?.Invoke(this, EventArgs.Empty);
+        });
+
+        if (refreshProcs)
+            await RefreshProcessesAsync();
+    }
+
+    private void UpdateSelectedDriveText()
+    {
+        if (SelectedDrive == null)
+        {
+            SelectedDrivePercent = 0;
+            SelectedDriveCapacityText = "No drive detected";
+            return;
+        }
+        SelectedDrivePercent = SelectedDrive.UsedPercent;
+        SelectedDriveCapacityText = $"{SelectedDrive.UsedGb:0.0} / {SelectedDrive.TotalGb:0.0} GB used ({SelectedDrive.FreeGb:0.0} GB free)";
+    }
+
+    private void RefreshGraphBinding()
+    {
+        IReadOnlyList<HistoryGraphPoint> list = SelectedGraphMetric switch
+        {
+            "Memory" => _ramBuffer.ToList(),
+            "Disk" => _diskBuffer.ToList(),
+            "Network" => _netBuffer.ToList(),
+            _ => _cpuBuffer.ToList()
+        };
+
+        ActiveGraphPoints = list;
+
+        (GraphColorHex, GraphUnit, double floorMax) = SelectedGraphMetric switch
+        {
+            "Memory" => ("#A855F7", "%", 100.0),
+            "Disk" => ("#F59E0B", " MB/s", 10.0),
+            "Network" => ("#10B981", " KB/s", 256.0),
+            _ => ("#38BDF8", "%", 100.0)
+        };
+
+        if (list.Count == 0)
+        {
+            GraphMaxY = floorMax;
+            GraphCurrentText = $"0{GraphUnit}";
+            GraphMinText = $"Min: 0{GraphUnit}";
+            GraphMaxText = $"Max: 0{GraphUnit}";
+            GraphAvgText = $"Avg: 0{GraphUnit}";
+            return;
+        }
+
+        double min = list.Min(p => p.Value);
+        double max = list.Max(p => p.Value);
+        double avg = list.Average(p => p.Value);
+        double cur = list[^1].Value;
+
+        GraphMaxY = SelectedGraphMetric is "CPU" or "Memory"
+            ? 100.0
+            : Math.Max(floorMax, max * 1.25);
+
+        GraphCurrentText = $"{cur:0.#}{GraphUnit}";
+        GraphMinText = $"Min: {min:0.#}{GraphUnit}";
+        GraphMaxText = $"Max: {max:0.#}{GraphUnit}";
+        GraphAvgText = $"Avg: {avg:0.#}{GraphUnit}";
+    }
+
+    private void EvaluateAlerts(SystemMetricsSnapshot snap, AudioEndpointSnapshot audio)
+    {
+        var p = _settings.Current;
+
+        if (p.AlertHighCpuEnabled && snap.CpuPercent >= p.AlertHighCpuThreshold)
+            RaiseWithCooldown("HighCpu", $"High CPU: {snap.CpuPercent:0}%");
+
+        if (p.AlertHighRamEnabled && snap.RamPercent >= p.AlertHighRamThreshold)
+            RaiseWithCooldown("HighRam", $"High RAM: {snap.RamPercent:0}%");
+
+        var sysDrive = snap.Drives.FirstOrDefault();
+        if (p.AlertLowDiskEnabled && sysDrive != null && sysDrive.FreeGb <= p.AlertLowDiskThresholdGb)
+            RaiseWithCooldown("LowDisk", $"Low Disk {sysDrive.Name} ({sysDrive.FreeGb:0.1} GB free)");
+
+        bool netConnected = snap.Wifi.ConnectionStatus != "Disconnected";
+        if (p.AlertNetworkDisconnectedEnabled && _lastNetConnected == true && !netConnected)
+            RaiseWithCooldown("NetDown", "Network Disconnected");
+        _lastNetConnected = netConnected;
+
+        if (p.AlertBatteryLowEnabled && snap.HasBattery && !snap.IsCharging && snap.BatteryPercent <= p.AlertBatteryLowThreshold)
+            RaiseWithCooldown("BatLow", $"Battery Low: {snap.BatteryPercent}%");
+
+        if (p.AlertChargingStartedEnabled && snap.HasBattery && _lastCharging == false && snap.IsCharging)
+            RaiseWithCooldown("Charging", $"Charging Started ({snap.BatteryPercent}%)");
+        _lastCharging = snap.HasBattery ? snap.IsCharging : null;
+
+        if (p.AlertVolumeMutedEnabled && _lastMuted == false && audio.IsOutputMuted)
+            RaiseWithCooldown("Muted", "Master Volume Muted");
+        _lastMuted = audio.IsOutputMuted;
+    }
+
+    private void RaiseWithCooldown(string key, string message)
+    {
+        var now = DateTime.UtcNow;
+        if (_alertCooldowns.TryGetValue(key, out var last) && (now - last) < TimeSpan.FromSeconds(45))
+            return;
+        _alertCooldowns[key] = now;
+        LiveSystemAlert?.Invoke(this, message);
+    }
+
+    private static void EnqueueBounded(Queue<HistoryGraphPoint> q, HistoryGraphPoint pt)
+    {
+        if (q.Count >= MaxHistorySamples) q.Dequeue();
+        q.Enqueue(pt);
+    }
+
+    public void Dispose() => _sampleTimer.Dispose();
+}

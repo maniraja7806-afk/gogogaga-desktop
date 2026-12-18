@@ -1,0 +1,335 @@
+<UserControl x:Class="GogoGaga.App.Views.NotchStudioView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GogoGaga.UI.Controls;assembly=GogoGaga.UI"
+             xmlns:mascot="clr-namespace:GogoGaga.Mascot.Rendering;assembly=GogoGaga.Mascot">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel>
+            <!-- HEADER & SAVE/APPLY/CANCEL/RESET -->
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Notch &amp; Island Studio" FontSize="22" FontWeight="Bold" Margin="0,0,10,0" />
+                        <Border Background="#33F59E0B" CornerRadius="8" Padding="8,3" VerticalAlignment="Center"
+                                Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Unsaved Changes" FontSize="11" FontWeight="SemiBold" Foreground="#FBBF24" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="Customize notch shape, size, visibility mode, style, edge lighting, and monitoring layout"
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <CheckBox Content="Show Notch" IsChecked="{Binding Draft.ShowNotch}" Click="OnToggleOrFieldChanged" Margin="0,0,12,0" />
+                    <Button Content="Reset Default" Style="{StaticResource GhostButtonStyle}" Command="{Binding ResetDefaultsCommand}" Margin="0,0,6,0" />
+                    <Button Content="Cancel" Style="{StaticResource GhostButtonStyle}" Command="{Binding CancelChangesCommand}" Margin="0,0,6,0" />
+                    <Button Content="Apply" Style="{StaticResource GhostButtonStyle}" Command="{Binding ApplyCommand}" Margin="0,0,6,0" />
+                    <Button Content="Save Changes" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveChangesCommand}" />
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"
+                       Visibility="{Binding StatusMessage, Converter={StaticResource NullOrEmptyToVis}}" />
+
+            <!-- LIVE NOTCH + EDGE LIGHT + MASCOT PREVIEW -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Live Notch Preview" FontSize="15" FontWeight="Bold" />
+                        <TextBlock Text="Reflects Notch Style, Shape, Edge Light &amp; Eyes in real time" FontSize="11.5"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" />
+                    </DockPanel>
+
+                    <Border Background="#07090F" CornerRadius="14" Height="116" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1">
+                        <Grid>
+                            <Border x:Name="PreviewNotchPill"
+                                    Width="220" Height="44"
+                                    Background="#05060A"
+                                    BorderBrush="#26FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="22"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Top"
+                                    Margin="0,16,0,0">
+                                <Grid>
+                                    <controls:NotchEdgeLightControl x:Name="PreviewEdgeLight"
+                                                                    IsLightEnabled="{Binding Draft.EdgeLightEnabled}"
+                                                                    EffectMode="{Binding Draft.EdgeLightEffect}"
+                                                                    LightColorHex="{Binding Draft.EdgeLightColorHex}"
+                                                                    Intensity="{Binding Draft.EdgeLightIntensity}" />
+                                    <mascot:GogoMascotControl x:Name="PreviewMascot"
+                                                              Width="84" Height="36"
+                                                              ScaleMultiplier="0.65"
+                                                              ShowMascotBody="False"
+                                                              HorizontalAlignment="Center"
+                                                              VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                            <TextBlock Text="Desktop Screen Top Edge" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                       Margin="0,0,0,10" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- 1. NOTCH SHAPE (6 OPTIONS) & NOTCH SIZE -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Notch Shape &amp; Size" FontSize="17" FontWeight="Bold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="6" Margin="0,0,0,14">
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="8,12" Command="{Binding SelectShapeCommand}" CommandParameter="{x:Static enums:NotchShapePreset.Default}" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="54" Height="16" CornerRadius="8" Background="{DynamicResource AccentBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="Default" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="8,12" Command="{Binding SelectShapeCommand}" CommandParameter="{x:Static enums:NotchShapePreset.Compact}" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="36" Height="14" CornerRadius="7" Background="{DynamicResource AccentBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="Compact" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="8,12" Command="{Binding SelectShapeCommand}" CommandParameter="{x:Static enums:NotchShapePreset.Wide}" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="72" Height="16" CornerRadius="8" Background="{DynamicResource AccentBrush}" Margin="0,0,0,6" />
+                                <TextBlock Text="Wide" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="8,12" Command="{Binding SelectShapeCommand}" CommandParameter="{x:Static enums:NotchShapePreset.Circular}" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="22" Height="22" CornerRadius="11" Background="{DynamicResource AccentBrush}" Margin="0,0,0,4" />
+                                <TextBlock Text="Circular" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="8,12" Command="{Binding SelectShapeCommand}" CommandParameter="{x:Static enums:NotchShapePreset.Minimal}" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="44" Height="10" CornerRadius="5" Background="{DynamicResource AccentBrush}" Margin="0,3,0,7" />
+                                <TextBlock Text="Minimal" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Padding="8,12" Command="{Binding SelectShapeCommand}" CommandParameter="{x:Static enums:NotchShapePreset.Dynamic}" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="58" Height="16" CornerRadius="8" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" Margin="0,0,0,6" />
+                                <TextBlock Text="Dynamic" HorizontalAlignment="Center" FontSize="12" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+
+                    <UniformGrid Columns="3">
+                        <StackPanel Margin="0,0,12,8">
+                            <TextBlock Text="{Binding Draft.IslandCompactWidth, StringFormat=Width: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="56" Maximum="680" Value="{Binding Draft.IslandCompactWidth}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,8">
+                            <TextBlock Text="{Binding Draft.IslandCompactHeight, StringFormat=Height: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="10" Maximum="76" Value="{Binding Draft.IslandCompactHeight}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="{Binding Draft.IslandCornerRadius, StringFormat=Corner Radius: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="4" Maximum="38" Value="{Binding Draft.IslandCornerRadius}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,4">
+                            <TextBlock Text="{Binding Draft.IslandOffsetX, StringFormat=Horizontal Position: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="-500" Maximum="500" Value="{Binding Draft.IslandOffsetX}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,4">
+                            <TextBlock Text="{Binding Draft.IslandOffsetY, StringFormat=Vertical Offset: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="0" Maximum="120" Value="{Binding Draft.IslandOffsetY}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,4">
+                            <TextBlock Text="{Binding Draft.NotchScale, StringFormat=Scale: {0:0.00}x}" FontSize="12" />
+                            <Slider Minimum="0.7" Maximum="1.4" Value="{Binding Draft.NotchScale}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- 2. VISIBILITY MODES (4 LARGE PREVIEW CARDS) -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Visibility Modes" FontSize="17" FontWeight="Bold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="4" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,10,0" Padding="12" Command="{Binding SelectVisibilityModeCommand}" CommandParameter="{x:Static enums:NotchVisibilityMode.Always}">
+                            <StackPanel>
+                                <Border Background="#0B0F1A" CornerRadius="8" Height="46" Margin="0,0,0,8">
+                                    <Border Width="54" Height="14" CornerRadius="7" Background="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="0,6,0,0" />
+                                </Border>
+                                <TextBlock Text="Always" FontWeight="Bold" />
+                                <TextBlock Text="Always visible on desktop." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,10,0" Padding="12" Command="{Binding SelectVisibilityModeCommand}" CommandParameter="{x:Static enums:NotchVisibilityMode.Smart}">
+                            <StackPanel>
+                                <Border Background="#0B0F1A" CornerRadius="8" Height="46" Margin="0,0,0,8">
+                                    <Border Width="54" Height="14" CornerRadius="7" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" VerticalAlignment="Top" Margin="0,6,0,0" />
+                                </Border>
+                                <TextBlock Text="Smart" FontWeight="Bold" />
+                                <TextBlock Text="Auto-hides over maximized apps." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,10,0" Padding="12" Command="{Binding SelectVisibilityModeCommand}" CommandParameter="{x:Static enums:NotchVisibilityMode.Minimal}">
+                            <StackPanel>
+                                <Border Background="#0B0F1A" CornerRadius="8" Height="46" Margin="0,0,0,8">
+                                    <Border Width="42" Height="5" CornerRadius="2.5" Background="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                </Border>
+                                <TextBlock Text="Minimal" FontWeight="Bold" />
+                                <TextBlock Text="Slim top indicator; hover to expand." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Padding="12" Command="{Binding SelectVisibilityModeCommand}" CommandParameter="{x:Static enums:NotchVisibilityMode.Hidden}">
+                            <StackPanel>
+                                <Border Background="#0B0F1A" CornerRadius="8" Height="46" Margin="0,0,0,8">
+                                    <TextBlock Text="Hidden" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Hidden" FontWeight="Bold" />
+                                <TextBlock Text="Restore via tray or Ctrl+Alt+G." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- 3. NOTCH STYLES (LINE, NOTCH, ISLAND) -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Notch Styles" FontSize="17" FontWeight="Bold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="3" Margin="0,0,0,12" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,10,0" Padding="12" Command="{Binding SelectNotchStyleCommand}" CommandParameter="{x:Static enums:NotchVisualStyle.Line}">
+                            <StackPanel>
+                                <Border Background="#0B0F1A" CornerRadius="8" Height="42" Margin="0,0,0,8">
+                                    <Border Width="92" Height="6" CornerRadius="3" Background="{DynamicResource AccentBrush}" VerticalAlignment="Top" />
+                                </Border>
+                                <TextBlock Text="Line" FontWeight="Bold" />
+                                <TextBlock Text="Slim bar flush along the top screen edge." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,10,0" Padding="12" Command="{Binding SelectNotchStyleCommand}" CommandParameter="{x:Static enums:NotchVisualStyle.Notch}">
+                            <StackPanel>
+                                <Border Background="#0B0F1A" CornerRadius="8" Height="42" Margin="0,0,0,8">
+                                    <Border Width="70" Height="18" CornerRadius="0,0,10,10" Background="#05060A" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1,0,1,1" VerticalAlignment="Top" />
+                                </Border>
+                                <TextBlock Text="Notch" FontWeight="Bold" />
+                                <TextBlock Text="Grows downward from the top screen edge." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Padding="12" Command="{Binding SelectNotchStyleCommand}" CommandParameter="{x:Static enums:NotchVisualStyle.Island}">
+                            <StackPanel>
+                                <Border Background="#0B0F1A" CornerRadius="8" Height="42" Margin="0,0,0,8">
+                                    <Border Width="70" Height="18" CornerRadius="9" Background="#05060A" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" VerticalAlignment="Top" Margin="0,7,0,0" />
+                                </Border>
+                                <TextBlock Text="Island" FontWeight="Bold" />
+                                <TextBlock Text="Floating rounded pill below the screen edge." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                    <UniformGrid Columns="2">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Draft.IslandTransparency, StringFormat=Background Transparency: {0:0.00}}" FontSize="12" />
+                            <Slider Minimum="0.45" Maximum="1.0" Value="{Binding Draft.IslandTransparency}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Accent Colour (Hex)" FontSize="12" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Draft.AccentColorHex, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextChanged" />
+                        </StackPanel>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- 4. EDGE LIGHT EFFECTS -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Edge Light Effects" FontSize="17" FontWeight="Bold" />
+                        <CheckBox Content="Edge Light Enabled" IsChecked="{Binding Draft.EdgeLightEnabled}" Click="OnToggleOrFieldChanged" HorizontalAlignment="Right" />
+                    </DockPanel>
+
+                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Effect" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding EdgeEffects}" SelectedItem="{Binding Draft.EdgeLightEffect}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Speed" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding EdgeSpeeds}" SelectedItem="{Binding Draft.EdgeLightSpeed}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Trigger" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding EdgeTriggers}" SelectedItem="{Binding Draft.EdgeLightTrigger}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <UniformGrid Columns="2" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding EdgeLightIntensityPercent, StringFormat=Intensity: {0}%}" FontSize="12" />
+                            <Slider Minimum="0" Maximum="100" Value="{Binding EdgeLightIntensityPercent}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Custom Edge Light Colour (Hex)" FontSize="12" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Draft.EdgeLightColorHex, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextChanged" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <ItemsControl ItemsSource="{Binding EdgeColorSwatches}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,6,4" Padding="8,5"
+                                        Command="{Binding DataContext.SelectEdgeColorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding Hex}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="12" Height="12" Fill="{Binding Hex}" Margin="0,0,6,0" />
+                                        <TextBlock Text="{Binding Name}" FontSize="11.5" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- 5. RESTING LAYOUT, INTERACTION, DISPLAY & ISLAND MONITORING -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Resting Layout, Interaction, Display &amp; Island Monitoring" FontSize="17" FontWeight="Bold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="3" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,10,8">
+                            <TextBlock Text="Resting Layout" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding RestingLayouts}" SelectedItem="{Binding Draft.RestingLayout}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,8">
+                            <TextBlock Text="Opens On" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding OpenTriggers}" SelectedItem="{Binding Draft.OpenTrigger}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="Display Mode" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding DisplayModes}" SelectedItem="{Binding Draft.DisplayMode}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,8">
+                            <TextBlock Text="{Binding Draft.HoverDelayMs, StringFormat=Hover Delay: {0} ms}" FontSize="12" />
+                            <Slider Minimum="0" Maximum="600" Value="{Binding Draft.HoverDelayMs}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,8">
+                            <TextBlock Text="{Binding Draft.AutoCollapseDelayMs, StringFormat=Auto-Collapse Delay: {0} ms}" FontSize="12" />
+                            <Slider Minimum="250" Maximum="5000" Value="{Binding Draft.AutoCollapseDelayMs}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Text="Island Monitor Display" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding MonitorLayouts}" SelectedItem="{Binding Draft.IslandMonitorLayout}" SelectionChanged="OnComboChanged" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <TextBlock Text="System Alert Thresholds in Island" FontWeight="SemiBold" Margin="0,4,0,6" />
+                    <WrapPanel>
+                        <CheckBox Content="High CPU (&gt;90%)" IsChecked="{Binding Draft.AlertHighCpuEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,14,6" />
+                        <CheckBox Content="High RAM (&gt;88%)" IsChecked="{Binding Draft.AlertHighRamEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,14,6" />
+                        <CheckBox Content="Low Disk (&lt;10 GB)" IsChecked="{Binding Draft.AlertLowDiskEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,14,6" />
+                        <CheckBox Content="Network Disconnected" IsChecked="{Binding Draft.AlertNetworkDisconnectedEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,14,6" />
+                        <CheckBox Content="Battery Low (&lt;20%)" IsChecked="{Binding Draft.AlertBatteryLowEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,14,6" />
+                        <CheckBox Content="Charging Started" IsChecked="{Binding Draft.AlertChargingStartedEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,14,6" />
+                        <CheckBox Content="Volume Muted" IsChecked="{Binding Draft.AlertVolumeMutedEnabled}" Click="OnToggleOrFieldChanged" Margin="0,0,0,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -37,15 +37,30 @@ public sealed class SqliteStorageIntegrationTests : IDisposable
         var eyes = await _repo.GetEyePresetsAsync();
         Assert.Equal(14, eyes.Count);
 
-        // Verify EyesEnabled and selected EyePresetId persist across reload
+        // Verify EyesEnabled, Notch Studio, Visibility, Edge Light, and Island Monitor settings persist across reload
         var profile = await _repo.GetActiveProfileAsync() ?? new CustomizationProfile();
         profile.EyePresetId = "builtin-galaxy";
         profile.EyesEnabled = false;
+        profile.NotchShape = NotchShapePreset.Wide;
+        profile.VisibilityMode = NotchVisibilityMode.Smart;
+        profile.NotchStyle = NotchVisualStyle.Notch;
+        profile.EdgeLightEnabled = true;
+        profile.EdgeLightEffect = EdgeLightEffect.TwinComets;
+        profile.EdgeLightColorHex = "#22D3EE";
+        profile.EdgeLightIntensity = 0.85;
+        profile.IslandMonitorLayout = IslandMonitorLayout.CpuRamWifi;
         await _repo.UpsertProfileAsync(profile, setActive: true);
         var reloaded = await _repo.GetActiveProfileAsync();
         Assert.NotNull(reloaded);
         Assert.Equal("builtin-galaxy", reloaded!.EyePresetId);
         Assert.False(reloaded.EyesEnabled);
+        Assert.Equal(NotchShapePreset.Wide, reloaded.NotchShape);
+        Assert.Equal(NotchVisibilityMode.Smart, reloaded.VisibilityMode);
+        Assert.Equal(NotchVisualStyle.Notch, reloaded.NotchStyle);
+        Assert.True(reloaded.EdgeLightEnabled);
+        Assert.Equal(EdgeLightEffect.TwinComets, reloaded.EdgeLightEffect);
+        Assert.Equal("#22D3EE", reloaded.EdgeLightColorHex);
+        Assert.Equal(IslandMonitorLayout.CpuRamWifi, reloaded.IslandMonitorLayout);
 
         var mascots = await _repo.GetMascotPresetsAsync();
         Assert.Equal(8, mascots.Count);

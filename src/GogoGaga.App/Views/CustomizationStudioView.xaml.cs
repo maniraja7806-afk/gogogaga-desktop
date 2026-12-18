@@ -17,6 +17,12 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
         Loaded += async (_, _) => await vm.LoadAsync();
     }
 
+    private void OnOpenSubStudio(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button btn && btn.Tag is string tab)
+            ((App)System.Windows.Application.Current).OpenDashboardTab(tab);
+    }
+
     private void OnExportConfigClick(object sender, RoutedEventArgs e)
     {
         var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "GogoGaga Config (*.json)|*.json", FileName = "gogogaga-profile.json" };

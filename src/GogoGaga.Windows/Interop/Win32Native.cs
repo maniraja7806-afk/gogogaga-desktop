@@ -70,6 +70,15 @@ public static class Win32Native
     public static extern bool GetCursorPos(out POINT lpPoint);
 
     [DllImport("user32.dll")]
+    public static extern bool IsZoomed(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetShellWindow();
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetDesktopWindow();
+
+    [DllImport("user32.dll")]
     public static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
@@ -212,6 +221,29 @@ public static class DesktopWindowHelper
         int h = rect.Bottom - rect.Top;
         if (w <= 0 || h <= 0) return null;
         return new Rect(rect.Left, rect.Top, w, h);
+    }
+
+    public static bool IsForegroundWindowMaximizedOrFullscreen(int monitorIndex = 0, IntPtr? ignoreHandle = null)
+    {
+        var hwnd = Win32Native.GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return false;
+        if (ignoreHandle.HasValue && hwnd == ignoreHandle.Value) return false;
+        if (hwnd == Win32Native.GetShellWindow() || hwnd == Win32Native.GetDesktopWindow()) return false;
+
+        if (!Win32Native.GetWindowRect(hwnd, out var r)) return false;
+        var screens = System.Windows.Forms.Screen.AllScreens;
+        var screen = (monitorIndex >= 0 && monitorIndex < screens.Length)
+            ? screens[monitorIndex]
+            : System.Windows.Forms.Screen.PrimaryScreen;
+        if (screen == null) return false;
+
+        int winW = r.Right - r.Left;
+        int winH = r.Bottom - r.Top;
+        bool overlapsMonitor = r.Left <= screen.Bounds.Right && r.Right >= screen.Bounds.Left;
+        if (!overlapsMonitor) return false;
+
+        if (Win32Native.IsZoomed(hwnd)) return true;
+        return winW >= screen.Bounds.Width - 8 && winH >= screen.Bounds.Height - 8;
     }
 
     public static IReadOnlyList<OpenWindowDescriptor> GetOpenWindows(IntPtr? excludeHandle = null)

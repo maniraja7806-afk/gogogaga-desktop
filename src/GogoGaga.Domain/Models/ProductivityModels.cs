@@ -214,3 +214,5 @@ public sealed class ActivityLogEntry
     public string Description { get; set; } = string.Empty;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
+
+public sealed record HistoryGraphPoint(DateTime TimestampLocal, double Value, string Label);

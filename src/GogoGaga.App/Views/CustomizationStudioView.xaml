@@ -5,12 +5,17 @@
         <StackPanel>
             <DockPanel Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Customization Studio &amp; Settings" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="Customization Studio &amp; Settings" FontSize="22" FontWeight="Bold" />
                     <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Apply &amp; Save" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ApplyAndSaveCommand}" Margin="0,0,8,0" />
-                    <Button Content="Reset Defaults" Style="{StaticResource GhostButtonStyle}" Command="{Binding ResetDefaultsCommand}" />
+                    <Button Content="Notch Studio" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Notch Studio" Margin="0,0,6,0" />
+                    <Button Content="Mascot &amp; Eyes" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Mascot Studio" Margin="0,0,6,0" />
+                    <Button Content="System Monitor" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="System Monitor" Margin="0,0,10,0" />
+                    <Button Content="Cancel" Style="{StaticResource GhostButtonStyle}" Command="{Binding CancelCommand}" Margin="0,0,6,0" />
+                    <Button Content="Apply" Style="{StaticResource GhostButtonStyle}" Command="{Binding ApplyOnlyCommand}" Margin="0,0,6,0" />
+                    <Button Content="Save Changes" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ApplyAndSaveCommand}" Margin="0,0,6,0" />
+                    <Button Content="Reset Default" Style="{StaticResource GhostButtonStyle}" Command="{Binding ResetDefaultsCommand}" />
                 </StackPanel>
             </DockPanel>
 

@@ -389,6 +389,7 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     public IReadOnlyList<MonitorDescriptor> Monitors { get; private set; } = DesktopWindowHelper.GetMonitors();
 
     [ObservableProperty] private CustomizationProfile _editableProfile = new();
+    [ObservableProperty] private bool _hasUnsavedChanges;
     [ObservableProperty] private string _newProfileName = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
@@ -420,6 +421,26 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         var list = await _settings.GetProfilesAsync();
         Profiles.Clear();
         foreach (var p in list) Profiles.Add(p);
+        HasUnsavedChanges = false;
+    }
+
+    public void MarkDirty() => HasUnsavedChanges = true;
+
+    [RelayCommand]
+    public async Task ApplyOnlyAsync()
+    {
+        EditableProfile.CompactWidgetsCsv = BuildWidgetCsv();
+        WindowsControlService.SetStartWithWindows(EditableProfile.StartWithWindows);
+        _hotkeyService.Register(EditableProfile.GlobalHotkey);
+        await _settings.SaveAsync(EditableProfile);
+        StatusMessage = "Applied settings.";
+    }
+
+    [RelayCommand]
+    public async Task CancelAsync()
+    {
+        await LoadAsync();
+        StatusMessage = "Reverted changes.";
     }
 
     [RelayCommand]
@@ -430,6 +451,7 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         _hotkeyService.Register(EditableProfile.GlobalHotkey);
         await _settings.SaveAsync(EditableProfile);
         await LoadAsync();
+        HasUnsavedChanges = false;
         StatusMessage = "Configuration saved and applied.";
     }
 
