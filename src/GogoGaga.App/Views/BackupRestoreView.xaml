@@ -1,0 +1,85 @@
+<UserControl x:Class="GogoGaga.App.Views.BackupRestoreView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Backup &amp; Restore Centre" FontSize="22" FontWeight="Bold" />
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                <Button Content="Export Selective JSON..." Style="{StaticResource GhostButtonStyle}" Click="OnExportSelectiveClick" Margin="0,0,8,0" />
+                <Button Content="Import / Restore File..." Style="{StaticResource GhostButtonStyle}" Click="OnImportRestoreClick" Margin="0,0,8,0" />
+                <Button Content="Create Full Backup" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateFullBackupCommand}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="360" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Configuration & Selective Restore Options -->
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Backup Location &amp; Schedule" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
+                    <DockPanel Margin="0,0,0,10">
+                        <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource GhostButtonStyle}" Click="OnChooseFolderClick" Margin="6,0,0,0" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding BackupDirectory, Mode=OneWay}" IsReadOnly="True" FontSize="11.5" />
+                    </DockPanel>
+                    <CheckBox Content="Scheduled Automatic Backups (every 6h)" IsChecked="{Binding ScheduledBackupEnabled}" Margin="0,0,0,16" />
+
+                    <TextBlock Text="Selective Restore Scope (for JSON Backups)" FontSize="14" FontWeight="Bold" Margin="0,0,0,6" />
+                    <CheckBox Content="Settings &amp; Personalization Profiles" IsChecked="{Binding SelectiveProfiles}" Margin="0,0,0,4" />
+                    <CheckBox Content="Mascot &amp; Eye Presets" IsChecked="{Binding SelectiveMascots}" Margin="0,0,0,4" />
+                    <CheckBox Content="Notes &amp; Checklists" IsChecked="{Binding SelectiveNotes}" Margin="0,0,0,4" />
+                    <CheckBox Content="Bookmarks" IsChecked="{Binding SelectiveBookmarks}" Margin="0,0,0,4" />
+                    <CheckBox Content="Calendar Reminders" IsChecked="{Binding SelectiveReminders}" Margin="0,0,0,14" />
+
+                    <TextBlock Text="Safety Guarantee: Every restore creates an automatic pre-restore recovery snapshot first and verifies SQLite PRAGMA integrity_check."
+                               FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- Backup History -->
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                        <TextBlock Text="Backup History" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0" />
+                        <Button Content="Verify Integrity" Style="{StaticResource GhostButtonStyle}" Command="{Binding VerifySelectedCommand}" Margin="0,0,8,0" />
+                        <Button Content="Restore Selected..." Style="{StaticResource PrimaryButtonStyle}" Click="OnRestoreSelectedClick" />
+                    </StackPanel>
+
+                    <ListBox ItemsSource="{Binding History}" SelectedItem="{Binding SelectedBackup}" Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="9" Padding="10" Margin="0,0,0,6">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Scope}" FontSize="11" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                                        </Border>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding FilePath}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" MaxWidth="500" />
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
+                                                <Run Text="Created: " /><Run Text="{Binding CreatedAtUtc, StringFormat={}{0:g} UTC}" />
+                                                <Run Text=" • Verified: " /><Run Text="{Binding Verified}" />
+                                                <Run Text=" • Size: " /><Run Text="{Binding FileSizeBytes}" /><Run Text=" B" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

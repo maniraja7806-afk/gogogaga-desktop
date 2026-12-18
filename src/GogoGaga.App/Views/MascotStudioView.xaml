@@ -224,6 +224,21 @@
                         <CheckBox Content="Natural Idle Gaze" IsChecked="{Binding ActiveEyePreset.IdleGazeEnabled}" />
                     </StackPanel>
 
+                    <UniformGrid Columns="3" Margin="0,10,0,8">
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Mascot Skin" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding MascotSkins}" SelectedItem="{Binding ActiveMascotPreset.Skin}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Animation Personality" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding Personalities}" SelectedItem="{Binding SelectedPersonality}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Body / Shell Colour" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding ActiveMascotPreset.BodyColorHex, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnColorTextChanged" />
+                        </StackPanel>
+                    </UniformGrid>
+
                     <UniformGrid Columns="4">
                         <StackPanel Margin="0,0,8,6">
                             <TextBlock Text="Iris Colour" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -251,6 +266,7 @@
                     <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewPresetName, UpdateSourceTrigger=PropertyChanged}" Width="210" Margin="0,0,8,0" ToolTip="Custom preset name" />
                     <WrapPanel>
                         <Button Content="Save as New Preset" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveAsNewEyePresetCommand}" Margin="0,0,6,4" />
+                        <Button Content="Duplicate" Style="{StaticResource GhostButtonStyle}" Command="{Binding DuplicateActiveEyePresetCommand}" Margin="0,0,6,4" />
                         <Button Content="Rename" Style="{StaticResource GhostButtonStyle}" Command="{Binding RenameActiveEyePresetCommand}" Margin="0,0,6,4" />
                         <Button Content="Delete Custom" Style="{StaticResource GhostButtonStyle}" Command="{Binding DeleteActiveEyePresetCommand}" Margin="0,0,6,4" />
                         <Button Content="Import JSON" Style="{StaticResource GhostButtonStyle}" Click="OnImportClick" Margin="0,0,6,4" />

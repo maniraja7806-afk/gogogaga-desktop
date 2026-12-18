@@ -46,6 +46,8 @@ public partial class DashboardWindow : Window
                 "Edge Gestures" => new EdgeGesturesView(_sp.GetRequiredService<EdgeGesturesViewModel>()),
                 "Battery Saver" => new BatterySaverView(_sp.GetRequiredService<BatterySaverViewModel>()),
                 "Cross-Device Clipboard" => new CrossDeviceClipboardView(_sp.GetRequiredService<CrossDeviceClipboardViewModel>()),
+                "Smart Desktop Search" => new DesktopSearchView(_sp.GetRequiredService<DesktopSearchViewModel>()),
+                "Backup & Restore" => new BackupRestoreView(_sp.GetRequiredService<BackupRestoreViewModel>()),
                 "System Monitor" => new SystemMonitorView(_sp.GetRequiredService<SystemMonitorDashboardViewModel>()),
                 "Clipboard" => new ClipboardView(_sp.GetRequiredService<ClipboardViewModel>()),
                 "Notes" => new NotesView(_sp.GetRequiredService<NotesViewModel>()),

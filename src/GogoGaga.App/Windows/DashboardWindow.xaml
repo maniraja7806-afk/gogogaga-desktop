@@ -137,6 +137,18 @@
                                 <TextBlock Text="Cross-Device Clip" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Smart Desktop Search" ToolTip="Smart Desktop Search">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🔎" Width="24" FontSize="14" />
+                                <TextBlock Text="Smart Search" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Backup &amp; Restore" ToolTip="Backup &amp; Restore Centre">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="💾" Width="24" FontSize="14" />
+                                <TextBlock Text="Backup &amp; Restore" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Clipboard" ToolTip="Clipboard">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="❏" Width="24" FontSize="14" />

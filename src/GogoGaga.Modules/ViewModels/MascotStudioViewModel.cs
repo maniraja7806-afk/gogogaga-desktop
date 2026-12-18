@@ -40,10 +40,12 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     public IReadOnlyList<CustomEyeShape> CustomShapes { get; } = Enum.GetValues<CustomEyeShape>();
     public IReadOnlyList<MascotSkin> MascotSkins { get; } = Enum.GetValues<MascotSkin>();
     public IReadOnlyList<MascotExpression> Expressions { get; } = Enum.GetValues<MascotExpression>();
+    public IReadOnlyList<MascotPersonality> Personalities { get; } = Enum.GetValues<MascotPersonality>();
 
     [ObservableProperty] private EyePreset _activeEyePreset = new();
     [ObservableProperty] private MascotPreset _activeMascotPreset = new();
     [ObservableProperty] private MascotExpression _previewExpression = MascotExpression.Neutral;
+    [ObservableProperty] private MascotPersonality _selectedPersonality = MascotPersonality.Curious;
     [ObservableProperty] private bool _eyesEnabled = true;
     [ObservableProperty] private string _newPresetName = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
@@ -82,8 +84,20 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         ActiveEyePreset = selectedEye.Clone();
         ActiveMascotPreset = selectedMascot.Clone();
         PreviewExpression = ActiveMascotPreset.DefaultExpression;
+        SelectedPersonality = _settings.Current.MascotPersonality;
         UpdateCardSelectionFlags(ActiveEyePreset.Id);
         NotifyVisualChanged();
+    }
+
+    partial void OnSelectedPersonalityChanged(MascotPersonality value)
+    {
+        ActiveMascotPreset.Personality = value;
+        if (_settings.Current.MascotPersonality != value)
+        {
+            var prof = _settings.Current.Clone();
+            prof.MascotPersonality = value;
+            _ = _settings.SaveAsync(prof);
+        }
     }
 
     partial void OnEyesEnabledChanged(bool value)
@@ -177,6 +191,27 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         await ReloadListsKeepingSelectionAsync();
         NotifyVisualChanged();
         StatusMessage = $"Created preset '{copy.Name}'.";
+    }
+
+    [RelayCommand]
+    public async Task DuplicateActiveEyePresetAsync()
+    {
+        var copy = ActiveEyePreset.Clone();
+        copy.Id = "custom-eye-" + Guid.NewGuid().ToString("N")[..8];
+        copy.Name = ActiveEyePreset.Name + " Copy";
+        copy.IsBuiltIn = false;
+        copy.CreatedAtUtc = DateTime.UtcNow;
+
+        await _repository.UpsertEyePresetAsync(copy);
+        ActiveEyePreset = copy.Clone();
+
+        var prof = _settings.Current.Clone();
+        prof.EyePresetId = copy.Id;
+        await _settings.SaveAsync(prof);
+
+        await ReloadListsKeepingSelectionAsync();
+        NotifyVisualChanged();
+        StatusMessage = $"Duplicated eye preset '{copy.Name}'.";
     }
 
     [RelayCommand]

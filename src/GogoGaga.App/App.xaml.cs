@@ -78,6 +78,7 @@ public partial class App : System.Windows.Application
         _services.GetRequiredService<ProfileManagementService>();
         _services.GetRequiredService<PerformanceOptimizationService>();
         _services.GetRequiredService<DevicePairingService>();
+        _services.GetRequiredService<BackupRestoreService>();
         _services.GetRequiredService<ClipboardMonitorService>().Start();
 
         var paletteService = _services.GetRequiredService<CommandPaletteService>();
@@ -132,6 +133,8 @@ public partial class App : System.Windows.Application
         services.AddSingleton<GestureRecognitionService>();
         services.AddSingleton<PerformanceOptimizationService>();
         services.AddSingleton<DevicePairingService>();
+        services.AddSingleton<DesktopSearchService>();
+        services.AddSingleton<BackupRestoreService>();
 
         services.AddSingleton<NotchStudioViewModel>();
         services.AddSingleton<SystemMonitorDashboardViewModel>();
@@ -142,6 +145,8 @@ public partial class App : System.Windows.Application
         services.AddSingleton<EdgeGesturesViewModel>();
         services.AddSingleton<BatterySaverViewModel>();
         services.AddSingleton<CrossDeviceClipboardViewModel>();
+        services.AddSingleton<DesktopSearchViewModel>();
+        services.AddSingleton<BackupRestoreViewModel>();
         services.AddSingleton<CommandPaletteService>();
         services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<MascotStudioViewModel>();
@@ -256,6 +261,7 @@ public partial class App : System.Windows.Application
                 _services.GetRequiredService<DesktopActivityIntegrationService>().Dispose();
                 _services.GetRequiredService<ProfileManagementService>().Dispose();
                 _services.GetRequiredService<PerformanceOptimizationService>().Dispose();
+                _services.GetRequiredService<BackupRestoreService>().Dispose();
                 _services.GetRequiredService<MascotReactionService>().Dispose();
                 _services.GetRequiredService<WindowsAudioService>().Dispose();
                 _services.GetRequiredService<WorldClockViewModel>().Dispose();
