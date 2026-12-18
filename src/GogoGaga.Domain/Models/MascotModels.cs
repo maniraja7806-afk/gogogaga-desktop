@@ -5,12 +5,13 @@ namespace GogoGaga.Domain.Models;
 public sealed class EyePreset
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Classic Gogo";
-    public EyeStyle Style { get; set; } = EyeStyle.ClassicRound;
-    public CustomEyeShape CustomShape { get; set; } = CustomEyeShape.Circle;
-    public double EyeWidth { get; set; } = 32.0;
+    public string Name { get; set; } = "Vayli";
+    public string Description { get; set; } = "Two vertical rounded pill-shaped eyes with a minimalist appearance.";
+    public EyeStyle Style { get; set; } = EyeStyle.Vayli;
+    public CustomEyeShape CustomShape { get; set; } = CustomEyeShape.Auto;
+    public double EyeWidth { get; set; } = 22.0;
     public double EyeHeight { get; set; } = 36.0;
-    public double EyeSpacing { get; set; } = 16.0;
+    public double EyeSpacing { get; set; } = 18.0;
     public double IrisSizeRatio { get; set; } = 0.62;
     public double PupilSizeRatio { get; set; } = 0.52;
     public string IrisColorHex { get; set; } = "#38BDF8";
@@ -18,9 +19,10 @@ public sealed class EyePreset
     public string PupilColorHex { get; set; } = "#0F172A";
     public string ScleraColorHex { get; set; } = "#F8FAFC";
     public string GlowColorHex { get; set; } = "#38BDF8";
-    public double GlowIntensity { get; set; } = 0.55;
+    public double GlowIntensity { get; set; } = 0.35;
+    public double EyeBrightness { get; set; } = 1.0;
     public string BorderColorHex { get; set; } = "#6366F1";
-    public double BorderThickness { get; set; } = 1.6;
+    public double BorderThickness { get; set; } = 1.4;
     public double HighlightOpacity { get; set; } = 0.90;
     public double ReflectionIntensity { get; set; } = 0.45;
     public double AnimationSpeed { get; set; } = 1.0;
@@ -43,7 +45,7 @@ public sealed class MascotPreset
     public string BodyColorHex { get; set; } = "#1E293B";
     public string BodySecondaryColorHex { get; set; } = "#0F172A";
     public string AccentColorHex { get; set; } = "#6366F1";
-    public string EyePresetId { get; set; } = "builtin-classic-round";
+    public string EyePresetId { get; set; } = "builtin-vayli";
     public MascotExpression DefaultExpression { get; set; } = MascotExpression.Neutral;
     public bool IsBuiltIn { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
@@ -72,7 +74,8 @@ public sealed class CustomizationProfile
     public bool ExpandOnHover { get; set; } = true;
     public string CompactWidgetsCsv { get; set; } = "Mascot,Time,Weather,Music,Timer,Transfer";
     public string MascotPresetId { get; set; } = "mascot-futuristic";
-    public string EyePresetId { get; set; } = "builtin-classic-round";
+    public string EyePresetId { get; set; } = "builtin-vayli";
+    public bool EyesEnabled { get; set; } = true;
     public string GlobalHotkey { get; set; } = "Ctrl+Alt+G";
     public bool StartWithWindows { get; set; } = false;
     public bool ClipboardMonitoringEnabled { get; set; } = true;

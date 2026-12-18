@@ -70,12 +70,34 @@ public sealed class EyeGazePhysicsTests
 public sealed class MascotEngineControllerTests
 {
     [Fact]
-    public void BuiltInDefaults_Contain_All_15_EyeStyles_And_Unique_Names()
+    public void BuiltInDefaults_Contain_All_14_Named_EyeStyles_With_Descriptions()
     {
         var eyes = BuiltInDefaults.GetDefaultEyePresets();
-        Assert.Equal(15, eyes.Count);
-        var styles = eyes.Select(e => e.Style).Distinct().ToList();
-        Assert.Equal(15, styles.Count);
+        Assert.Equal(14, eyes.Count);
+        var expectedNames = new[]
+        {
+            "Vayli", "Bubble", "Honey", "Jade", "Galaxy", "Neon", "Anime",
+            "Pixel", "Cyber", "Crystal", "Heart", "Flame", "Ocean", "Shadow"
+        };
+        Assert.Equal(expectedNames, eyes.Select(e => e.Name).ToArray());
+        Assert.Equal(14, eyes.Select(e => e.Style).Distinct().Count());
+        Assert.All(eyes, e => Assert.False(string.IsNullOrWhiteSpace(e.Description)));
+    }
+
+    [Fact]
+    public void CursorProximity_Increases_Smoothly_When_Cursor_Approaches_Eyes()
+    {
+        var physics = new EyeGazePhysics();
+        for (int i = 0; i < 40; i++)
+            physics.Update(0.016, 100, 100, 140, 100, 900, 900, 34, 34, 0.72, true, 1.0, false, 1.0);
+        double farProx = physics.CursorProximity;
+
+        for (int i = 0; i < 40; i++)
+            physics.Update(0.016, 100, 100, 140, 100, 120, 100, 34, 34, 0.72, true, 1.0, false, 1.0);
+        double nearProx = physics.CursorProximity;
+
+        Assert.True(farProx < 0.1);
+        Assert.True(nearProx > 0.85);
     }
 
     [Fact]

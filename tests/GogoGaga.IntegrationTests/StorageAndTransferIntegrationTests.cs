@@ -35,7 +35,17 @@ public sealed class SqliteStorageIntegrationTests : IDisposable
         await _repo.InitializeAsync();
 
         var eyes = await _repo.GetEyePresetsAsync();
-        Assert.Equal(15, eyes.Count);
+        Assert.Equal(14, eyes.Count);
+
+        // Verify EyesEnabled and selected EyePresetId persist across reload
+        var profile = await _repo.GetActiveProfileAsync() ?? new CustomizationProfile();
+        profile.EyePresetId = "builtin-galaxy";
+        profile.EyesEnabled = false;
+        await _repo.UpsertProfileAsync(profile, setActive: true);
+        var reloaded = await _repo.GetActiveProfileAsync();
+        Assert.NotNull(reloaded);
+        Assert.Equal("builtin-galaxy", reloaded!.EyePresetId);
+        Assert.False(reloaded.EyesEnabled);
 
         var mascots = await _repo.GetMascotPresetsAsync();
         Assert.Equal(8, mascots.Count);

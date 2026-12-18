@@ -2,33 +2,32 @@ namespace GogoGaga.Domain.Enums;
 
 public enum EyeStyle
 {
-    ClassicRound = 0,
-    AnimeExpressive = 1,
-    CuteCartoon = 2,
-    MinimalLed = 3,
-    FuturisticRobotic = 4,
-    CyberpunkNeon = 5,
-    PixelArt = 6,
-    GradientGlass = 7,
-    Holographic = 8,
-    CatInspired = 9,
-    OvalMinimalist = 10,
-    Mechanical = 11,
-    DigitalDisplay = 12,
-    GlowingRing = 13,
-    Custom = 14
+    Vayli = 0,
+    Bubble = 1,
+    Honey = 2,
+    Jade = 3,
+    Galaxy = 4,
+    Neon = 5,
+    Anime = 6,
+    Pixel = 7,
+    Cyber = 8,
+    Crystal = 9,
+    Heart = 10,
+    Flame = 11,
+    Ocean = 12,
+    Shadow = 13
 }
 
 public enum CustomEyeShape
 {
-    Circle = 0,
-    Oval = 1,
-    Almond = 2,
-    RoundedRect = 3,
-    Hexagon = 4,
-    Diamond = 5,
-    CatSlit = 6,
-    PixelBlock = 7
+    Auto = 0,
+    Pill = 1,
+    Circle = 2,
+    Oval = 3,
+    Almond = 4,
+    RoundedRect = 5,
+    Hexagon = 6,
+    CatSlit = 7
 }
 
 public enum MascotExpression

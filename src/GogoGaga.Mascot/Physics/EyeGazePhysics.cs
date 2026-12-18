@@ -23,6 +23,7 @@ public sealed class EyeGazePhysics
     public double RightPupilOffsetX => _rightX;
     public double RightPupilOffsetY => _rightY;
     public double SecondsSinceCursorMoved => _sinceCursorMovedSeconds;
+    public double CursorProximity { get; private set; } // 0 = far, 1 = close to eyes
 
     public static (double MaxRadiusX, double MaxRadiusY) ComputeAllowedTravel(
         double eyeWidth,
@@ -148,7 +149,15 @@ public sealed class EyeGazePhysics
             targetLY = targetRY = _idleTargetY;
         }
 
+        double midX = (leftEyeCenterX + rightEyeCenterX) * 0.5;
+        double midY = (leftEyeCenterY + rightEyeCenterY) * 0.5;
+        double midDist = Math.Sqrt(Math.Pow(cursorX - midX, 2) + Math.Pow(cursorY - midY, 2));
+        double targetProximity = cursorTrackingEnabled
+            ? Math.Clamp(1.0 - (midDist - 24.0) / 220.0, 0.0, 1.0)
+            : 0.0;
+
         double smooth = 1.0 - Math.Exp(-14.0 * Math.Clamp(animationSpeed, 0.4, 2.5) * dtSeconds);
+        CursorProximity += (targetProximity - CursorProximity) * smooth;
         _leftX += (targetLX - _leftX) * smooth;
         _leftY += (targetLY - _leftY) * smooth;
         _rightX += (targetRX - _rightX) * smooth;

@@ -10,7 +10,8 @@ GogoGaga is a native Windows 10/11 desktop companion inspired by the convenience
 
 - **Floating Desktop Island**: Glassmorphism pill at top-center with hover/click expansion, `Ctrl+Alt+G` global hotkey, Dark/Light themes, custom accent colours, multi-monitor & PerMonitorV2 DPI support, configurable compact widgets, and direct drag-and-drop onto the island.
 - **Animated Mascot & Eye Studio**:
-  - **15 visually distinct eye styles**: Classic Round, Anime Expressive, Cute Cartoon, Minimal LED, Futuristic Robotic, Cyberpunk Neon, Pixel Art, Gradient Glass, Holographic, Cat Inspired, Oval Minimalist, Mechanical, Digital OLED Display, Glowing Ring, and Custom Studio Eye.
+  - **14 distinct eye styles**: Vayli, Bubble, Honey, Jade, Galaxy, Neon, Anime, Pixel, Cyber, Crystal, Heart, Flame, Ocean, and Shadow — rendered live on both the floating island mascot and interactive 2-column preview cards.
+  - **Collapsed eyes-only mode & Eyes ON/OFF**: Displays pure cursor-following eyes in the collapsed notch when idle, switches temporarily for live activities (music, timers, transfers, notifications), and restores the classic compact bar when Eyes are turned OFF.
   - **Cursor-following eye physics**: Smooth, boundary-clamped pupil tracking using mouse coordinates only (no webcam/camera).
   - **16 facial expressions & 9 mascot skins**: Reacts live to real app events (clipboard copy, notes saved, downloads, music playback, timers, notifications).
   - **Live Studio**: Real-time preview, preset creation, rename, delete, JSON import/export, and restore defaults.

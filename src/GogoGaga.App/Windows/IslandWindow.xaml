@@ -35,11 +35,12 @@
                     </Grid.ColumnDefinitions>
 
                     <mascot:GogoMascotControl x:Name="CompactMascot"
-                                              Width="68" Height="36"
-                                              ScaleMultiplier="0.62"
+                                              Width="78" Height="38"
+                                              ScaleMultiplier="0.68"
+                                              ShowMascotBody="False"
                                               VerticalAlignment="Center" />
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0">
+                    <StackPanel x:Name="CompactCenterPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0">
                         <TextBlock x:Name="CompactTimeText" Text="10:15" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <Border x:Name="CompactWeatherPill" Background="{DynamicResource AccentSoftBrush}" CornerRadius="10" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center">
                             <TextBlock x:Name="CompactWeatherText" Text="26°C" FontSize="11.5" FontWeight="SemiBold" />
@@ -52,6 +53,9 @@
                         </Border>
                         <Border x:Name="CompactRecPill" Background="#33EF4444" CornerRadius="10" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock x:Name="CompactRecText" Text="REC 00:00" FontSize="11.5" Foreground="#F87171" FontWeight="Bold" />
+                        </Border>
+                        <Border x:Name="CompactNotifPill" Background="#336366F1" CornerRadius="10" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="CompactNotifText" Text="Notification" FontSize="11.5" MaxWidth="145" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
                         </Border>
                         <TextBlock x:Name="CompactSystemText" Text="CPU 12%" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Visibility="Collapsed" />
                     </StackPanel>

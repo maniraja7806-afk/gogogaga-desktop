@@ -7,8 +7,9 @@
 - Supports direct file drag-and-drop onto the island to park files in File Shelf.
 
 ## 2. Animated Mascot & Eye Studio (`GogoMascotControl`)
-- **15 Eye Design Styles**: Classic Round, Anime Expressive, Cute Cartoon, Minimal LED, Futuristic Robotic, Cyberpunk Neon, Pixel Art, Gradient Glass, Holographic, Cat Inspired, Oval Minimalist, Mechanical, Digital OLED Display, Glowing Ring, and Custom Studio Eye.
-- **Cursor-Following Eye Physics**: Uses mouse screen coordinates only (never camera/webcam), tracks left & right eyes independently, clamps pupils strictly inside eye boundaries, and supports sensitivity + idle gaze.
+- **14 Eye Design Styles**: Vayli, Bubble, Honey, Jade, Galaxy, Neon, Anime, Pixel, Cyber, Crystal, Heart, Flame, Ocean, and Shadow.
+- **Cursor-Following Eye Physics**: Uses mouse screen coordinates only (never camera/webcam), tracks left & right eyes independently, clamps pupils strictly inside eye boundaries, widens Honey pupils & rounds Jade slits as cursor approaches, and supports sensitivity + idle gaze.
+- **Eyes ON/OFF & Collapsed Eyes-Only Notch**: When enabled and collapsed with no active live activity, the island displays only the animated cursor-following eyes; active music/timers/transfers/notifications appear temporarily and return to eyes-only when complete.
 - **16 Facial Expressions**: Neutral, Happy, Excited, Curious, Surprised, Confused, Sleepy, Thinking, Focused, Relaxed, Sad, Angry, Playful, Loading, Downloading, MusicListening, NotificationReaction.
 - **9 Mascot Skins** and **Preset Import/Export/Rename/Delete/Restore**.
 

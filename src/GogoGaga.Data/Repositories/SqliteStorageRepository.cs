@@ -59,7 +59,11 @@ public sealed class SqliteStorageRepository : IStorageRepository
 
     private async Task SeedDefaultsAsync(SqliteConnection conn)
     {
-        // Seed Eye Presets
+        // Sync 14 built-in Eye Presets (removing deprecated built-ins if upgrading)
+        var builtInEyeIds = BuiltInDefaults.GetDefaultEyePresets().Select(p => $"'{p.Id}'");
+        await ExecuteNonQueryAsync(conn,
+            $"DELETE FROM eye_presets WHERE is_built_in = 1 AND id NOT IN ({string.Join(",", builtInEyeIds)});");
+
         foreach (var preset in BuiltInDefaults.GetDefaultEyePresets())
         {
             await ExecuteNonQueryAsync(conn,

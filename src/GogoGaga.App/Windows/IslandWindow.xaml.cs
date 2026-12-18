@@ -33,12 +33,16 @@ public partial class IslandWindow : Window
     private readonly DispatcherTimer _mascotFrameTimer;
     private readonly DispatcherTimer _hudRefreshTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
+    private readonly DispatcherTimer _notifBannerTimer;
     private readonly Stopwatch _frameClock = Stopwatch.StartNew();
     private double _lastFrameSeconds;
 
     private bool _isExpanded;
     private bool _isQuickNoteFocused;
     private bool _hasUnreadNotification;
+    private bool _isTempNotificationActive;
+    private bool _lastEyesOnlyState;
+    private string _tempNotificationText = string.Empty;
 
     public IslandWindow(
         ISettingsService settings,
@@ -77,10 +81,26 @@ public partial class IslandWindow : Window
         {
             ExpandedActivityText.Text = $"{ev.Source}: {ev.Summary}";
         });
-        _notifications.NotificationAdded += (_, _) => Dispatcher.InvokeAsync(() =>
+        _notifBannerTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(4.2)
+        };
+        _notifBannerTimer.Tick += (_, _) =>
+        {
+            _notifBannerTimer.Stop();
+            _isTempNotificationActive = false;
+            RefreshHud();
+        };
+
+        _notifications.NotificationAdded += (_, rec) => Dispatcher.InvokeAsync(() =>
         {
             _hasUnreadNotification = true;
             NotificationDot.Visibility = Visibility.Visible;
+            _tempNotificationText = rec.Title;
+            _isTempNotificationActive = true;
+            _notifBannerTimer.Stop();
+            _notifBannerTimer.Start();
+            RefreshHud();
         });
 
         _mascotFrameTimer = new DispatcherTimer(DispatcherPriority.Render)
@@ -129,12 +149,24 @@ public partial class IslandWindow : Window
         _mascotController.SetBaseExpression(_mascotVm.ActiveMascotPreset.DefaultExpression);
     }
 
+    private bool HasActiveLiveActivity()
+        => _musicVm.IsPlaying
+        || _timerVm.IsRunning
+        || _dropServer.IsRunning
+        || _systemVm.IsRecording
+        || _isTempNotificationActive;
+
+    private bool IsEyesOnlyCollapsedMode()
+        => !_isExpanded && _settings.Current.EyesEnabled && !HasActiveLiveActivity();
+
     private void ApplyProfileLayout(CustomizationProfile p, bool animate)
     {
         Topmost = p.AlwaysOnTop;
         IslandShell.CornerRadius = new CornerRadius(_isExpanded ? Math.Min(28, p.IslandCornerRadius + 4) : p.IslandCornerRadius);
 
-        double targetW = (_isExpanded ? p.IslandExpandedWidth : p.IslandCompactWidth) + 28;
+        bool eyesOnly = IsEyesOnlyCollapsedMode();
+        double compactW = eyesOnly ? 148 : p.IslandCompactWidth;
+        double targetW = (_isExpanded ? p.IslandExpandedWidth : compactW) + 28;
         double targetH = (_isExpanded ? p.IslandExpandedHeight : p.IslandCompactHeight) + 28;
 
         var monitors = DesktopWindowHelper.GetMonitors();
@@ -165,18 +197,49 @@ public partial class IslandWindow : Window
             Top = targetTop;
         }
 
-        ApplyCompactWidgetVisibility(p.CompactWidgetsCsv);
+        ApplyCompactWidgetVisibility(p);
     }
 
-    private void ApplyCompactWidgetVisibility(string csv)
+    private void ApplyCompactWidgetVisibility(CustomizationProfile p)
     {
-        var set = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        bool eyesOn = p.EyesEnabled;
+        bool eyesOnly = IsEyesOnlyCollapsedMode();
+
+        ExpandedMascot.Visibility = eyesOn ? Visibility.Visible : Visibility.Collapsed;
+        CompactMascot.Visibility = eyesOn ? Visibility.Visible : Visibility.Collapsed;
+
+        if (eyesOnly)
+        {
+            // Eyes-only collapsed notch: center eyes cleanly and hide labels/controls
+            Grid.SetColumn(CompactMascot, 1);
+            CompactMascot.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+            CompactCenterPanel.Visibility = Visibility.Collapsed;
+            NotificationDot.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Grid.SetColumn(CompactMascot, 0);
+        CompactMascot.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+        CompactCenterPanel.Visibility = Visibility.Visible;
+
+        var set = p.CompactWidgetsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        CompactMascot.Visibility = set.Contains("Mascot") ? Visibility.Visible : Visibility.Collapsed;
-        CompactTimeText.Visibility = set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
-        CompactWeatherPill.Visibility = set.Contains("Weather") ? Visibility.Visible : Visibility.Collapsed;
-        CompactSystemText.Visibility = set.Contains("System") ? Visibility.Visible : Visibility.Collapsed;
+        if (!eyesOn)
+        {
+            CompactTimeText.Visibility = set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
+            CompactWeatherPill.Visibility = set.Contains("Weather") ? Visibility.Visible : Visibility.Collapsed;
+            CompactSystemText.Visibility = set.Contains("System") ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else
+        {
+            // Live activity temporarily replacing eyes-only collapsed state
+            CompactTimeText.Visibility = Visibility.Collapsed;
+            CompactWeatherPill.Visibility = Visibility.Collapsed;
+            CompactSystemText.Visibility = Visibility.Collapsed;
+        }
+
+        NotificationDot.Visibility = _hasUnreadNotification ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SetExpanded(bool expand)
@@ -197,6 +260,8 @@ public partial class IslandWindow : Window
 
     private void OnMascotTick(object? sender, EventArgs e)
     {
+        if (!_settings.Current.EyesEnabled) return;
+
         double now = _frameClock.Elapsed.TotalSeconds;
         double dt = now - _lastFrameSeconds;
         _lastFrameSeconds = now;
@@ -256,6 +321,29 @@ public partial class IslandWindow : Window
         else
         {
             CompactRecPill.Visibility = Visibility.Collapsed;
+        }
+
+        // Temporary Notification Banner
+        if (_isTempNotificationActive && !string.IsNullOrWhiteSpace(_tempNotificationText))
+        {
+            CompactNotifText.Text = _tempNotificationText;
+            CompactNotifPill.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            CompactNotifPill.Visibility = Visibility.Collapsed;
+        }
+
+        // Automatically morph between eyes-only notch and live-activity compact bar
+        bool eyesOnly = IsEyesOnlyCollapsedMode();
+        if (eyesOnly != _lastEyesOnlyState)
+        {
+            _lastEyesOnlyState = eyesOnly;
+            ApplyProfileLayout(p, animate: true);
+        }
+        else
+        {
+            ApplyCompactWidgetVisibility(p);
         }
     }
 

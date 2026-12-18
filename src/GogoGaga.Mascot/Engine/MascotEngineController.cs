@@ -9,6 +9,7 @@ public sealed class MascotAnimationState
 {
     public double BlinkOpenness { get; set; } = 1.0; // 1 = open, 0 = closed
     public double PupilScale { get; set; } = 1.0;
+    public double CursorProximity { get; set; } // 0 = far, 1 = close
     public double BobOffsetY { get; set; }
     public double PulsePhase { get; set; }
     public MascotExpression ActiveExpression { get; set; } = MascotExpression.Neutral;
@@ -137,6 +138,8 @@ public sealed class MascotEngineController : IDisposable
             eyePreset.EyeWidth, eyePreset.EyeHeight, eyePreset.IrisSizeRatio,
             eyePreset.CursorTrackingEnabled, eyePreset.CursorSensitivity,
             eyePreset.IdleGazeEnabled, animSpeed);
+
+        State.CursorProximity = GazePhysics.CursorProximity;
     }
 
     private void UpdateBlinking(double dtSeconds, EyePreset eyePreset, double animSpeed)

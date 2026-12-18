@@ -20,6 +20,10 @@ public sealed class GogoMascotControl : FrameworkElement
         DependencyProperty.Register(nameof(ScaleMultiplier), typeof(double), typeof(GogoMascotControl),
             new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty ShowMascotBodyProperty =
+        DependencyProperty.Register(nameof(ShowMascotBody), typeof(bool), typeof(GogoMascotControl),
+            new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public EyePreset EyePreset
     {
         get => (EyePreset)GetValue(EyePresetProperty);
@@ -38,6 +42,12 @@ public sealed class GogoMascotControl : FrameworkElement
         set => SetValue(ScaleMultiplierProperty, value);
     }
 
+    public bool ShowMascotBody
+    {
+        get => (bool)GetValue(ShowMascotBodyProperty);
+        set => SetValue(ShowMascotBodyProperty, value);
+    }
+
     public MascotEngineController? Controller { get; set; }
 
     public (Point LeftEyeScreen, Point RightEyeScreen) GetEyeCentersScreen()
@@ -45,7 +55,7 @@ public sealed class GogoMascotControl : FrameworkElement
         var w = ActualWidth > 0 ? ActualWidth : Width;
         var h = ActualHeight > 0 ? ActualHeight : Height;
         var eye = EyePreset ?? new EyePreset();
-        double scale = ScaleMultiplier * (MascotPreset?.MascotSize ?? 1.0);
+        double scale = ScaleMultiplier * (ShowMascotBody ? (MascotPreset?.MascotSize ?? 1.0) : 1.0);
         double halfGap = (eye.EyeWidth * 0.5 + eye.EyeSpacing * 0.5) * scale;
 
         var leftLocal = new Point(w * 0.5 - halfGap, h * 0.5);
@@ -76,8 +86,8 @@ public sealed class GogoMascotControl : FrameworkElement
         var mascot = MascotPreset ?? new MascotPreset();
         var state = Controller?.State ?? new MascotAnimationState();
 
-        double scale = Math.Clamp(ScaleMultiplier * mascot.MascotSize, 0.45, 2.5);
-        double bobY = state.BobOffsetY * scale;
+        double scale = Math.Clamp(ScaleMultiplier * (ShowMascotBody ? mascot.MascotSize : 1.0), 0.45, 2.5);
+        double bobY = state.BobOffsetY * scale * (eye.Style == EyeStyle.Ocean ? 1.35 : 1.0);
 
         double eyeW = eye.EyeWidth * scale;
         double eyeH = eye.EyeHeight * scale;
@@ -86,12 +96,14 @@ public sealed class GogoMascotControl : FrameworkElement
         double cx = w * 0.5;
         double cy = h * 0.5 + bobY;
 
-        // Draw mascot companion body/head container
         double bodyW = Math.Max(eyeW * 2 + spacing + 22 * scale, 72 * scale);
         double bodyH = Math.Max(eyeH + 18 * scale, 40 * scale);
-        DrawMascotSkinBody(dc, cx, cy, bodyW, bodyH, scale, mascot, state);
 
-        // Draw left & right eyes
+        if (ShowMascotBody)
+        {
+            DrawMascotSkinBody(dc, cx, cy, bodyW, bodyH, scale, mascot, state);
+        }
+
         double leftCx = cx - (eyeW * 0.5 + spacing * 0.5);
         double rightCx = cx + (eyeW * 0.5 + spacing * 0.5);
 
@@ -103,19 +115,12 @@ public sealed class GogoMascotControl : FrameworkElement
         DrawSingleEye(dc, leftCx, cy, eyeW, eyeH, lOffX, lOffY, true, eye, state, scale);
         DrawSingleEye(dc, rightCx, cy, eyeW, eyeH, rOffX, rOffY, false, eye, state, scale);
 
-        // Expression overlays (eyebrows, music notes, loading ring, download arrow, Zzz, notification ping)
-        DrawExpressionAccents(dc, cx, cy, bodyW, bodyH, leftCx, rightCx, eyeW, eyeH, eye, mascot, state, scale);
+        DrawExpressionAccents(dc, cx, cy, bodyW, bodyH, leftCx, rightCx, eyeW, eyeH, mascot, state, scale);
     }
 
     private static void DrawMascotSkinBody(
-        DrawingContext dc,
-        double cx,
-        double cy,
-        double bodyW,
-        double bodyH,
-        double scale,
-        MascotPreset mascot,
-        MascotAnimationState state)
+        DrawingContext dc, double cx, double cy, double bodyW, double bodyH,
+        double scale, MascotPreset mascot, MascotAnimationState state)
     {
         var primary = ParseColor(mascot.BodyColorHex, Color.FromRgb(30, 41, 59));
         var secondary = ParseColor(mascot.BodySecondaryColorHex, Color.FromRgb(15, 23, 42));
@@ -130,15 +135,12 @@ public sealed class GogoMascotControl : FrameworkElement
             _ => bodyH * 0.42
         };
 
-        // Subtle outer glow for Neon/Cyber/Futuristic skins
         if (mascot.Skin is MascotSkin.Neon or MascotSkin.Cyber or MascotSkin.Futuristic)
         {
             var glowRect = new Rect(rect.X - 3 * scale, rect.Y - 3 * scale, rect.Width + 6 * scale, rect.Height + 6 * scale);
-            var glowBrush = new SolidColorBrush(Color.FromArgb(42, accent.R, accent.G, accent.B));
-            dc.DrawRoundedRectangle(glowBrush, null, glowRect, radius + 3 * scale, radius + 3 * scale);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(40, accent.R, accent.G, accent.B)), null, glowRect, radius + 3 * scale, radius + 3 * scale);
         }
 
-        // Skin-specific ear/antenna silhouette
         if (mascot.Skin == MascotSkin.Robot)
         {
             var antPen = new Pen(new SolidColorBrush(accent), 2.0 * scale);
@@ -153,14 +155,12 @@ public sealed class GogoMascotControl : FrameworkElement
             dc.DrawEllipse(earBrush, earPen, new Point(rect.Right - 8 * scale, rect.Top + 3 * scale), 6 * scale, 6 * scale);
         }
 
-        var bodyBrush = new LinearGradientBrush(primary, secondary, 90);
         var borderColor = mascot.Skin == MascotSkin.Minimal
             ? Color.FromArgb(120, 255, 255, 255)
             : Color.FromArgb(190, accent.R, accent.G, accent.B);
 
-        dc.DrawRoundedRectangle(bodyBrush, new Pen(new SolidColorBrush(borderColor), 1.4 * scale), rect, radius, radius);
+        dc.DrawRoundedRectangle(new LinearGradientBrush(primary, secondary, 90), new Pen(new SolidColorBrush(borderColor), 1.4 * scale), rect, radius, radius);
 
-        // Cute rosy cheeks when Happy or Excited
         if (state.ActiveExpression is MascotExpression.Happy or MascotExpression.Excited or MascotExpression.Playful)
         {
             var cheekBrush = new SolidColorBrush(Color.FromArgb(95, 244, 114, 182));
@@ -170,185 +170,177 @@ public sealed class GogoMascotControl : FrameworkElement
     }
 
     private static void DrawSingleEye(
-        DrawingContext dc,
-        double cx,
-        double cy,
-        double eyeW,
-        double eyeH,
-        double offX,
-        double offY,
-        bool isLeft,
-        EyePreset preset,
-        MascotAnimationState state,
-        double scale)
+        DrawingContext dc, double cx, double cy, double eyeW, double eyeH,
+        double offX, double offY, bool isLeft, EyePreset preset, MascotAnimationState state, double scale)
     {
-        var iris1 = ParseColor(preset.IrisColorHex, Color.FromRgb(56, 189, 248));
-        var iris2 = ParseColor(preset.IrisSecondaryColorHex, Color.FromRgb(129, 140, 248));
+        double br = Math.Clamp(preset.EyeBrightness, 0.4, 1.5);
+        var iris1 = ApplyBrightness(ParseColor(preset.IrisColorHex, Color.FromRgb(56, 189, 248)), br);
+        var iris2 = ApplyBrightness(ParseColor(preset.IrisSecondaryColorHex, Color.FromRgb(129, 140, 248)), br);
         var pupilCol = ParseColor(preset.PupilColorHex, Color.FromRgb(15, 23, 42));
-        var scleraCol = ParseColor(preset.ScleraColorHex, Colors.White);
-        var glowCol = ParseColor(preset.GlowColorHex, iris1);
-        var borderCol = ParseColor(preset.BorderColorHex, iris2);
+        var scleraCol = ApplyBrightness(ParseColor(preset.ScleraColorHex, Colors.White), br);
+        var glowCol = ApplyBrightness(ParseColor(preset.GlowColorHex, iris1), br);
+        var borderCol = ApplyBrightness(ParseColor(preset.BorderColorHex, iris2), br);
 
-        // Happy / Playful closed-arc smiling eyes
-        if (state.ActiveExpression is MascotExpression.Happy or MascotExpression.Playful &&
-            preset.Style != EyeStyle.DigitalDisplay)
+        // Happy / Playful curved smiling eyes (except Pixel which keeps 8-bit arc)
+        if (state.ActiveExpression is MascotExpression.Happy or MascotExpression.Playful)
         {
-            var arcPen = new Pen(new SolidColorBrush(iris1), Math.Max(2.2 * scale, preset.BorderThickness * scale))
+            if (preset.Style == EyeStyle.Pixel)
             {
-                StartLineCap = PenLineCap.Round,
-                EndLineCap = PenLineCap.Round
-            };
+                double g = Math.Max(2.5, 3.5 * scale);
+                var pBrush = new SolidColorBrush(iris1);
+                dc.DrawRectangle(pBrush, null, new Rect(cx - g * 2.5, cy, g, g));
+                dc.DrawRectangle(pBrush, null, new Rect(cx - g * 1.5, cy - g, g, g));
+                dc.DrawRectangle(pBrush, null, new Rect(cx - g * 0.5, cy - g * 2, g, g));
+                dc.DrawRectangle(pBrush, null, new Rect(cx + g * 0.5, cy - g, g, g));
+                dc.DrawRectangle(pBrush, null, new Rect(cx + g * 1.5, cy, g, g));
+                return;
+            }
+
+            var arcPen = new Pen(new SolidColorBrush(preset.Style == EyeStyle.Vayli ? scleraCol : iris1),
+                Math.Max(2.4 * scale, preset.BorderThickness * scale))
+            { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             var geo = new StreamGeometry();
             using (var ctx = geo.Open())
             {
                 double halfW = eyeW * 0.42;
                 ctx.BeginFigure(new Point(cx - halfW, cy + 2 * scale), false, false);
-                ctx.QuadraticBezierTo(new Point(cx, cy - eyeH * 0.38), new Point(cx + halfW, cy + 2 * scale), true, false);
+                ctx.QuadraticBezierTo(new Point(cx, cy - eyeH * 0.36), new Point(cx + halfW, cy + 2 * scale), true, false);
             }
             dc.DrawGeometry(null, arcPen, geo);
             return;
         }
 
-        // Apply blinking vertical squish
         double openFactor = Math.Clamp(state.BlinkOpenness, 0.04, 1.0);
+        if (preset.Style == EyeStyle.Pixel)
+        {
+            // Retro stepped 8-bit blink quantization
+            openFactor = Math.Clamp(Math.Round(openFactor * 4.0) / 4.0, 0.12, 1.0);
+        }
         if (state.ActiveExpression == MascotExpression.Surprised)
-            openFactor = Math.Min(1.12, openFactor * 1.12);
+            openFactor = Math.Min(1.14, openFactor * 1.14);
 
-        double drawH = Math.Max(2.0 * scale, eyeH * openFactor);
+        double drawH = Math.Max(2.5 * scale, eyeH * openFactor);
         var eyeRect = new Rect(cx - eyeW * 0.5, cy - drawH * 0.5, eyeW, drawH);
 
-        // Glow halo
+        // Outer glow halo
         if (preset.GlowIntensity > 0.02)
         {
-            byte alpha = (byte)Math.Clamp(preset.GlowIntensity * 95, 0, 140);
+            double glowBoost = preset.Style is EyeStyle.Neon or EyeStyle.Shadow or EyeStyle.Flame ? 1.15 : 0.85;
+            byte alpha = (byte)Math.Clamp(preset.GlowIntensity * 115 * glowBoost, 0, 175);
             var glowBrush = new RadialGradientBrush(
                 Color.FromArgb(alpha, glowCol.R, glowCol.G, glowCol.B),
                 Color.FromArgb(0, glowCol.R, glowCol.G, glowCol.B));
-            dc.DrawEllipse(glowBrush, null, new Point(cx, cy), eyeW * 0.72, drawH * 0.72);
+            dc.DrawEllipse(glowBrush, null, new Point(cx, cy), eyeW * 0.78, drawH * 0.78);
         }
 
-        // Digital Display style renders expressive OLED glyphs directly
-        if (preset.Style == EyeStyle.DigitalDisplay)
-        {
-            DrawDigitalDisplayEye(dc, eyeRect, offX, offY, iris1, scleraCol, borderCol, preset, state, scale);
-            return;
-        }
-
-        // Build eye boundary geometry based on EyeStyle
         Geometry clipGeo = BuildEyeGeometry(preset, eyeRect, isLeft, scale);
-
-        // Draw sclera
         dc.DrawGeometry(new SolidColorBrush(scleraCol), null, clipGeo);
-
-        // Clip interior to eye boundary so pupil/iris NEVER exit the eye!
         dc.PushClip(clipGeo);
 
         double px = cx + offX;
         double py = cy + offY;
         double minDim = Math.Min(eyeW, eyeH);
-        double irisR = minDim * Math.Clamp(preset.IrisSizeRatio, 0.25, 0.90) * 0.5;
-        double pupilR = irisR * Math.Clamp(preset.PupilSizeRatio, 0.20, 0.85) * state.PupilScale;
+        double irisR = minDim * Math.Clamp(preset.IrisSizeRatio, 0.25, 0.92) * 0.5;
+        double pupilR = irisR * Math.Clamp(preset.PupilSizeRatio, 0.18, 0.88) * state.PupilScale;
 
         switch (preset.Style)
         {
-            case EyeStyle.MinimalLed:
-                DrawMinimalLedInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, scale);
+            case EyeStyle.Vayli:
+                DrawVayliInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, scleraCol);
                 break;
-            case EyeStyle.FuturisticRobotic:
-                DrawFuturisticInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
+            case EyeStyle.Bubble:
+                DrawBubbleInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, preset.ReflectionIntensity);
                 break;
-            case EyeStyle.CyberpunkNeon:
-                DrawCyberpunkInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
+            case EyeStyle.Honey:
+                DrawHoneyInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.CursorProximity, scale);
                 break;
-            case EyeStyle.PixelArt:
-                DrawPixelArtInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, preset.HighlightOpacity, scale);
+            case EyeStyle.Jade:
+                DrawJadeInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.CursorProximity, scale);
                 break;
-            case EyeStyle.GradientGlass:
-                DrawGradientGlassInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, preset.ReflectionIntensity, scale);
+            case EyeStyle.Galaxy:
+                DrawGalaxyInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
                 break;
-            case EyeStyle.Holographic:
-                DrawHolographicInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
+            case EyeStyle.Neon:
+                DrawNeonInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
                 break;
-            case EyeStyle.CatInspired:
-                DrawCatInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol);
-                break;
-            case EyeStyle.Mechanical:
-                DrawMechanicalInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
-                break;
-            case EyeStyle.GlowingRing:
-                DrawGlowingRingInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
-                break;
-            case EyeStyle.AnimeExpressive:
+            case EyeStyle.Anime:
                 DrawAnimeInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, preset.HighlightOpacity, scale);
                 break;
-            default:
-                DrawStandardIrisAndPupil(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol);
+            case EyeStyle.Pixel:
+                DrawPixelInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, preset.HighlightOpacity, scale);
+                break;
+            case EyeStyle.Cyber:
+                DrawCyberInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
+                break;
+            case EyeStyle.Crystal:
+                DrawCrystalInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, preset.ReflectionIntensity, state.PulsePhase, scale);
+                break;
+            case EyeStyle.Heart:
+                DrawHeartInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase);
+                break;
+            case EyeStyle.Flame:
+                DrawFlameInterior(dc, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
+                break;
+            case EyeStyle.Ocean:
+                DrawOceanInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, state.PulsePhase, scale);
+                break;
+            case EyeStyle.Shadow:
+                DrawShadowInterior(dc, eyeRect, px, py, irisR, pupilR, iris1, iris2, pupilCol, preset.GlowIntensity, state.PulsePhase);
                 break;
         }
 
-        // Specular catchlight & glass reflection (unless PixelArt which draws blocky highlight)
-        if (preset.Style != EyeStyle.PixelArt && preset.HighlightOpacity > 0.05)
+        // Specular catchlight & reflection (except Pixel which renders crisp square highlights)
+        if (preset.Style != EyeStyle.Pixel && preset.HighlightOpacity > 0.05)
         {
             byte ha = (byte)Math.Clamp(preset.HighlightOpacity * 245, 0, 255);
-            var hlBrush = new SolidColorBrush(Color.FromArgb(ha, 255, 255, 255));
-            dc.DrawEllipse(hlBrush, null, new Point(px - irisR * 0.34, py - irisR * 0.34), Math.Max(1.4, irisR * 0.24), Math.Max(1.4, irisR * 0.24));
-            if (preset.ReflectionIntensity > 0.25)
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(ha, 255, 255, 255)), null,
+                new Point(px - irisR * 0.34, py - irisR * 0.34), Math.Max(1.4, irisR * 0.24), Math.Max(1.4, irisR * 0.24));
+
+            if (preset.ReflectionIntensity > 0.20)
             {
-                byte ra = (byte)Math.Clamp(preset.ReflectionIntensity * 140, 0, 200);
+                byte ra = (byte)Math.Clamp(preset.ReflectionIntensity * 155, 0, 215);
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(ra, 255, 255, 255)), null,
-                    new Point(px + irisR * 0.28, py + irisR * 0.32), Math.Max(1.0, irisR * 0.12), Math.Max(1.0, irisR * 0.12));
+                    new Point(px + irisR * 0.30, py + irisR * 0.32), Math.Max(1.0, irisR * 0.13), Math.Max(1.0, irisR * 0.13));
             }
         }
 
-        // Confused / Angry / Sad eyelid tilt overlays
-        DrawEyelidExpressionMask(dc, eyeRect, isLeft, state.ActiveExpression, scleraCol, borderCol);
+        DrawEyelidExpressionMask(dc, eyeRect, isLeft, state.ActiveExpression);
+        dc.Pop();
 
-        dc.Pop(); // pop clip
-
-        // Eye border stroke
         if (preset.BorderThickness > 0.1)
-        {
             dc.DrawGeometry(null, new Pen(new SolidColorBrush(borderCol), preset.BorderThickness * scale), clipGeo);
-        }
 
-        // Anime upper eyelash accent
-        if (preset.Style == EyeStyle.AnimeExpressive)
+        if (preset.Style == EyeStyle.Anime)
         {
-            var lashPen = new Pen(new SolidColorBrush(borderCol), 3.0 * scale)
-            {
-                StartLineCap = PenLineCap.Round,
-                EndLineCap = PenLineCap.Round
-            };
-            dc.DrawLine(lashPen, new Point(eyeRect.Left - 1.5 * scale, eyeRect.Top + eyeRect.Height * 0.22),
-                new Point(eyeRect.Left + eyeRect.Width * 0.5, eyeRect.Top - 1.0 * scale));
-            dc.DrawLine(lashPen, new Point(eyeRect.Left + eyeRect.Width * 0.5, eyeRect.Top - 1.0 * scale),
-                new Point(eyeRect.Right + 1.5 * scale, eyeRect.Top + eyeRect.Height * 0.22));
+            var lashPen = new Pen(new SolidColorBrush(borderCol), 3.0 * scale) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            dc.DrawLine(lashPen, new Point(eyeRect.Left - 1.5 * scale, eyeRect.Top + eyeRect.Height * 0.22), new Point(eyeRect.Left + eyeRect.Width * 0.5, eyeRect.Top - 1.0 * scale));
+            dc.DrawLine(lashPen, new Point(eyeRect.Left + eyeRect.Width * 0.5, eyeRect.Top - 1.0 * scale), new Point(eyeRect.Right + 1.5 * scale, eyeRect.Top + eyeRect.Height * 0.22));
         }
     }
 
     private static Geometry BuildEyeGeometry(EyePreset preset, Rect rect, bool isLeft, double scale)
     {
-        if (preset.Style == EyeStyle.Custom)
+        if (preset.CustomShape != CustomEyeShape.Auto)
         {
             return preset.CustomShape switch
             {
+                CustomEyeShape.Pill => new RectangleGeometry(rect, rect.Width * 0.5, rect.Width * 0.5),
                 CustomEyeShape.RoundedRect => new RectangleGeometry(rect, rect.Width * 0.26, rect.Height * 0.26),
                 CustomEyeShape.Hexagon => CreatePolygon(rect, 6),
-                CustomEyeShape.Diamond => CreatePolygon(rect, 4),
                 CustomEyeShape.Almond or CustomEyeShape.CatSlit => CreateAlmondGeometry(rect),
-                CustomEyeShape.PixelBlock => new RectangleGeometry(rect, 2 * scale, 2 * scale),
+                CustomEyeShape.Circle or CustomEyeShape.Oval => new EllipseGeometry(rect),
                 _ => new EllipseGeometry(rect)
             };
         }
 
         return preset.Style switch
         {
-            EyeStyle.MinimalLed => new RectangleGeometry(rect, rect.Width * 0.35, rect.Height * 0.35),
-            EyeStyle.FuturisticRobotic => CreateHexVisorGeometry(rect, isLeft),
-            EyeStyle.CyberpunkNeon => CreateSlantedCyberGeometry(rect, isLeft),
-            EyeStyle.PixelArt => new RectangleGeometry(rect, 1.5 * scale, 1.5 * scale),
-            EyeStyle.CatInspired => CreateAlmondGeometry(rect),
-            EyeStyle.CuteCartoon => new RectangleGeometry(rect, rect.Width * 0.45, rect.Height * 0.45),
+            EyeStyle.Vayli => new RectangleGeometry(rect, rect.Width * 0.5, rect.Width * 0.5),
+            EyeStyle.Jade => CreateAlmondGeometry(rect),
+            EyeStyle.Pixel => new RectangleGeometry(rect, 1.5 * scale, 1.5 * scale),
+            EyeStyle.Cyber => CreateHexVisorGeometry(rect),
+            EyeStyle.Crystal => CreatePolygon(rect, 8),
+            EyeStyle.Neon => new RectangleGeometry(rect, rect.Width * 0.34, rect.Height * 0.34),
             _ => new EllipseGeometry(rect)
         };
     }
@@ -357,13 +349,13 @@ public sealed class GogoMascotControl : FrameworkElement
     {
         var g = new StreamGeometry();
         using var ctx = g.Open();
-        ctx.BeginFigure(new Point(r.Left, r.Top + r.Height * 0.55), true, true);
-        ctx.QuadraticBezierTo(new Point(r.Left + r.Width * 0.5, r.Top - r.Height * 0.12), new Point(r.Right, r.Top + r.Height * 0.45), true, true);
-        ctx.QuadraticBezierTo(new Point(r.Left + r.Width * 0.5, r.Bottom + r.Height * 0.12), new Point(r.Left, r.Top + r.Height * 0.55), true, true);
+        ctx.BeginFigure(new Point(r.Left, r.Top + r.Height * 0.56), true, true);
+        ctx.QuadraticBezierTo(new Point(r.Left + r.Width * 0.5, r.Top - r.Height * 0.10), new Point(r.Right, r.Top + r.Height * 0.44), true, true);
+        ctx.QuadraticBezierTo(new Point(r.Left + r.Width * 0.5, r.Bottom + r.Height * 0.10), new Point(r.Left, r.Top + r.Height * 0.56), true, true);
         return g;
     }
 
-    private static Geometry CreateHexVisorGeometry(Rect r, bool isLeft)
+    private static Geometry CreateHexVisorGeometry(Rect r)
     {
         double cut = r.Width * 0.20;
         var g = new StreamGeometry();
@@ -374,28 +366,6 @@ public sealed class GogoMascotControl : FrameworkElement
         ctx.LineTo(new Point(r.Right - cut, r.Bottom), true, true);
         ctx.LineTo(new Point(r.Left + cut, r.Bottom), true, true);
         ctx.LineTo(new Point(r.Left, r.Top + r.Height * 0.5), true, true);
-        return g;
-    }
-
-    private static Geometry CreateSlantedCyberGeometry(Rect r, bool isLeft)
-    {
-        double slant = r.Height * 0.22;
-        var g = new StreamGeometry();
-        using var ctx = g.Open();
-        if (isLeft)
-        {
-            ctx.BeginFigure(new Point(r.Left, r.Top), true, true);
-            ctx.LineTo(new Point(r.Right, r.Top + slant), true, true);
-            ctx.LineTo(new Point(r.Right - r.Width * 0.12, r.Bottom), true, true);
-            ctx.LineTo(new Point(r.Left + r.Width * 0.08, r.Bottom - slant * 0.5), true, true);
-        }
-        else
-        {
-            ctx.BeginFigure(new Point(r.Left, r.Top + slant), true, true);
-            ctx.LineTo(new Point(r.Right, r.Top), true, true);
-            ctx.LineTo(new Point(r.Right - r.Width * 0.08, r.Bottom - slant * 0.5), true, true);
-            ctx.LineTo(new Point(r.Left + r.Width * 0.12, r.Bottom), true, true);
-        }
         return g;
     }
 
@@ -415,17 +385,81 @@ public sealed class GogoMascotControl : FrameworkElement
         return g;
     }
 
-    private static void DrawStandardIrisAndPupil(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil)
+    // 1. Vayli: Clean minimalist pill iris & pupil
+    private static void DrawVayliInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, Color sclera)
     {
-        var irisBrush = new RadialGradientBrush(i1, i2);
-        dc.DrawEllipse(irisBrush, null, new Point(px, py), irisR, irisR);
-        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR, pupilR);
+        dc.DrawEllipse(new RadialGradientBrush(i1, i2), null, new Point(px, py), irisR * 0.9, irisR * 1.15);
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.92, pupilR * 1.25);
     }
 
+    // 2. Bubble: Glossy orb with curved top glass reflection
+    private static void DrawBubbleInterior(DrawingContext dc, Rect eyeRect, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double refl)
+    {
+        var iris = new RadialGradientBrush(i1, i2);
+        dc.DrawEllipse(iris, null, new Point(px, py), irisR, irisR);
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR, pupilR);
+        byte ra = (byte)Math.Clamp(refl * 130, 0, 170);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(ra, 255, 255, 255)), null,
+            new Point(eyeRect.Left + eyeRect.Width * 0.5, eyeRect.Top + eyeRect.Height * 0.22),
+            eyeRect.Width * 0.34, eyeRect.Height * 0.14);
+    }
+
+    // 3. Honey: Warm amber iris + pupil widens as cursor approaches
+    private static void DrawHoneyInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double proximity, double scale)
+    {
+        dc.DrawEllipse(new RadialGradientBrush(i1, i2), null, new Point(px, py), irisR, irisR);
+        var rayPen = new Pen(new SolidColorBrush(Color.FromArgb(95, 254, 240, 138)), 1.0 * scale);
+        for (int k = 0; k < 8; k++)
+        {
+            double a = k * Math.PI / 4;
+            dc.DrawLine(rayPen,
+                new Point(px + Math.Cos(a) * irisR * 0.35, py + Math.Sin(a) * irisR * 0.35),
+                new Point(px + Math.Cos(a) * irisR * 0.90, py + Math.Sin(a) * irisR * 0.90));
+        }
+        double widenedR = Math.Min(irisR * 0.86, pupilR * (1.0 + 0.58 * proximity));
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), widenedR, widenedR);
+    }
+
+    // 4. Jade: Emerald cat iris + slit pupil becomes round when cursor approaches
+    private static void DrawJadeInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double proximity, double scale)
+    {
+        dc.DrawEllipse(new RadialGradientBrush(i1, i2), new Pen(new SolidColorBrush(Color.FromArgb(140, 167, 243, 208)), 1.0 * scale), new Point(px, py), irisR, irisR);
+        double rx = Math.Max(1.8 * scale, irisR * (0.20 + 0.44 * proximity));
+        double ry = irisR * (0.88 - 0.24 * proximity);
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), rx, ry);
+    }
+
+    // 5. Galaxy: Cosmic nebula, orbital ring & twinkling stars
+    private static void DrawGalaxyInterior(DrawingContext dc, Rect r, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
+    {
+        dc.DrawEllipse(new RadialGradientBrush(i1, i2), null, new Point(px, py), irisR, irisR);
+        dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(130, 196, 181, 253)), 1.2 * scale), new Point(px, py), irisR * 0.82, irisR * 0.82);
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR, pupilR);
+
+        for (int s = 0; s < 4; s++)
+        {
+            double ang = phase * 0.6 + s * 1.57;
+            double sr = irisR * (0.55 + 0.15 * Math.Sin(phase + s));
+            byte a = (byte)(140 + 110 * Math.Abs(Math.Sin(phase * 1.8 + s * 1.2)));
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(a, 248, 250, 252)), null,
+                new Point(px + Math.Cos(ang) * sr, py + Math.Sin(ang) * sr), 1.3 * scale, 1.3 * scale);
+        }
+    }
+
+    // 6. Neon: Glowing cyber rings & outer pulse
+    private static void DrawNeonInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
+    {
+        double pulse = 0.88 + 0.12 * Math.Sin(phase * 2.2);
+        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i1), 2.4 * scale), new Point(px, py), irisR * pulse, irisR * pulse);
+        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i2), 1.5 * scale), new Point(px, py), irisR * 0.60, irisR * 0.60);
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.72, pupilR * 0.72);
+    }
+
+    // 7. Anime: Multi-layered gradient iris & lower rim glow
     private static void DrawAnimeInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double hlOpacity, double scale)
     {
         var irisGrad = new LinearGradientBrush(pupil, i1, 90);
-        irisGrad.GradientStops.Add(new GradientStop(i2, 0.85));
+        irisGrad.GradientStops.Add(new GradientStop(i2, 0.86));
         dc.DrawEllipse(irisGrad, null, new Point(px, py), irisR * 0.92, irisR * 1.12);
         dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py - irisR * 0.08), pupilR, pupilR * 1.15);
         byte a = (byte)(hlOpacity * 235);
@@ -433,38 +467,8 @@ public sealed class GogoMascotControl : FrameworkElement
             new Point(px, py + irisR * 0.45), irisR * 0.35, irisR * 0.14);
     }
 
-    private static void DrawMinimalLedInterior(DrawingContext dc, Rect eyeRect, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double scale)
-    {
-        var ledRect = new Rect(px - irisR * 0.72, py - irisR * 0.9, irisR * 1.44, irisR * 1.8);
-        dc.DrawRoundedRectangle(new LinearGradientBrush(i1, i2, 90), null, ledRect, 4 * scale, 4 * scale);
-        dc.DrawRoundedRectangle(new SolidColorBrush(pupil), null,
-            new Rect(px - pupilR * 0.65, py - pupilR * 0.75, pupilR * 1.3, pupilR * 1.5), 2 * scale, 2 * scale);
-    }
-
-    private static void DrawFuturisticInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
-    {
-        var ringPen = new Pen(new SolidColorBrush(i1), 1.8 * scale);
-        dc.DrawEllipse(null, ringPen, new Point(px, py), irisR, irisR);
-        dc.DrawEllipse(new RadialGradientBrush(i2, Color.FromArgb(40, i1.R, i1.G, i1.B)), null, new Point(px, py), irisR * 0.75, irisR * 0.75);
-        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.85, pupilR * 0.85);
-        var tickPen = new Pen(new SolidColorBrush(i1), 1.0 * scale);
-        for (int k = 0; k < 4; k++)
-        {
-            double ang = phase * 0.5 + k * Math.PI / 2;
-            dc.DrawLine(tickPen,
-                new Point(px + Math.Cos(ang) * irisR * 0.62, py + Math.Sin(ang) * irisR * 0.62),
-                new Point(px + Math.Cos(ang) * irisR * 1.05, py + Math.Sin(ang) * irisR * 1.05));
-        }
-    }
-
-    private static void DrawCyberpunkInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
-    {
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i1), 2.0 * scale), new Point(px, py), irisR, irisR);
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i2), 1.2 * scale) { DashStyle = DashStyles.Dash }, new Point(px, py), irisR * 0.66, irisR * 0.66);
-        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.72, pupilR * 0.72);
-    }
-
-    private static void DrawPixelArtInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double hlOpacity, double scale)
+    // 8. Pixel: 8-bit grid iris, blocky pupil & square highlight
+    private static void DrawPixelInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double hlOpacity, double scale)
     {
         double grid = Math.Max(2.0, 3.0 * scale);
         double qx = Math.Round(px / grid) * grid;
@@ -476,130 +480,113 @@ public sealed class GogoMascotControl : FrameworkElement
             new Rect(qx - irisR * 0.65, qy - irisR * 0.65, grid * 1.3, grid * 1.3));
     }
 
-    private static void DrawGradientGlassInterior(DrawingContext dc, Rect eyeRect, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double refl, double scale)
+    // 9. Cyber: Rotating iris ticks & digital scanning beam
+    private static void DrawCyberInterior(DrawingContext dc, Rect r, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
     {
-        var prism = new LinearGradientBrush(i1, i2, 45);
-        dc.DrawEllipse(prism, new Pen(new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)), 1.0 * scale), new Point(px, py), irisR, irisR);
+        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i1), 1.8 * scale), new Point(px, py), irisR, irisR);
+        dc.DrawEllipse(new RadialGradientBrush(i2, Color.FromArgb(30, i1.R, i1.G, i1.B)), null, new Point(px, py), irisR * 0.72, irisR * 0.72);
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.85, pupilR * 0.85);
+        var tickPen = new Pen(new SolidColorBrush(i1), 1.1 * scale);
+        for (int k = 0; k < 6; k++)
+        {
+            double ang = phase * 0.9 + k * Math.PI / 3;
+            dc.DrawLine(tickPen,
+                new Point(px + Math.Cos(ang) * irisR * 0.62, py + Math.Sin(ang) * irisR * 0.62),
+                new Point(px + Math.Cos(ang) * irisR * 1.04, py + Math.Sin(ang) * irisR * 1.04));
+        }
+        double scanY = r.Top + (0.5 + 0.5 * Math.Sin(phase * 1.8)) * r.Height;
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(140, 34, 211, 238)), 1.2 * scale),
+            new Point(r.Left, scanY), new Point(r.Right, scanY));
+    }
+
+    // 10. Crystal: Faceted glass planes & moving diagonal shimmer
+    private static void DrawCrystalInterior(DrawingContext dc, Rect r, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double refl, double phase, double scale)
+    {
+        dc.DrawEllipse(new LinearGradientBrush(i1, i2, 45), new Pen(new SolidColorBrush(Colors.White), 1.0 * scale), new Point(px, py), irisR, irisR);
         dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR, pupilR);
-        byte ra = (byte)Math.Clamp(refl * 120, 0, 160);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(ra, 255, 255, 255)), null,
-            new Point(eyeRect.Left + eyeRect.Width * 0.5, eyeRect.Top + eyeRect.Height * 0.22),
-            eyeRect.Width * 0.34, eyeRect.Height * 0.14);
+        double shim = Math.Sin(phase * 1.4) * r.Width * 0.25;
+        byte ra = (byte)Math.Clamp(refl * 135, 25, 175);
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(ra, 255, 255, 255)), 4.0 * scale),
+            new Point(r.Left + shim, r.Bottom), new Point(r.Right + shim - r.Width * 0.35, r.Top));
     }
 
-    private static void DrawHolographicInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
+    // 11. Heart: Soft iris with expressive vector heart pupil
+    private static void DrawHeartInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase)
     {
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i1), 1.6 * scale), new Point(px, py), irisR, irisR);
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i2), 1.4 * scale), new Point(px + Math.Sin(phase) * 1.2, py), irisR * 0.72, irisR * 0.72);
-        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.8, pupilR * 0.8);
-    }
-
-    private static void DrawCatInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil)
-    {
-        var iris = new RadialGradientBrush(i1, i2);
-        dc.DrawEllipse(iris, null, new Point(px, py), irisR, irisR);
-        // Vertical feline slit pupil
-        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), Math.Max(1.6, pupilR * 0.55), irisR * 0.88);
-    }
-
-    private static void DrawMechanicalInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
-    {
-        dc.DrawEllipse(new RadialGradientBrush(i2, i1), new Pen(new SolidColorBrush(i1), 1.5 * scale), new Point(px, py), irisR, irisR);
-        var bladePen = new Pen(new SolidColorBrush(Color.FromRgb(41, 37, 36)), 1.2 * scale);
-        for (int b = 0; b < 6; b++)
+        dc.DrawEllipse(new RadialGradientBrush(i1, i2), null, new Point(px, py), irisR, irisR);
+        double beat = 1.0 + 0.06 * Math.Sin(phase * 2.6);
+        double hs = pupilR * 1.25 * beat;
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
         {
-            double ang = phase * 0.3 + b * Math.PI / 3;
-            dc.DrawLine(bladePen,
-                new Point(px + Math.Cos(ang) * pupilR, py + Math.Sin(ang) * pupilR),
-                new Point(px + Math.Cos(ang + 0.45) * irisR, py + Math.Sin(ang + 0.45) * irisR));
+            ctx.BeginFigure(new Point(px, py + hs * 0.78), true, true);
+            ctx.BezierTo(new Point(px - hs * 1.15, py + hs * 0.05), new Point(px - hs * 0.85, py - hs * 0.90), new Point(px, py - hs * 0.26), true, true);
+            ctx.BezierTo(new Point(px + hs * 0.85, py - hs * 0.90), new Point(px + hs * 1.15, py + hs * 0.05), new Point(px, py + hs * 0.78), true, true);
         }
+        dc.DrawGeometry(new SolidColorBrush(pupil), null, g);
+    }
+
+    // 12. Flame: Fiery ember core & flickering corona
+    private static void DrawFlameInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
+    {
+        var fire = new RadialGradientBrush(pupil, i1);
+        fire.GradientStops.Add(new GradientStop(i2, 0.95));
+        double flicker = 1.0 + 0.08 * Math.Sin(phase * 4.2);
+        dc.DrawEllipse(fire, null, new Point(px, py), irisR * flicker, irisR * (2.0 - flicker));
+        for (int f = 0; f < 5; f++)
+        {
+            double ang = phase * 1.6 + f * (Math.PI * 2 / 5);
+            double r = irisR * (0.72 + 0.14 * Math.Sin(phase * 3.5 + f));
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(145, 251, 146, 60)), null,
+                new Point(px + Math.Cos(ang) * r, py + Math.Sin(ang) * r), 2.2 * scale, 2.2 * scale);
+        }
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.75, pupilR * 0.95);
+    }
+
+    // 13. Ocean: Aquatic wave gradients & gentle caustic curve
+    private static void DrawOceanInterior(DrawingContext dc, Rect r, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
+    {
+        dc.DrawEllipse(new LinearGradientBrush(i1, i2, 90), null, new Point(px, py), irisR, irisR);
+        double waveY = py + Math.Sin(phase * 1.6) * irisR * 0.18;
+        var wavePen = new Pen(new SolidColorBrush(Color.FromArgb(150, 186, 230, 253)), 1.6 * scale);
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            ctx.BeginFigure(new Point(px - irisR * 0.85, waveY), false, false);
+            ctx.QuadraticBezierTo(new Point(px, waveY - 3.5 * scale), new Point(px + irisR * 0.85, waveY), true, false);
+        }
+        dc.DrawGeometry(null, wavePen, g);
         dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR, pupilR);
     }
 
-    private static void DrawGlowingRingInterior(DrawingContext dc, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double phase, double scale)
+    // 14. Shadow: Smoky dark gradient & subtle glowing pupil
+    private static void DrawShadowInterior(DrawingContext dc, Rect r, double px, double py, double irisR, double pupilR, Color i1, Color i2, Color pupil, double glowIntensity, double phase)
     {
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i1), 2.4 * scale), new Point(px, py), irisR * 0.9, irisR * 0.9);
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(i2), 1.5 * scale), new Point(px, py), irisR * 0.58, irisR * 0.58);
-        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.65, pupilR * 0.65);
+        var smoke = new RadialGradientBrush(i1, Color.FromArgb(20, i2.R, i2.G, i2.B));
+        dc.DrawEllipse(smoke, null, new Point(px, py), irisR * 1.1, irisR * 1.1);
+        byte ga = (byte)Math.Clamp(glowIntensity * (120 + 60 * Math.Sin(phase * 1.4)), 25, 210);
+        dc.DrawEllipse(new RadialGradientBrush(Color.FromArgb(ga, pupil.R, pupil.G, pupil.B), Colors.Transparent), null,
+            new Point(px, py), pupilR * 1.6, pupilR * 1.6);
+        dc.DrawEllipse(new SolidColorBrush(pupil), null, new Point(px, py), pupilR * 0.82, pupilR * 0.82);
     }
 
-    private static void DrawDigitalDisplayEye(DrawingContext dc, Rect eyeRect, double offX, double offY, Color i1, Color scleraCol, Color borderCol, EyePreset preset, MascotAnimationState state, double scale)
+    private static void DrawEyelidExpressionMask(DrawingContext dc, Rect r, bool isLeft, MascotExpression expr)
     {
-        dc.DrawRoundedRectangle(new SolidColorBrush(scleraCol), new Pen(new SolidColorBrush(borderCol), preset.BorderThickness * scale), eyeRect, 6 * scale, 6 * scale);
-        var pen = new Pen(new SolidColorBrush(i1), 2.4 * scale) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        double cx = eyeRect.Left + eyeRect.Width * 0.5 + offX * 0.55;
-        double cy = eyeRect.Top + eyeRect.Height * 0.5 + offY * 0.55;
-
-        if (state.ActiveExpression is MascotExpression.Happy or MascotExpression.Playful)
-        {
-            dc.DrawLine(pen, new Point(cx - 7 * scale, cy + 2 * scale), new Point(cx, cy - 5 * scale));
-            dc.DrawLine(pen, new Point(cx, cy - 5 * scale), new Point(cx + 7 * scale, cy + 2 * scale));
-        }
-        else if (state.ActiveExpression == MascotExpression.Sleepy)
-        {
-            dc.DrawLine(pen, new Point(cx - 7 * scale, cy), new Point(cx + 7 * scale, cy));
-        }
-        else
-        {
-            dc.DrawRoundedRectangle(new SolidColorBrush(i1), null,
-                new Rect(cx - 5.5 * scale, cy - 6.5 * scale, 11 * scale, 13 * scale * state.BlinkOpenness), 3 * scale, 3 * scale);
-        }
-    }
-
-    private static void DrawEyelidExpressionMask(DrawingContext dc, Rect r, bool isLeft, MascotExpression expr, Color scleraCol, Color borderCol)
-    {
-        if (expr == MascotExpression.Angry)
-        {
-            var g = new StreamGeometry();
-            using var ctx = g.Open();
-            if (isLeft)
-            {
-                ctx.BeginFigure(new Point(r.Left, r.Top), true, true);
-                ctx.LineTo(new Point(r.Right, r.Top), true, true);
-                ctx.LineTo(new Point(r.Right, r.Top + r.Height * 0.42), true, true);
-            }
-            else
-            {
-                ctx.BeginFigure(new Point(r.Left, r.Top), true, true);
-                ctx.LineTo(new Point(r.Right, r.Top), true, true);
-                ctx.LineTo(new Point(r.Left, r.Top + r.Height * 0.42), true, true);
-            }
-            dc.DrawGeometry(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, g);
-        }
-        else if (expr == MascotExpression.Sad)
-        {
-            var g = new StreamGeometry();
-            using var ctx = g.Open();
-            if (isLeft)
-            {
-                ctx.BeginFigure(new Point(r.Left, r.Top), true, true);
-                ctx.LineTo(new Point(r.Right, r.Top), true, true);
-                ctx.LineTo(new Point(r.Left, r.Top + r.Height * 0.36), true, true);
-            }
-            else
-            {
-                ctx.BeginFigure(new Point(r.Left, r.Top), true, true);
-                ctx.LineTo(new Point(r.Right, r.Top), true, true);
-                ctx.LineTo(new Point(r.Right, r.Top + r.Height * 0.36), true, true);
-            }
-            dc.DrawGeometry(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, g);
-        }
+        if (expr is not (MascotExpression.Angry or MascotExpression.Sad)) return;
+        var g = new StreamGeometry();
+        using var ctx = g.Open();
+        bool tiltLeft = (expr == MascotExpression.Angry && isLeft) || (expr == MascotExpression.Sad && !isLeft);
+        double drop = expr == MascotExpression.Angry ? 0.42 : 0.36;
+        ctx.BeginFigure(new Point(r.Left, r.Top), true, true);
+        ctx.LineTo(new Point(r.Right, r.Top), true, true);
+        ctx.LineTo(tiltLeft ? new Point(r.Right, r.Top + r.Height * drop) : new Point(r.Left, r.Top + r.Height * drop), true, true);
+        dc.DrawGeometry(new SolidColorBrush(Color.FromRgb(15, 23, 42)), null, g);
     }
 
     private static void DrawExpressionAccents(
-        DrawingContext dc,
-        double cx,
-        double cy,
-        double bodyW,
-        double bodyH,
-        double leftCx,
-        double rightCx,
-        double eyeW,
-        double eyeH,
-        EyePreset eye,
-        MascotPreset mascot,
-        MascotAnimationState state,
-        double scale)
+        DrawingContext dc, double cx, double cy, double bodyW, double bodyH,
+        double leftCx, double rightCx, double eyeW, double eyeH,
+        MascotPreset mascot, MascotAnimationState state, double scale)
     {
         var accent = ParseColor(mascot.AccentColorHex, Color.FromRgb(99, 102, 241));
         var pen = new Pen(new SolidColorBrush(accent), 1.8 * scale) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
@@ -636,26 +623,28 @@ public sealed class GogoMascotControl : FrameworkElement
                 break;
             }
             case MascotExpression.NotificationReaction:
-            {
                 dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(244, 63, 94)), null,
                     new Point(cx + bodyW * 0.5 - 4 * scale, cy - bodyH * 0.5 + 4 * scale), 3.2 * scale, 3.2 * scale);
                 break;
-            }
             case MascotExpression.Confused:
-            {
                 dc.DrawLine(pen, new Point(leftCx - eyeW * 0.3, cy - eyeH * 0.62), new Point(leftCx + eyeW * 0.3, cy - eyeH * 0.50));
                 dc.DrawLine(pen, new Point(rightCx - eyeW * 0.3, cy - eyeH * 0.68), new Point(rightCx + eyeW * 0.3, cy - eyeH * 0.68));
                 break;
-            }
         }
+    }
+
+    private static Color ApplyBrightness(Color c, double brightness)
+    {
+        if (Math.Abs(brightness - 1.0) < 0.01) return c;
+        byte Clamp(double v) => (byte)Math.Clamp(Math.Round(v), 0, 255);
+        return Color.FromArgb(c.A, Clamp(c.R * brightness), Clamp(c.G * brightness), Clamp(c.B * brightness));
     }
 
     private static Color ParseColor(string hex, Color fallback)
     {
         try
         {
-            if (ColorConverter.ConvertFromString(hex) is Color c)
-                return c;
+            if (ColorConverter.ConvertFromString(hex) is Color c) return c;
         }
         catch { }
         return fallback;

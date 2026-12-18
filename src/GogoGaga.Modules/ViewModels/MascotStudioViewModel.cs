@@ -10,6 +10,22 @@ using GogoGaga.Domain.Models;
 
 namespace GogoGaga.Modules.ViewModels;
 
+public sealed partial class EyeCardItemViewModel : ObservableObject
+{
+    public EyePreset Preset { get; }
+    public string Name => Preset.Name;
+    public string Description => Preset.Description;
+    public EyeStyle Style => Preset.Style;
+
+    [ObservableProperty] private bool _isSelected;
+
+    public EyeCardItemViewModel(EyePreset preset, bool isSelected)
+    {
+        Preset = preset;
+        _isSelected = isSelected;
+    }
+}
+
 public sealed partial class MascotStudioViewModel : ObservableObject
 {
     private readonly IStorageRepository _repository;
@@ -17,6 +33,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     private readonly IActivityBus _activityBus;
 
     public ObservableCollection<EyePreset> EyePresets { get; } = new();
+    public ObservableCollection<EyeCardItemViewModel> EyeCards { get; } = new();
     public ObservableCollection<MascotPreset> MascotPresets { get; } = new();
 
     public IReadOnlyList<EyeStyle> EyeStyles { get; } = Enum.GetValues<EyeStyle>();
@@ -27,6 +44,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     [ObservableProperty] private EyePreset _activeEyePreset = new();
     [ObservableProperty] private MascotPreset _activeMascotPreset = new();
     [ObservableProperty] private MascotExpression _previewExpression = MascotExpression.Neutral;
+    [ObservableProperty] private bool _eyesEnabled = true;
     [ObservableProperty] private string _newPresetName = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
@@ -41,9 +59,16 @@ public sealed partial class MascotStudioViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
+        EyesEnabled = _settings.Current.EyesEnabled;
+
         var eyes = await _repository.GetEyePresetsAsync();
         EyePresets.Clear();
-        foreach (var e in eyes) EyePresets.Add(e);
+        EyeCards.Clear();
+        foreach (var e in eyes)
+        {
+            EyePresets.Add(e);
+            EyeCards.Add(new EyeCardItemViewModel(e, e.Id == _settings.Current.EyePresetId));
+        }
 
         var mascots = await _repository.GetMascotPresetsAsync();
         MascotPresets.Clear();
@@ -57,7 +82,25 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         ActiveEyePreset = selectedEye.Clone();
         ActiveMascotPreset = selectedMascot.Clone();
         PreviewExpression = ActiveMascotPreset.DefaultExpression;
+        UpdateCardSelectionFlags(ActiveEyePreset.Id);
         NotifyVisualChanged();
+    }
+
+    partial void OnEyesEnabledChanged(bool value)
+    {
+        if (_settings.Current.EyesEnabled == value) return;
+        var prof = _settings.Current.Clone();
+        prof.EyesEnabled = value;
+        _ = _settings.SaveAsync(prof);
+        NotifyVisualChanged();
+        StatusMessage = value ? "Mascot eyes enabled." : "Mascot eyes hidden (normal collapsed island restored).";
+    }
+
+    [RelayCommand]
+    public async Task SelectEyeCardAsync(EyeCardItemViewModel? card)
+    {
+        if (card == null) return;
+        await SelectEyePresetAsync(card.Preset);
     }
 
     [RelayCommand]
@@ -65,9 +108,12 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     {
         if (preset == null) return;
         ActiveEyePreset = preset.Clone();
+        UpdateCardSelectionFlags(preset.Id);
+
         var prof = _settings.Current.Clone();
         prof.EyePresetId = preset.Id;
         await _settings.SaveAsync(prof);
+
         NotifyVisualChanged();
         StatusMessage = $"Selected eye design: {preset.Name}";
     }
@@ -101,18 +147,19 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         var prof = _settings.Current.Clone();
         prof.EyePresetId = ActiveEyePreset.Id;
         prof.MascotPresetId = ActiveMascotPreset.Id;
+        prof.EyesEnabled = EyesEnabled;
         await _settings.SaveAsync(prof);
 
         await ReloadListsKeepingSelectionAsync();
         NotifyVisualChanged();
-        _activityBus.Publish(new AppActivityEvent("Mascot Studio", "Saved mascot customization", MascotExpression.Happy, 2200));
-        StatusMessage = "Saved mascot & eye settings.";
+        _activityBus.Publish(new AppActivityEvent("Mascot Studio", "Saved eye customization", MascotExpression.Happy, 2200));
+        StatusMessage = "Saved eye & mascot customization.";
     }
 
     [RelayCommand]
     public async Task SaveAsNewEyePresetAsync()
     {
-        var name = string.IsNullOrWhiteSpace(NewPresetName) ? $"Custom Eye {EyePresets.Count + 1}" : NewPresetName.Trim();
+        var name = string.IsNullOrWhiteSpace(NewPresetName) ? $"Custom {ActiveEyePreset.Name}" : NewPresetName.Trim();
         var copy = ActiveEyePreset.Clone();
         copy.Id = "custom-eye-" + Guid.NewGuid().ToString("N")[..8];
         copy.Name = name;
@@ -152,7 +199,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     {
         if (ActiveEyePreset.IsBuiltIn)
         {
-            StatusMessage = "Built-in presets cannot be deleted.";
+            StatusMessage = "Built-in eye designs cannot be deleted.";
             return;
         }
         await _repository.DeleteEyePresetAsync(ActiveEyePreset.Id);
@@ -173,15 +220,17 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         ActiveEyePreset = defEye;
         ActiveMascotPreset = defMascot;
         PreviewExpression = MascotExpression.Neutral;
+        EyesEnabled = true;
 
         var prof = _settings.Current.Clone();
         prof.EyePresetId = defEye.Id;
         prof.MascotPresetId = defMascot.Id;
+        prof.EyesEnabled = true;
         await _settings.SaveAsync(prof);
 
         await ReloadListsKeepingSelectionAsync();
         NotifyVisualChanged();
-        StatusMessage = "Restored default mascot and eye settings.";
+        StatusMessage = "Restored default eye design (Vayli) and mascot settings.";
     }
 
     public string ExportActivePresetJson()
@@ -229,11 +278,22 @@ public sealed partial class MascotStudioViewModel : ObservableObject
 
     public void NotifyVisualChanged() => ActivePresetVisualChanged?.Invoke(this, EventArgs.Empty);
 
+    private void UpdateCardSelectionFlags(string activeId)
+    {
+        foreach (var card in EyeCards)
+            card.IsSelected = string.Equals(card.Preset.Id, activeId, StringComparison.Ordinal);
+    }
+
     private async Task ReloadListsKeepingSelectionAsync()
     {
         var eyes = await _repository.GetEyePresetsAsync();
         EyePresets.Clear();
-        foreach (var e in eyes) EyePresets.Add(e);
+        EyeCards.Clear();
+        foreach (var e in eyes)
+        {
+            EyePresets.Add(e);
+            EyeCards.Add(new EyeCardItemViewModel(e, e.Id == ActiveEyePreset.Id));
+        }
 
         var mascots = await _repository.GetMascotPresetsAsync();
         MascotPresets.Clear();
