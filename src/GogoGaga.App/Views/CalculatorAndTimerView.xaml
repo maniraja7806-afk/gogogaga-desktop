@@ -1,0 +1,137 @@
+<UserControl x:Class="GogoGaga.App.Views.CalculatorAndTimerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             KeyDown="OnKeyDown">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- CALCULATOR -->
+            <Border x:Name="CalcCard" Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Scientific Calculator" FontSize="19" FontWeight="Bold" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <CheckBox Content="Degrees" IsChecked="{Binding UseDegrees}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <Button Content="Copy" Style="{StaticResource GhostButtonStyle}" Command="{Binding CopyResultCommand}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Expression, UpdateSourceTrigger=PropertyChanged}" FontSize="15" Margin="0,0,0,6" />
+                    <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                        <StackPanel>
+                            <TextBlock Text="{Binding DisplayResult}" FontSize="28" FontWeight="Bold" HorizontalAlignment="Right" />
+                            <TextBlock Text="{Binding ErrorText}" FontSize="11.5" Foreground="#F43F5E" HorizontalAlignment="Right" />
+                        </StackPanel>
+                    </Border>
+
+                    <UniformGrid Columns="5" Margin="0,0,0,10">
+                        <Button Content="sin(" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="sin(" />
+                        <Button Content="cos(" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="cos(" />
+                        <Button Content="tan(" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="tan(" />
+                        <Button Content="log(" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="log(" />
+                        <Button Content="ln(" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="ln(" />
+
+                        <Button Content="sqrt(" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="sqrt(" />
+                        <Button Content="(" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="(" />
+                        <Button Content=")" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter=")" />
+                        <Button Content="^" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="^" />
+                        <Button Content="!" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="!" />
+
+                        <Button Content="7" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="7" />
+                        <Button Content="8" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="8" />
+                        <Button Content="9" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="9" />
+                        <Button Content="/" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="/" />
+                        <Button Content="⌫" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding BackspaceCommand}" />
+
+                        <Button Content="4" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="4" />
+                        <Button Content="5" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="5" />
+                        <Button Content="6" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="6" />
+                        <Button Content="*" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="*" />
+                        <Button Content="C" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding ClearCommand}" />
+
+                        <Button Content="1" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="1" />
+                        <Button Content="2" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="2" />
+                        <Button Content="3" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="3" />
+                        <Button Content="-" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="-" />
+                        <Button Content="π" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="pi" />
+
+                        <Button Content="0" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="0" />
+                        <Button Content="." Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="." />
+                        <Button Content="e" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="e" />
+                        <Button Content="+" Style="{StaticResource GhostButtonStyle}" Margin="2" Command="{Binding AppendTokenCommand}" CommandParameter="+" />
+                        <Button Content="=" Style="{StaticResource PrimaryButtonStyle}" Margin="2" Command="{Binding EvaluateCommand}" />
+                    </UniformGrid>
+
+                    <DockPanel Margin="0,4,0,4">
+                        <TextBlock Text="History" FontWeight="SemiBold" />
+                        <Button Content="Clear" Style="{StaticResource GhostButtonStyle}" Command="{Binding ClearHistoryCommand}" HorizontalAlignment="Right" Padding="8,3" />
+                    </DockPanel>
+                    <ListBox ItemsSource="{Binding History}" MaxHeight="110" Background="Transparent" BorderThickness="0" />
+                </StackPanel>
+            </Border>
+
+            <!-- TIMER / STOPWATCH / POMODORO -->
+            <Border x:Name="TimerCard" Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Timer, Stopwatch &amp; Pomodoro" FontSize="19" FontWeight="Bold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <Button Content="Pomodoro" Style="{StaticResource GhostButtonStyle}" Command="{Binding SelectModeCommand}" CommandParameter="Pomodoro" Margin="0,0,6,0" />
+                        <Button Content="Countdown" Style="{StaticResource GhostButtonStyle}" Command="{Binding SelectModeCommand}" CommandParameter="Countdown" Margin="0,0,6,0" />
+                        <Button Content="Stopwatch" Style="{StaticResource GhostButtonStyle}" Command="{Binding SelectModeCommand}" CommandParameter="Stopwatch" />
+                    </UniformGrid>
+
+                    <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="14" Padding="18" Margin="0,0,0,12">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding ActiveMode}" FontSize="12" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding DisplayTime}" FontSize="42" FontWeight="Bold" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding SessionLabel}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <Button Content="Start / Pause" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding StartPauseCommand}" Margin="0,0,6,0" />
+                        <Button Content="Reset" Style="{StaticResource GhostButtonStyle}" Command="{Binding ResetCommand}" Margin="0,0,6,0" />
+                        <Button Content="Lap" Style="{StaticResource GhostButtonStyle}" Command="{Binding RecordLapCommand}" />
+                    </UniformGrid>
+
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <StackPanel Margin="0,0,6,0">
+                            <TextBlock Text="Focus (min)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding FocusMinutes}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,6,0">
+                            <TextBlock Text="Break (min)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding BreakMinutes}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Countdown (min)" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding CountdownMinutes}" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <TextBlock Text="Laps &amp; Completed Sessions" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <ListBox ItemsSource="{Binding Laps}" MaxHeight="70" Background="Transparent" BorderThickness="0" />
+                    <ItemsControl ItemsSource="{Binding Sessions}" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                                    <Run Text="{Binding Mode}" FontWeight="SemiBold" />
+                                    <Run Text=" • " />
+                                    <Run Text="{Binding Label}" />
+                                    <Run Text=" (" />
+                                    <Run Text="{Binding DurationSeconds}" />
+                                    <Run Text="s)" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GogoGaga.Domain\GogoGaga.Domain.csproj" />
+    <ProjectReference Include="..\GogoGaga.Core\GogoGaga.Core.csproj" />
+    <ProjectReference Include="..\GogoGaga.Animations\GogoGaga.Animations.csproj" />
+  </ItemGroup>
+</Project>

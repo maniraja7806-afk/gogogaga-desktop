@@ -1,0 +1,207 @@
+using System.IO;
+using System.Windows;
+using GogoGaga.Core.Configuration;
+using GogoGaga.Core.Events;
+using GogoGaga.Core.Interfaces;
+using GogoGaga.Data.Repositories;
+using GogoGaga.Data.Services;
+using GogoGaga.FileTransfer.Services;
+using GogoGaga.Mascot.Engine;
+using GogoGaga.Modules.Services;
+using GogoGaga.Modules.ViewModels;
+using GogoGaga.UI.Theming;
+using GogoGaga.Windows.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Serilog;
+
+namespace GogoGaga.App;
+
+public partial class App : System.Windows.Application
+{
+    private ServiceProvider? _services;
+    private System.Windows.Forms.NotifyIcon? _trayIcon;
+    private IslandWindow? _islandWindow;
+    private DashboardWindow? _dashboardWindow;
+
+    public IServiceProvider Services => _services!;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        AppPaths.EnsureDirectories();
+
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .WriteTo.File(Path.Combine(AppPaths.LogsDirectory, "gogogaga-.log"), rollingInterval: RollingInterval.Day)
+            .WriteTo.Debug()
+            .CreateLogger();
+
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Log.Error(args.Exception, "Unhandled UI exception");
+            args.Handled = true;
+        };
+
+        var sc = new ServiceCollection();
+        ConfigureServices(sc);
+        _services = sc.BuildServiceProvider();
+
+        var repo = _services.GetRequiredService<IStorageRepository>();
+        await repo.InitializeAsync();
+
+        var settings = _services.GetRequiredService<ISettingsService>();
+        await settings.LoadAsync();
+
+        ThemeManager.ApplyTheme(settings.Current.ThemeMode, settings.Current.AccentColorHex, settings.Current.IslandTransparency);
+        settings.ProfileChanged += (_, p) =>
+        {
+            Dispatcher.Invoke(() => ThemeManager.ApplyTheme(p.ThemeMode, p.AccentColorHex, p.IslandTransparency));
+        };
+
+        // Preload key ViewModels
+        await _services.GetRequiredService<MascotStudioViewModel>().LoadAsync();
+        await _services.GetRequiredService<NotesViewModel>().LoadAsync();
+        await _services.GetRequiredService<ClipboardViewModel>().LoadAsync();
+        await _services.GetRequiredService<FileShelfViewModel>().LoadAsync();
+        await _services.GetRequiredService<TimerProductivityViewModel>().LoadAsync();
+        await _services.GetRequiredService<CalendarViewModel>().LoadAsync();
+        await _services.GetRequiredService<WorldClockViewModel>().LoadAsync();
+        await _services.GetRequiredService<CustomizationStudioViewModel>().LoadAsync();
+        _ = _services.GetRequiredService<WeatherViewModel>().LoadAsync();
+        _ = _services.GetRequiredService<ConverterViewModel>().LoadAsync();
+
+        // Start Windows hooks
+        _services.GetRequiredService<ClipboardMonitorService>().Start();
+        var hotkey = _services.GetRequiredService<GlobalHotkeyService>();
+        hotkey.HotkeyPressed += (_, _) => Dispatcher.Invoke(ToggleIslandOrDashboard);
+        hotkey.Register(settings.Current.GlobalHotkey);
+
+        CreateTrayIcon();
+
+        _islandWindow = _services.GetRequiredService<IslandWindow>();
+        _islandWindow.Show();
+    }
+
+    private void ConfigureServices(IServiceCollection services)
+    {
+        services.AddSingleton<IStorageRepository>(_ => new SqliteStorageRepository(AppPaths.DatabasePath));
+        services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<IActivityBus, ActivityBus>();
+        services.AddSingleton<INotificationService, NotificationService>();
+
+        services.AddSingleton<GlobalHotkeyService>();
+        services.AddSingleton<ClipboardMonitorService>();
+        services.AddSingleton<SystemMonitorService>();
+        services.AddSingleton<ScreenCaptureAndRecordingService>();
+        services.AddSingleton<LocalSpeechService>();
+
+        services.AddSingleton<MascotEngineController>();
+        services.AddSingleton<GogoDropServer>();
+        services.AddSingleton<WeatherService>();
+        services.AddSingleton<CurrencyRateService>();
+        services.AddSingleton<MusicPlayerService>();
+
+        services.AddSingleton<MascotStudioViewModel>();
+        services.AddSingleton<ClipboardViewModel>();
+        services.AddSingleton<NotesViewModel>();
+        services.AddSingleton<LinksSearchViewModel>();
+        services.AddSingleton<WeatherViewModel>();
+        services.AddSingleton<ConverterViewModel>();
+        services.AddSingleton<DropViewModel>();
+        services.AddSingleton<FileShelfViewModel>();
+        services.AddSingleton<MusicPlayerViewModel>();
+        services.AddSingleton<CaptureAndSystemViewModel>();
+        services.AddSingleton<CalculatorViewModel>();
+        services.AddSingleton<TimerProductivityViewModel>();
+        services.AddSingleton<CalendarViewModel>();
+        services.AddSingleton<DevUtilitiesViewModel>();
+        services.AddSingleton<FileUtilitiesViewModel>();
+        services.AddSingleton<AppLauncherViewModel>();
+        services.AddSingleton<WorldClockViewModel>();
+        services.AddSingleton<ExtraUtilitiesViewModel>();
+        services.AddSingleton<CustomizationStudioViewModel>();
+
+        services.AddSingleton<IslandWindow>();
+        services.AddSingleton<DashboardWindow>();
+    }
+
+    public void OpenDashboardTab(string? tabName = null)
+    {
+        _dashboardWindow ??= _services!.GetRequiredService<DashboardWindow>();
+        if (!_dashboardWindow.IsVisible)
+            _dashboardWindow.Show();
+        if (_dashboardWindow.WindowState == WindowState.Minimized)
+            _dashboardWindow.WindowState = WindowState.Normal;
+        _dashboardWindow.Activate();
+        if (!string.IsNullOrEmpty(tabName))
+            _dashboardWindow.SelectSection(tabName);
+    }
+
+    private void ToggleIslandOrDashboard()
+    {
+        if (_islandWindow == null) return;
+        if (!_islandWindow.IsVisible) _islandWindow.Show();
+        _islandWindow.ToggleExpandFromHotkey();
+    }
+
+    private void CreateTrayIcon()
+    {
+        System.Drawing.Icon? icon = null;
+        try
+        {
+            var exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath))
+                icon = System.Drawing.Icon.ExtractAssociatedIcon(exePath);
+        }
+        catch { }
+
+        _trayIcon = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = icon ?? System.Drawing.SystemIcons.Application,
+            Text = "GogoGaga — Your Desktop, Your Companion",
+            Visible = true
+        };
+
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Toggle Floating Island", null, (_, _) => Dispatcher.Invoke(ToggleIslandOrDashboard));
+        menu.Items.Add("Open Dashboard", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Overview")));
+        menu.Items.Add("Mascot & Eye Studio", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Mascot Studio")));
+        menu.Items.Add("GogoGaga Drop (Wi-Fi Share)", null, (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("GogoGaga Drop")));
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Exit GogoGaga", null, (_, _) => Dispatcher.Invoke(ShutdownApp));
+
+        _trayIcon.ContextMenuStrip = menu;
+        _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Overview"));
+    }
+
+    private async void ShutdownApp()
+    {
+        try
+        {
+            if (_services != null)
+            {
+                await _services.GetRequiredService<GogoDropServer>().StopSessionAsync();
+                _services.GetRequiredService<MusicPlayerService>().Dispose();
+                _services.GetRequiredService<ScreenCaptureAndRecordingService>().Dispose();
+                _services.GetRequiredService<ClipboardMonitorService>().Dispose();
+                _services.GetRequiredService<GlobalHotkeyService>().Dispose();
+                _services.GetRequiredService<LocalSpeechService>().Dispose();
+                _services.GetRequiredService<TimerProductivityViewModel>().Dispose();
+                _services.GetRequiredService<CalendarViewModel>().Dispose();
+                _services.GetRequiredService<CaptureAndSystemViewModel>().Dispose();
+                _services.GetRequiredService<WorldClockViewModel>().Dispose();
+            }
+        }
+        catch { }
+        finally
+        {
+            if (_trayIcon != null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
+            }
+            Log.CloseAndFlush();
+            Shutdown();
+        }
+    }
+}

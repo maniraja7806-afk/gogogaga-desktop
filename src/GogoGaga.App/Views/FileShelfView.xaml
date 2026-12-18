@@ -1,0 +1,78 @@
+<UserControl x:Class="GogoGaga.App.Views.FileShelfView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AllowDrop="True"
+             DragOver="OnDragOver"
+             Drop="OnDrop">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="File Shelf" FontSize="20" FontWeight="Bold" />
+                <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Content="Add Files..." Style="{StaticResource PrimaryButtonStyle}" Click="OnAddFilesClick" Margin="0,0,8,0" />
+                <Button Content="Copy To..." Style="{StaticResource GhostButtonStyle}" Click="OnCopyToClick" Margin="0,0,8,0" />
+                <Button Content="Move To..." Style="{StaticResource GhostButtonStyle}" Click="OnMoveToClick" Margin="0,0,8,0" />
+                <Button Content="Clear Shelf" Style="{StaticResource GhostButtonStyle}" Command="{Binding ClearAllCommand}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                <ListBox x:Name="ShelfList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                         Background="Transparent" BorderThickness="0"
+                         PreviewMouseLeftButtonDown="OnListMouseDown"
+                         MouseMove="OnListMouseMove">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="9" Padding="10" Margin="0,0,0,6">
+                                <DockPanel>
+                                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                        <Button Content="Folder" Style="{StaticResource GhostButtonStyle}" Margin="0,0,6,0"
+                                                Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="Remove" Style="{StaticResource GhostButtonStyle}"
+                                                Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                    <Image Source="{Binding Icon}" Width="32" Height="32" Margin="0,0,10,0" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Model.FileName}" FontWeight="SemiBold" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding FormattedSize}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
+                                            <TextBlock Text="MISSING" FontSize="11" Foreground="#F43F5E" FontWeight="Bold"
+                                                       Visibility="{Binding Model.IsMissing, Converter={StaticResource BoolToVis}}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="File Preview &amp; Drag-Out" FontWeight="Bold" FontSize="15" Margin="0,0,0,8" />
+                    <TextBlock Text="Tip: Drag any parked file from the left list directly into Windows Explorer or another app." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <Image Source="{Binding PreviewImage}" MaxHeight="240" Stretch="Uniform" Margin="0,0,0,10" />
+                    <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto">
+                        <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" />
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

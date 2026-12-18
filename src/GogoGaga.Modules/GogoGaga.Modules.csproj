@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GogoGaga.Domain\GogoGaga.Domain.csproj" />
+    <ProjectReference Include="..\GogoGaga.Core\GogoGaga.Core.csproj" />
+    <ProjectReference Include="..\GogoGaga.Data\GogoGaga.Data.csproj" />
+    <ProjectReference Include="..\GogoGaga.Windows\GogoGaga.Windows.csproj" />
+    <ProjectReference Include="..\GogoGaga.Mascot\GogoGaga.Mascot.csproj" />
+    <ProjectReference Include="..\GogoGaga.FileTransfer\GogoGaga.FileTransfer.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.9" />
+    <PackageReference Include="ZXing.Net.Bindings.Windows.Compatibility" Version="0.16.12" />
+  </ItemGroup>
+</Project>

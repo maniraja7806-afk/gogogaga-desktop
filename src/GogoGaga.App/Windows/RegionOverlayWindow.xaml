@@ -1,0 +1,34 @@
+<Window x:Class="GogoGaga.App.RegionOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="#44000000"
+        Topmost="True"
+        ShowInTaskbar="False"
+        Cursor="Cross"
+        KeyDown="OnKeyDown"
+        MouseLeftButtonDown="OnMouseDown"
+        MouseMove="OnMouseMove"
+        MouseLeftButtonUp="OnMouseUp">
+    <Canvas x:Name="OverlayCanvas">
+        <Border x:Name="SelectionBox"
+                Visibility="Collapsed"
+                BorderBrush="#38BDF8"
+                BorderThickness="2"
+                Background="#2238BDF8" />
+        <Border x:Name="InfoBadge"
+                Background="#DD0F172A"
+                BorderBrush="#44FFFFFF"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="10,6"
+                Canvas.Left="24"
+                Canvas.Top="24">
+            <StackPanel Orientation="Horizontal">
+                <Border x:Name="ColorSwatch" Width="16" Height="16" CornerRadius="4" Margin="0,0,8,0" Visibility="Collapsed" />
+                <TextBlock x:Name="InstructionText" Foreground="White" FontWeight="SemiBold" Text="Drag to select region • Press Esc to cancel" />
+            </StackPanel>
+        </Border>
+    </Canvas>
+</Window>

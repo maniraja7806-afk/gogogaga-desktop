@@ -1,0 +1,76 @@
+<UserControl x:Class="GogoGaga.App.Views.LinksSearchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18">
+        <StackPanel>
+            <TextBlock Text="Links &amp; Quick Web Search" FontSize="20" FontWeight="Bold" Margin="0,0,0,12" />
+
+            <!-- Web Search -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Quick Search" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="170" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox ItemsSource="{Binding SearchEngines}" SelectedItem="{Binding SelectedEngine}" DisplayMemberPath="Name" Margin="0,0,8,0" />
+                        <TextBox Grid.Column="1" Style="{StaticResource ModernTextBoxStyle}" Text="{Binding WebQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                        <Button Grid.Column="2" Content="Search" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ExecuteWebSearchCommand}" />
+                    </Grid>
+                    <DockPanel Margin="0,10,0,0">
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding CustomEngineName, UpdateSourceTrigger=PropertyChanged}" Width="140" Margin="0,0,8,0" ToolTip="Custom Engine Name" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding CustomEngineUrlTemplate, UpdateSourceTrigger=PropertyChanged}" Width="320" Margin="0,0,8,0" ToolTip="URL with {query}" />
+                        <Button Content="Add Custom Engine" Style="{StaticResource GhostButtonStyle}" Command="{Binding AddCustomSearchEngineCommand}" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Add Bookmark -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Save Bookmark" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <UniformGrid Columns="4">
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" ToolTip="Title" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" ToolTip="URL" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewFolder, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" ToolTip="Folder" />
+                        <Button Content="Save Bookmark" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddBookmarkCommand}" />
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <!-- Bookmarks List -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Saved Bookmarks" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding BookmarkSearch, UpdateSourceTrigger=PropertyChanged}" Width="240" HorizontalAlignment="Right" ToolTip="Filter bookmarks" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Bookmarks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="9" Padding="10" Margin="0,0,0,6">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                            <Button Content="Open" Style="{StaticResource PrimaryButtonStyle}"
+                                                    Command="{Binding DataContext.OpenBookmarkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" Margin="0,0,6,0" />
+                                            <Button Content="Delete" Style="{StaticResource GhostButtonStyle}"
+                                                    Command="{Binding DataContext.DeleteBookmarkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Url}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

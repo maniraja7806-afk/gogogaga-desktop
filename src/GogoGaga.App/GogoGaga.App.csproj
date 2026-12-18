@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>GogoGaga</AssemblyName>
+    <RootNamespace>GogoGaga.App</RootNamespace>
+    <ApplicationIcon>..\..\assets\Icons\gogogaga.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GogoGaga.Domain\GogoGaga.Domain.csproj" />
+    <ProjectReference Include="..\GogoGaga.Core\GogoGaga.Core.csproj" />
+    <ProjectReference Include="..\GogoGaga.Data\GogoGaga.Data.csproj" />
+    <ProjectReference Include="..\GogoGaga.Windows\GogoGaga.Windows.csproj" />
+    <ProjectReference Include="..\GogoGaga.Animations\GogoGaga.Animations.csproj" />
+    <ProjectReference Include="..\GogoGaga.Mascot\GogoGaga.Mascot.csproj" />
+    <ProjectReference Include="..\GogoGaga.FileTransfer\GogoGaga.FileTransfer.csproj" />
+    <ProjectReference Include="..\GogoGaga.Modules\GogoGaga.Modules.csproj" />
+    <ProjectReference Include="..\GogoGaga.UI\GogoGaga.UI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+    <PackageReference Include="Serilog" Version="4.1.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+    <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.0" />
+  </ItemGroup>
+</Project>
