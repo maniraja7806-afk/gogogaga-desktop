@@ -34,12 +34,15 @@ public partial class IslandWindow : Window
     private readonly NotesViewModel _notesVm;
     private readonly FileShelfViewModel _fileShelfVm;
     private readonly GogoDropServer _dropServer;
+    private readonly DesktopActivityIntegrationService _integrations;
+    private readonly GestureRecognitionService _gestures;
 
     private readonly DispatcherTimer _mascotFrameTimer;
     private readonly DispatcherTimer _hudRefreshTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
     private readonly DispatcherTimer _hoverOpenTimer;
     private readonly DispatcherTimer _notifBannerTimer;
+    private readonly DispatcherTimer _holdActionTimer;
     private readonly Stopwatch _frameClock = Stopwatch.StartNew();
     private double _lastFrameSeconds;
 
@@ -49,6 +52,7 @@ public partial class IslandWindow : Window
     private bool _isTempNotificationActive;
     private bool _lastCompactVisualState;
     private bool _smartHidden;
+    private bool _edgeRevealActive;
     private int _activeFollowMonitorIndex;
     private string _tempNotificationText = string.Empty;
 
@@ -66,7 +70,9 @@ public partial class IslandWindow : Window
         SystemMonitorDashboardViewModel sysMonitorVm,
         NotesViewModel notesVm,
         FileShelfViewModel fileShelfVm,
-        GogoDropServer dropServer)
+        GogoDropServer dropServer,
+        DesktopActivityIntegrationService integrations,
+        GestureRecognitionService gestures)
     {
         InitializeComponent();
         _settings = settings;
@@ -83,6 +89,19 @@ public partial class IslandWindow : Window
         _notesVm = notesVm;
         _fileShelfVm = fileShelfVm;
         _dropServer = dropServer;
+        _integrations = integrations;
+        _gestures = gestures;
+
+        _holdActionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(550) };
+        _holdActionTimer.Tick += (_, _) =>
+        {
+            _holdActionTimer.Stop();
+            if (_settings.Current.GestureHoldQuickActionsEnabled)
+            {
+                _gestures.Report("Hold Quick Actions", "Summoned Command Palette");
+                ((App)System.Windows.Application.Current).OpenCommandPalette();
+            }
+        };
 
         CompactMascot.Controller = _mascotController;
         ExpandedMascot.Controller = _mascotController;
@@ -179,11 +198,14 @@ public partial class IslandWindow : Window
     }
 
     private bool HasActiveLiveActivity()
-        => _musicVm.IsPlaying
-        || _timerVm.IsRunning
-        || _dropServer.IsRunning
-        || _systemVm.IsRecording
-        || _isTempNotificationActive;
+    {
+        var p = _settings.Current;
+        return (p.IntegrationMusicEnabled && _musicVm.IsPlaying)
+            || (p.IntegrationTimerEnabled && _timerVm.IsRunning)
+            || (p.IntegrationFileTransferEnabled && _dropServer.IsRunning)
+            || (p.IntegrationScreenCaptureEnabled && _systemVm.IsRecording)
+            || (p.IntegrationNotificationsEnabled && _isTempNotificationActive);
+    }
 
     private bool IsEyesOnlyCollapsedMode(CustomizationProfile p)
         => !_isExpanded
@@ -205,8 +227,8 @@ public partial class IslandWindow : Window
 
     private void ApplyProfileLayout(CustomizationProfile p, bool animate)
     {
-        // Master ShowNotch / Hidden visibility check
-        if (!p.ShowNotch || p.VisibilityMode == NotchVisibilityMode.Hidden || (_smartHidden && !_isExpanded))
+        // Master ShowNotch / Hidden visibility check (overridden temporarily by Top-Edge Reveal gesture)
+        if ((!p.ShowNotch || p.VisibilityMode == NotchVisibilityMode.Hidden || (_smartHidden && !_isExpanded)) && !_edgeRevealActive)
         {
             if (IsVisible) Hide();
             return;
@@ -425,6 +447,36 @@ public partial class IslandWindow : Window
     {
         var p = _settings.Current;
 
+        // Top-center screen edge reveal gesture check
+        if (p.GestureTopEdgeRevealEnabled)
+        {
+            var cursor = DesktopWindowHelper.GetCursorScreenPosition();
+            var screens = System.Windows.Forms.Screen.AllScreens;
+            int idx = ResolveTargetMonitorIndex(p, DesktopWindowHelper.GetMonitors());
+            if (idx < screens.Length)
+            {
+                var bounds = screens[idx].Bounds;
+                double center = bounds.Left + bounds.Width * 0.5;
+                bool inTopHotspot = cursor.Y <= bounds.Top + 6 && Math.Abs(cursor.X - center) <= 130;
+                if (inTopHotspot && !_edgeRevealActive)
+                {
+                    _edgeRevealActive = true;
+                    _gestures.Report("Top-Center Reveal", "Revealed island at top hotspot");
+                    ApplyProfileLayout(p, animate: true);
+                }
+                else if (!inTopHotspot && !IsMouseOver && !_isExpanded && _edgeRevealActive)
+                {
+                    _edgeRevealActive = false;
+                    ApplyProfileLayout(p, animate: true);
+                }
+            }
+        }
+        else if (_edgeRevealActive)
+        {
+            _edgeRevealActive = false;
+            ApplyProfileLayout(p, animate: false);
+        }
+
         // Smart visibility check (maximized/fullscreen window on target monitor)
         if (p.VisibilityMode == NotchVisibilityMode.Smart && p.ShowNotch)
         {
@@ -488,18 +540,25 @@ public partial class IslandWindow : Window
 
         ExpandedMusicTitle.Text = _musicVm.TrackTitle;
         ExpandedMusicArtist.Text = _musicVm.TrackArtist;
+        ExpandedMusicArt.Source = _musicVm.AlbumArt;
+        ExpandedMusicArtBorder.Visibility = _musicVm.AlbumArt != null ? Visibility.Visible : Visibility.Collapsed;
         ExpandedPlayBtn.Content = _musicVm.IsPlaying ? "⏸" : "▶";
         CompactMusicText.Text = _musicVm.IsPlaying ? $"♫ {_musicVm.TrackTitle}" : "♫ Paused";
-        CompactMusicPill.Visibility = set.Contains("Music") && _musicVm.IsPlaying ? Visibility.Visible : Visibility.Collapsed;
+        CompactMusicPill.Visibility = p.IntegrationMusicEnabled && set.Contains("Music") && _musicVm.IsPlaying ? Visibility.Visible : Visibility.Collapsed;
 
         ExpandedTimerHeadline.Text = _timerVm.DisplayTime;
+        ExpandedTimerToggleBtn.Content = _timerVm.IsRunning ? "⏸" : "▶";
         CompactTimerText.Text = _timerVm.DisplayTime;
-        CompactTimerPill.Visibility = set.Contains("Timer") && _timerVm.IsRunning ? Visibility.Visible : Visibility.Collapsed;
+        CompactTimerPill.Visibility = p.IntegrationTimerEnabled && set.Contains("Timer") && _timerVm.IsRunning ? Visibility.Visible : Visibility.Collapsed;
 
-        ExpandedDropHeadline.Text = _dropServer.IsRunning ? "Drop: Active" : "Drop: Off";
-        CompactTransferPill.Visibility = set.Contains("Transfer") && _dropServer.IsRunning ? Visibility.Visible : Visibility.Collapsed;
+        string dropSummary = _integrations.GetActiveTransfersSummary();
+        ExpandedDropHeadline.Text = dropSummary;
+        bool hasTransferInProgress = _dropServer.ActiveTransfers.Any(t => t.Status == TransferStatus.InProgress);
+        ExpandedDropCancelBtn.Visibility = hasTransferInProgress ? Visibility.Visible : Visibility.Collapsed;
+        CompactTransferText.Text = dropSummary;
+        CompactTransferPill.Visibility = p.IntegrationFileTransferEnabled && set.Contains("Transfer") && _dropServer.IsRunning ? Visibility.Visible : Visibility.Collapsed;
 
-        if (_systemVm.IsRecording)
+        if (p.IntegrationScreenCaptureEnabled && _systemVm.IsRecording)
         {
             CompactRecText.Text = _systemVm.IsRecordingPaused ? "PAUSED" : $"REC {_systemVm.RecordingElapsedText}";
             CompactRecPill.Visibility = Visibility.Visible;
@@ -509,7 +568,7 @@ public partial class IslandWindow : Window
             CompactRecPill.Visibility = Visibility.Collapsed;
         }
 
-        if (_isTempNotificationActive && !string.IsNullOrWhiteSpace(_tempNotificationText))
+        if (p.IntegrationNotificationsEnabled && _isTempNotificationActive && !string.IsNullOrWhiteSpace(_tempNotificationText))
         {
             CompactNotifText.Text = _tempNotificationText;
             CompactNotifPill.Visibility = Visibility.Visible;
@@ -561,7 +620,8 @@ public partial class IslandWindow : Window
     private void OnIslandMouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _hoverOpenTimer.Stop();
-        if (_settings.Current.AutoCollapse && _isExpanded && !_isQuickNoteFocused)
+        _holdActionTimer.Stop();
+        if (_settings.Current.GestureMoveAwayCollapseEnabled && _settings.Current.AutoCollapse && _isExpanded && !_isQuickNoteFocused)
         {
             _collapseDelayTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.Current.AutoCollapseDelayMs, 250, 8000));
             _collapseDelayTimer.Start();
@@ -570,10 +630,45 @@ public partial class IslandWindow : Window
 
     private void OnShellMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left && e.OriginalSource is FrameworkElement fe && fe is not System.Windows.Controls.TextBox)
+        if (e.ChangedButton != MouseButton.Left) return;
+        if (e.OriginalSource is DependencyObject d && IsInteractiveControl(d)) return;
+
+        if (_settings.Current.GestureHoldQuickActionsEnabled)
+            _holdActionTimer.Start();
+
+        bool requiresDoubleClick = _settings.Current.GestureDoubleClickExpandEnabled;
+        if (!requiresDoubleClick || e.ClickCount >= 2)
         {
+            _holdActionTimer.Stop();
             SetExpanded(!_isExpanded);
+            _gestures.Report(e.ClickCount >= 2 ? "Double-Click Expand" : "Click Expand", _isExpanded ? "Expanded" : "Collapsed");
         }
+    }
+
+    private void OnShellMouseUp(object sender, MouseButtonEventArgs e)
+        => _holdActionTimer.Stop();
+
+    private void OnIslandMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!_settings.Current.GestureVolumeScrollEnabled) return;
+        int newVol = _gestures.AdjustVolumeByScroll(e.Delta);
+        ShowTemporaryBanner($"Volume {newVol}%");
+        e.Handled = true;
+    }
+
+    private void OnTimerPauseResumeClick(object sender, RoutedEventArgs e) => _timerVm.StartPause();
+    private void OnTimerStopClick(object sender, RoutedEventArgs e) => _timerVm.Reset();
+    private void OnDropCancelClick(object sender, RoutedEventArgs e) => _integrations.CancelAllActiveTransfers();
+
+    private static bool IsInteractiveControl(DependencyObject d)
+    {
+        while (d != null)
+        {
+            if (d is System.Windows.Controls.TextBox or System.Windows.Controls.Button)
+                return true;
+            d = VisualTreeHelper.GetParent(d);
+        }
+        return false;
     }
 
     private void OnTogglePinClick(object sender, RoutedEventArgs e)
@@ -620,6 +715,9 @@ public partial class IslandWindow : Window
             e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] files)
         {
             await _fileShelfVm.AddFilesAsync(files);
+            _gestures.Report("File Drop on Island", $"Parked {files.Length} file(s)");
+            if (_settings.Current.GestureDragFileOpenShelfEnabled)
+                ((App)System.Windows.Application.Current).OpenDashboardTab("File Shelf");
         }
     }
 }

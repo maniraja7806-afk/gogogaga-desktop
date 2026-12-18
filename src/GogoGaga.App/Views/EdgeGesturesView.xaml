@@ -1,0 +1,101 @@
+<UserControl x:Class="GogoGaga.App.Views.EdgeGesturesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Desktop Edge Gestures" FontSize="22" FontWeight="Bold" />
+                    <TextBlock Text="Configure how mouse cursor movements, clicks, scrolling, holds, and file drops interact with the floating island."
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Save Gesture Settings" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding SaveCommand}" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <TextBlock Text="{Binding SaveStatus}" FontSize="12" Foreground="#10B981" Margin="0,0,0,10" />
+
+            <UniformGrid Columns="2" Margin="0,0,0,14">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,10">
+                    <StackPanel>
+                        <CheckBox Content="Top-Center Screen Edge Reveal" IsChecked="{Binding TopEdgeRevealEnabled}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="Move cursor to top-center of display to reveal Minimal or Hidden island." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,10">
+                    <StackPanel>
+                        <CheckBox Content="Double-Click Island to Expand" IsChecked="{Binding DoubleClickExpandEnabled}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="Require double-click instead of accidental single-click to toggle expansion." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,10">
+                    <StackPanel>
+                        <CheckBox Content="Scroll Over Island to Adjust Volume" IsChecked="{Binding VolumeScrollEnabled}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="Mouse wheel up/down over the floating pill smoothly adjusts Windows master output volume." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,10">
+                    <StackPanel>
+                        <CheckBox Content="Drag File Onto Island Opens File Shelf" IsChecked="{Binding DragFileOpenShelfEnabled}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="Dropping a file onto the notch parks it and opens File Shelf for immediate management." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,10">
+                    <StackPanel>
+                        <CheckBox Content="Press &amp; Hold Island for Quick Actions" IsChecked="{Binding HoldQuickActionsEnabled}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="Hold left mouse button on the pill for 550ms to summon the Universal Command Palette." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,6,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,10">
+                    <StackPanel>
+                        <CheckBox Content="Move Cursor Away to Collapse" IsChecked="{Binding MoveAwayCollapseEnabled}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Text="Automatically collapses expanded island after cursor leaves the hover area." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="24,6,0,0" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Timing Delays -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+                <UniformGrid Columns="2">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding HoverDelayMs, StringFormat=Hover Activation Delay: {0} ms}" FontWeight="SemiBold" />
+                        <Slider Minimum="0" Maximum="800" TickFrequency="50" IsSnapToTickEnabled="True" Value="{Binding HoverDelayMs}" Margin="0,6,0,0" />
+                    </StackPanel>
+                    <StackPanel Margin="12,0,0,0">
+                        <TextBlock Text="{Binding AutoCollapseDelayMs, StringFormat=Move-Away Collapse Delay: {0} ms}" FontWeight="SemiBold" />
+                        <Slider Minimum="250" Maximum="5000" TickFrequency="250" IsSnapToTickEnabled="True" Value="{Binding AutoCollapseDelayMs}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </UniformGrid>
+            </Border>
+
+            <!-- Interactive Gesture Testing Area -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Interactive Gesture Testing Pad" FontSize="16" FontWeight="Bold" Margin="0,0,0,4" />
+                    <TextBlock Text="Double-click, press &amp; hold, scroll mouse wheel, hover, or drop a file inside the pad below to test gesture handlers:"
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+
+                    <Border x:Name="GestureTestPad"
+                            Height="110"
+                            CornerRadius="14"
+                            Background="{DynamicResource AccentSoftBrush}"
+                            BorderBrush="{DynamicResource AccentBrush}"
+                            BorderThickness="1.5"
+                            AllowDrop="True"
+                            MouseEnter="OnTestPadMouseEnter"
+                            MouseLeave="OnTestPadMouseLeave"
+                            PreviewMouseWheel="OnTestPadMouseWheel"
+                            MouseLeftButtonDown="OnTestPadMouseDown"
+                            MouseLeftButtonUp="OnTestPadMouseUp"
+                            DragOver="OnTestPadDragOver"
+                            Drop="OnTestPadDrop">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="⚡ Gesture Test Surface ⚡" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding TestFeedback}" FontSize="12.5" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,6,0,0" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

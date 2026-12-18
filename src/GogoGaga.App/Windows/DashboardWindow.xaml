@@ -107,6 +107,24 @@
                                 <TextBlock Text="Command Palette" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Desktop Integrations" ToolTip="Desktop Integrations">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="⚡" Width="24" FontSize="14" />
+                                <TextBlock Text="Desktop Integrations" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Profiles" ToolTip="Personalization Profiles">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="◫" Width="24" FontSize="14" />
+                                <TextBlock Text="Profiles" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Edge Gestures" ToolTip="Desktop Edge Gestures">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="✋" Width="24" FontSize="14" />
+                                <TextBlock Text="Edge Gestures" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Clipboard" ToolTip="Clipboard">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="❏" Width="24" FontSize="14" />

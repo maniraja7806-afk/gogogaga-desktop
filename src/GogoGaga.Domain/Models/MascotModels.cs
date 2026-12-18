@@ -114,6 +114,9 @@ public sealed class CustomizationProfile
     public string CommandPaletteHotkey { get; set; } = "Ctrl+Space";
     public bool StartWithWindows { get; set; } = false;
 
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsBuiltIn => Id is "default" or "profile-study" or "profile-gaming" or "profile-work" or "profile-relax" or "profile-presentation";
+
     // Companion Reactions & Personality
     public MascotPersonality MascotPersonality { get; set; } = MascotPersonality.Curious;
     public double MascotReactionFrequency { get; set; } = 1.0;
