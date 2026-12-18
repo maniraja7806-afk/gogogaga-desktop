@@ -36,6 +36,10 @@ public static class DatabaseMigrator
         {
             await ApplyMigrationV1Async(connection);
         }
+        if (currentVersion < 2)
+        {
+            await ApplyMigrationV2Async(connection);
+        }
     }
 
     private static async Task ApplyMigrationV1Async(SqliteConnection connection)
@@ -225,6 +229,85 @@ public static class DatabaseMigrator
             );
 
             INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (1, @now);
+            """;
+
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.Transaction = (SqliteTransaction)tx;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV2Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+
+        var sql = """
+            CREATE TABLE IF NOT EXISTS focus_app_usage (
+                id TEXT PRIMARY KEY,
+                date_key TEXT NOT NULL,
+                app_name TEXT NOT NULL,
+                category INTEGER NOT NULL DEFAULT 0,
+                total_seconds INTEGER NOT NULL DEFAULT 0,
+                last_seen_utc TEXT NOT NULL,
+                UNIQUE(date_key, app_name)
+            );
+            CREATE INDEX IF NOT EXISTS idx_focus_usage_date ON focus_app_usage(date_key DESC, total_seconds DESC);
+
+            CREATE TABLE IF NOT EXISTS focus_app_categories (
+                app_name TEXT PRIMARY KEY,
+                category INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS file_shelf_meta (
+                item_id TEXT PRIMARY KEY,
+                collection_name TEXT NOT NULL DEFAULT 'Default',
+                expiration_policy INTEGER NOT NULL DEFAULT 0,
+                expires_at_utc TEXT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS notification_meta (
+                notification_id TEXT PRIMARY KEY,
+                source_app TEXT NOT NULL DEFAULT 'GogoGaga',
+                is_priority INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS paired_devices (
+                id TEXT PRIMARY KEY,
+                device_name TEXT NOT NULL,
+                token_hash TEXT NOT NULL,
+                allow_clipboard_sync INTEGER NOT NULL DEFAULT 0,
+                paired_at_utc TEXT NOT NULL,
+                expires_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS search_exclusions (
+                folder_path TEXT PRIMARY KEY
+            );
+
+            CREATE TABLE IF NOT EXISTS backup_history (
+                id TEXT PRIMARY KEY,
+                file_path TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                file_size_bytes INTEGER NOT NULL,
+                verified INTEGER NOT NULL DEFAULT 1,
+                created_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS mini_widgets (
+                id TEXT PRIMARY KEY,
+                widget_type INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                size_mode TEXT NOT NULL DEFAULT 'Compact'
+            );
+
+            INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (2, @now);
             """;
 
         await using (var cmd = connection.CreateCommand())

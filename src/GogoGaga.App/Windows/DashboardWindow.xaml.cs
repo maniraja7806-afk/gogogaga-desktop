@@ -37,6 +37,7 @@ public partial class DashboardWindow : Window
                 "Overview" => new OverviewView(_sp.GetRequiredService<INotificationService>(), _sp.GetRequiredService<IStorageRepository>()),
                 "Notch Studio" => new NotchStudioView(_sp.GetRequiredService<NotchStudioViewModel>(), _sp.GetRequiredService<MascotStudioViewModel>()),
                 "Mascot Studio" => new MascotStudioView(_sp.GetRequiredService<MascotStudioViewModel>(), _sp.GetRequiredService<MascotEngineController>()),
+                "Focus Radar" => new FocusRadarView(_sp.GetRequiredService<FocusRadarViewModel>()),
                 "System Monitor" => new SystemMonitorView(_sp.GetRequiredService<SystemMonitorDashboardViewModel>()),
                 "Clipboard" => new ClipboardView(_sp.GetRequiredService<ClipboardViewModel>()),
                 "Notes" => new NotesView(_sp.GetRequiredService<NotesViewModel>()),

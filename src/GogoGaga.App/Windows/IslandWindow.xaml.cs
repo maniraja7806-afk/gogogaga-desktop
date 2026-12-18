@@ -12,6 +12,7 @@ using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
 using GogoGaga.FileTransfer.Services;
 using GogoGaga.Mascot.Engine;
+using GogoGaga.Modules.Services;
 using GogoGaga.Modules.ViewModels;
 using GogoGaga.Windows.Interop;
 
@@ -23,6 +24,7 @@ public partial class IslandWindow : Window
     private readonly IActivityBus _activityBus;
     private readonly INotificationService _notifications;
     private readonly MascotEngineController _mascotController;
+    private readonly MascotReactionService _mascotReactions;
     private readonly MascotStudioViewModel _mascotVm;
     private readonly WeatherViewModel _weatherVm;
     private readonly MusicPlayerViewModel _musicVm;
@@ -55,6 +57,7 @@ public partial class IslandWindow : Window
         IActivityBus activityBus,
         INotificationService notifications,
         MascotEngineController mascotController,
+        MascotReactionService mascotReactions,
         MascotStudioViewModel mascotVm,
         WeatherViewModel weatherVm,
         MusicPlayerViewModel musicVm,
@@ -70,6 +73,7 @@ public partial class IslandWindow : Window
         _activityBus = activityBus;
         _notifications = notifications;
         _mascotController = mascotController;
+        _mascotReactions = mascotReactions;
         _mascotVm = mascotVm;
         _weatherVm = weatherVm;
         _musicVm = musicVm;
@@ -413,6 +417,7 @@ public partial class IslandWindow : Window
             rightCenter.X, rightCenter.Y,
             cursor.X, cursor.Y);
 
+        _mascotReactions.EvaluateCursorApproach(_mascotController.State.CursorProximity);
         activeControl.InvalidateAnimationFrame();
     }
 

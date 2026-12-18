@@ -89,6 +89,12 @@
                                 <TextBlock x:Name="LblMonitor" Text="System Monitor" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Focus Radar" ToolTip="Focus Radar">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="◎" Width="24" FontSize="14" />
+                                <TextBlock Text="Focus Radar" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Clipboard" ToolTip="Clipboard">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="❏" Width="24" FontSize="14" />

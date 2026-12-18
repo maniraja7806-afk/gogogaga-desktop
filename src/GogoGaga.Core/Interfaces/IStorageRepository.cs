@@ -119,4 +119,35 @@ public interface IStorageRepository
     // Generic key-value setting
     Task<string?> GetSettingAsync(string key);
     Task SetSettingAsync(string key, string value);
+
+    // Focus Radar
+    Task<IReadOnlyList<FocusAppUsageRecord>> GetFocusAppUsageAsync(string? dateKey = null);
+    Task<IReadOnlyList<FocusAppUsageRecord>> GetFocusAppUsageRangeAsync(string fromDateKey, string toDateKey);
+    Task IncrementFocusAppUsageAsync(string dateKey, string appName, int deltaSeconds, AppUsageCategory defaultCategory = AppUsageCategory.Neutral);
+    Task SetFocusAppCategoryAsync(string appName, AppUsageCategory category);
+
+    // File Shelf 2.0 metadata
+    Task UpdateFileShelfMetadataAsync(string itemId, string collectionName, FileExpirationPolicy policy, DateTime? expiresAtUtc);
+
+    // Notifications (Delete individual + Priority)
+    Task DeleteNotificationAsync(string id);
+    Task MarkNotificationReadAsync(string id);
+
+    // Paired Devices (Cross-Device Clipboard & Drop)
+    Task<IReadOnlyList<PairedDeviceRecord>> GetPairedDevicesAsync();
+    Task UpsertPairedDeviceAsync(PairedDeviceRecord device);
+    Task DeletePairedDeviceAsync(string id);
+
+    // Desktop Search Exclusions
+    Task<IReadOnlyList<string>> GetSearchExcludedFoldersAsync();
+    Task AddSearchExcludedFolderAsync(string folderPath);
+    Task RemoveSearchExcludedFolderAsync(string folderPath);
+
+    // Backup History
+    Task<IReadOnlyList<BackupHistoryItem>> GetBackupHistoryAsync(int limit = 30);
+    Task AddBackupHistoryAsync(BackupHistoryItem item);
+
+    // Mini Widgets
+    Task<IReadOnlyList<MiniWidgetConfig>> GetMiniWidgetsAsync();
+    Task SaveMiniWidgetsAsync(IEnumerable<MiniWidgetConfig> widgets);
 }

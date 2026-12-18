@@ -70,7 +70,9 @@ public partial class App : System.Windows.Application
         _ = _services.GetRequiredService<WeatherViewModel>().LoadAsync();
         _ = _services.GetRequiredService<ConverterViewModel>().LoadAsync();
 
-        // Start Windows hooks
+        // Start Windows hooks & background companion services
+        _services.GetRequiredService<MascotReactionService>();
+        _services.GetRequiredService<FocusTrackingService>();
         _services.GetRequiredService<ClipboardMonitorService>().Start();
         var hotkey = _services.GetRequiredService<GlobalHotkeyService>();
         hotkey.HotkeyPressed += (_, _) => Dispatcher.Invoke(ToggleIslandOrDashboard);
@@ -101,9 +103,12 @@ public partial class App : System.Windows.Application
         services.AddSingleton<CurrencyRateService>();
         services.AddSingleton<MusicPlayerService>();
         services.AddSingleton<WindowsAudioService>();
+        services.AddSingleton<MascotReactionService>();
+        services.AddSingleton<FocusTrackingService>();
 
         services.AddSingleton<NotchStudioViewModel>();
         services.AddSingleton<SystemMonitorDashboardViewModel>();
+        services.AddSingleton<FocusRadarViewModel>();
         services.AddSingleton<MascotStudioViewModel>();
         services.AddSingleton<ClipboardViewModel>();
         services.AddSingleton<NotesViewModel>();
@@ -204,6 +209,8 @@ public partial class App : System.Windows.Application
                 _services.GetRequiredService<CalendarViewModel>().Dispose();
                 _services.GetRequiredService<CaptureAndSystemViewModel>().Dispose();
                 _services.GetRequiredService<SystemMonitorDashboardViewModel>().Dispose();
+                _services.GetRequiredService<FocusTrackingService>().Dispose();
+                _services.GetRequiredService<MascotReactionService>().Dispose();
                 _services.GetRequiredService<WindowsAudioService>().Dispose();
                 _services.GetRequiredService<WorldClockViewModel>().Dispose();
             }

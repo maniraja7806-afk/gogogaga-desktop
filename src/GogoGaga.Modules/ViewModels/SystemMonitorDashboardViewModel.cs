@@ -16,11 +16,18 @@ public sealed class ProcessRowViewModel
     public string Name { get; init; } = string.Empty;
     public double CpuPercent { get; init; }
     public double MemoryMb { get; init; }
+    public double DiskKbps { get; init; }
+    public string Status { get; init; } = "Running";
+    public bool IsBrowser { get; init; }
+    public string? ExecutablePath { get; init; }
     public string MemoryDisplay => $"{MemoryMb:0.0} MB";
     public string CpuDisplay => $"{CpuPercent:0.0}%";
+    public string DiskDisplay => $"{DiskKbps:0.0} KB/s";
     public ImageSource? Icon { get; init; }
     public bool IsProtected => SystemMonitorService.IsProtectedSystemProcess(Name, Pid);
 }
+
+public sealed record BrowserGroupSummary(string BrowserName, int ProcessCount, double TotalCpuPercent, double TotalMemoryMb, double TotalDiskKbps);
 
 public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, IDisposable
 {
@@ -49,7 +56,14 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
 
     public ObservableCollection<DiskDriveInfoItem> Drives { get; } = new();
     public ObservableCollection<ProcessRowViewModel> TopProcesses { get; } = new();
+    public ObservableCollection<BrowserGroupSummary> BrowserGroups { get; } = new();
     public IReadOnlyList<string> GraphMetrics { get; } = ["CPU", "Memory", "Disk", "Network"];
+    private List<ProcessRowViewModel> _allSampledProcesses = new();
+
+    [ObservableProperty] private string _processSortMode = "CPU"; // CPU, Memory, Disk
+    [ObservableProperty] private string _processSearchQuery = string.Empty;
+    [ObservableProperty] private ProcessRowViewModel? _selectedProcess;
+    [ObservableProperty] private string _browserResourceBanner = "No active browser processes detected.";
 
     [ObservableProperty] private string _selectedGraphMetric = "CPU";
     [ObservableProperty] private IReadOnlyList<HistoryGraphPoint> _activeGraphPoints = [];
@@ -124,6 +138,8 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
     partial void OnSelectedGraphMetricChanged(string value) => RefreshGraphBinding();
     partial void OnSelectedDriveChanged(DiskDriveInfoItem? value) => UpdateSelectedDriveText();
     partial void OnSortByCpuChanged(bool value) => _ = RefreshProcessesAsync();
+    partial void OnProcessSearchQueryChanged(string value) => ApplyProcessFilter();
+    partial void OnProcessSortModeChanged(string value) => _ = RefreshProcessesAsync();
 
     partial void OnMasterVolumePercentChanged(int value)
     {
@@ -146,37 +162,77 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
     [RelayCommand]
     public void SetProcessSort(string mode)
     {
+        ProcessSortMode = mode;
         SortByCpu = !string.Equals(mode, "Memory", StringComparison.OrdinalIgnoreCase);
     }
 
     [RelayCommand]
     public async Task RefreshProcessesAsync()
     {
-        var procs = await Task.Run(() => _monitor.SampleTopProcesses(SortByCpu, 25));
+        var procs = await Task.Run(() => _monitor.SampleTopProcesses(ProcessSortMode, 80));
         System.Windows.Application.Current?.Dispatcher.Invoke(() =>
         {
-            TopProcesses.Clear();
-            foreach (var p in procs)
+            _allSampledProcesses = procs.Select(p =>
             {
                 ImageSource? icon = null;
-                if (!string.IsNullOrEmpty(p.ExecutablePath))
+                if (!string.IsNullOrEmpty(p.ExecutablePath) && !_iconCache.TryGetValue(p.ExecutablePath, out icon))
                 {
-                    if (!_iconCache.TryGetValue(p.ExecutablePath, out icon))
-                    {
-                        icon = DesktopWindowHelper.ExtractFileIcon(p.ExecutablePath);
-                        _iconCache[p.ExecutablePath] = icon;
-                    }
+                    icon = DesktopWindowHelper.ExtractFileIcon(p.ExecutablePath);
+                    _iconCache[p.ExecutablePath] = icon;
                 }
-                TopProcesses.Add(new ProcessRowViewModel
+                else if (!string.IsNullOrEmpty(p.ExecutablePath))
+                {
+                    _iconCache.TryGetValue(p.ExecutablePath, out icon);
+                }
+
+                return new ProcessRowViewModel
                 {
                     Pid = p.Pid,
                     Name = p.Name,
                     CpuPercent = p.CpuPercent,
                     MemoryMb = p.MemoryMb,
+                    DiskKbps = p.DiskKbps,
+                    Status = p.Status,
+                    IsBrowser = p.IsBrowser,
+                    ExecutablePath = p.ExecutablePath,
                     Icon = icon
-                });
-            }
+                };
+            }).ToList();
+
+            // Group browser processes (OS process-level metrics; per-tab breakdown requires browser extension/diagnostic integration)
+            var groups = _allSampledProcesses
+                .Where(p => p.IsBrowser)
+                .GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new BrowserGroupSummary(
+                    g.Key,
+                    g.Count(),
+                    Math.Round(g.Sum(x => x.CpuPercent), 1),
+                    Math.Round(g.Sum(x => x.MemoryMb), 1),
+                    Math.Round(g.Sum(x => x.DiskKbps), 1)))
+                .OrderByDescending(b => b.TotalCpuPercent + b.TotalMemoryMb / 100.0)
+                .ToList();
+
+            BrowserGroups.Clear();
+            foreach (var bg in groups) BrowserGroups.Add(bg);
+
+            BrowserResourceBanner = groups.Count > 0
+                ? $"Browsers active: {string.Join(" | ", groups.Select(b => $"{b.BrowserName} ({b.ProcessCount} procs: {b.TotalCpuPercent:0.0}% CPU, {b.TotalMemoryMb:0} MB)"))}"
+                : "No major browser processes currently running.";
+
+            ApplyProcessFilter();
         });
+    }
+
+    private void ApplyProcessFilter()
+    {
+        TopProcesses.Clear();
+        var filtered = _allSampledProcesses
+            .Where(p => string.IsNullOrWhiteSpace(ProcessSearchQuery) ||
+                        p.Name.Contains(ProcessSearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                        p.Pid.ToString().Contains(ProcessSearchQuery, StringComparison.Ordinal))
+            .Take(10); // Top 10 for active sort (CPU / Memory / Disk)
+        foreach (var item in filtered)
+            TopProcesses.Add(item);
     }
 
     public (bool Success, string Message) EndProcessConfirmed(ProcessRowViewModel? proc)

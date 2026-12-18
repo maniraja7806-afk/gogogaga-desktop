@@ -47,6 +47,7 @@ public sealed class MascotPreset
     public string AccentColorHex { get; set; } = "#6366F1";
     public string EyePresetId { get; set; } = "builtin-vayli";
     public MascotExpression DefaultExpression { get; set; } = MascotExpression.Neutral;
+    public MascotPersonality Personality { get; set; } = MascotPersonality.Curious;
     public bool IsBuiltIn { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
@@ -110,7 +111,59 @@ public sealed class CustomizationProfile
     public string EyePresetId { get; set; } = "builtin-vayli";
     public bool EyesEnabled { get; set; } = true;
     public string GlobalHotkey { get; set; } = "Ctrl+Alt+G";
+    public string CommandPaletteHotkey { get; set; } = "Ctrl+Space";
     public bool StartWithWindows { get; set; } = false;
+
+    // Companion Reactions & Personality
+    public MascotPersonality MascotPersonality { get; set; } = MascotPersonality.Curious;
+    public double MascotReactionFrequency { get; set; } = 1.0;
+    public bool MascotReactionSoundEnabled { get; set; } = false;
+    public bool ReactOnMusic { get; set; } = true;
+    public bool ReactOnIdle { get; set; } = true;
+    public bool ReactOnNotifications { get; set; } = true;
+    public bool ReactOnSearch { get; set; } = true;
+    public bool ReactOnFileTransfer { get; set; } = true;
+    public bool ReactOnCursorApproach { get; set; } = true;
+    public bool ReactOnSystemWarning { get; set; } = true;
+
+    // Focus Radar & Privacy Consent
+    public bool FocusTrackingConsentGranted { get; set; } = false;
+    public int FocusDailyGoalMinutes { get; set; } = 120;
+    public bool FocusSuppressNotifications { get; set; } = false;
+
+    // Notifications & Do Not Disturb
+    public bool DoNotDisturb { get; set; } = false;
+    public string NotificationSoundName { get; set; } = "SystemAsterisk";
+
+    // Dynamic Island Integrations & Gestures
+    public bool IntegrationMusicEnabled { get; set; } = true;
+    public bool IntegrationDownloadsEnabled { get; set; } = true;
+    public bool IntegrationFileTransferEnabled { get; set; } = true;
+    public bool IntegrationTimerEnabled { get; set; } = true;
+    public bool IntegrationBatteryEnabled { get; set; } = true;
+    public bool IntegrationNotificationsEnabled { get; set; } = true;
+    public bool IntegrationScreenCaptureEnabled { get; set; } = true;
+
+    public bool GestureTopEdgeRevealEnabled { get; set; } = true;
+    public bool GestureDoubleClickExpandEnabled { get; set; } = true;
+    public bool GestureVolumeScrollEnabled { get; set; } = true;
+    public bool GestureDragFileOpenShelfEnabled { get; set; } = true;
+    public bool GestureHoldQuickActionsEnabled { get; set; } = true;
+    public bool GestureMoveAwayCollapseEnabled { get; set; } = true;
+
+    // Power & Cross-Device Clipboard
+    public PowerOptimizationMode PowerMode { get; set; } = PowerOptimizationMode.Balanced;
+    public bool AutoBatteryOptimization { get; set; } = true;
+    public bool CrossDeviceClipboardConsent { get; set; } = false;
+    public bool ScheduledProfileSwitchingEnabled { get; set; } = false;
+    public bool ScheduledBackupEnabled { get; set; } = false;
+    public string BackupDirectory { get; set; } = string.Empty;
+    public bool MonitorCpuEnabled { get; set; } = true;
+    public bool MonitorMemoryEnabled { get; set; } = true;
+    public bool MonitorDiskEnabled { get; set; } = true;
+    public bool MonitorWifiEnabled { get; set; } = true;
+    public bool MonitorBatteryEnabled { get; set; } = true;
+    public bool MonitorVolumeEnabled { get; set; } = true;
     public bool ClipboardMonitoringEnabled { get; set; } = true;
     public bool ExcludeSensitiveClipboard { get; set; } = true;
     public int ClipboardHistoryLimit { get; set; } = 150;

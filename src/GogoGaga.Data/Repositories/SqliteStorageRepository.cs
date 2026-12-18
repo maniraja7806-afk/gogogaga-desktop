@@ -95,23 +95,44 @@ public sealed class SqliteStorageRepository : IStorageRepository
                 ("@dt", mascot.CreatedAtUtc.ToString("O")));
         }
 
-        // Seed Default Profile if none exists
+        // Seed built-in Personalization Profiles (non-destructive: INSERT OR IGNORE)
+        bool anyProfileExists = false;
         await using (var check = conn.CreateCommand())
         {
             check.CommandText = "SELECT COUNT(1) FROM customization_profiles;";
-            var count = Convert.ToInt64(await check.ExecuteScalarAsync());
-            if (count == 0)
+            anyProfileExists = Convert.ToInt64(await check.ExecuteScalarAsync()) > 0;
+        }
+        foreach (var prof in BuiltInDefaults.GetDefaultPersonalizationProfiles())
+        {
+            bool makeActive = !anyProfileExists && prof.Id == "default";
+            await ExecuteNonQueryAsync(conn,
+                """
+                INSERT OR IGNORE INTO customization_profiles(id, name, json_data, is_active, updated_at_utc)
+                VALUES (@id, @name, @json, @act, @dt)
+                """,
+                ("@id", prof.Id),
+                ("@name", prof.Name),
+                ("@json", JsonSerializer.Serialize(prof, JsonOpts)),
+                ("@act", makeActive ? 1 : 0),
+                ("@dt", DateTime.UtcNow.ToString("O")));
+        }
+
+        // Seed Mini Widgets if empty
+        await using (var checkMw = conn.CreateCommand())
+        {
+            checkMw.CommandText = "SELECT COUNT(1) FROM mini_widgets;";
+            if (Convert.ToInt64(await checkMw.ExecuteScalarAsync()) == 0)
             {
-                var def = new CustomizationProfile();
-                await ExecuteNonQueryAsync(conn,
-                    """
-                    INSERT INTO customization_profiles(id, name, json_data, is_active, updated_at_utc)
-                    VALUES (@id, @name, @json, 1, @dt)
-                    """,
-                    ("@id", def.Id),
-                    ("@name", def.Name),
-                    ("@json", JsonSerializer.Serialize(def, JsonOpts)),
-                    ("@dt", DateTime.UtcNow.ToString("O")));
+                foreach (var mw in BuiltInDefaults.GetDefaultMiniWidgets())
+                {
+                    await ExecuteNonQueryAsync(conn,
+                        """
+                        INSERT OR IGNORE INTO mini_widgets(id, widget_type, title, is_enabled, sort_order, size_mode)
+                        VALUES (@id, @wt, @t, @en, @so, @sm)
+                        """,
+                        ("@id", mw.Id), ("@wt", (int)mw.WidgetType), ("@t", mw.Title),
+                        ("@en", mw.IsEnabled ? 1 : 0), ("@so", mw.SortOrder), ("@sm", mw.SizeMode));
+                }
             }
         }
 
@@ -603,7 +624,13 @@ public sealed class SqliteStorageRepository : IStorageRepository
         var list = new List<FileShelfItem>();
         await using var conn = await OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT id, file_path, file_name, extension, file_size_bytes, added_at_utc FROM file_shelf_items ORDER BY added_at_utc DESC;";
+        cmd.CommandText = """
+            SELECT f.id, f.file_path, f.file_name, f.extension, f.file_size_bytes, f.added_at_utc,
+                   COALESCE(m.collection_name, 'Default'), COALESCE(m.expiration_policy, 0), m.expires_at_utc
+            FROM file_shelf_items f
+            LEFT JOIN file_shelf_meta m ON m.item_id = f.id
+            ORDER BY f.added_at_utc DESC;
+            """;
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync())
         {
@@ -615,8 +642,11 @@ public sealed class SqliteStorageRepository : IStorageRepository
                 FileName = r.GetString(2),
                 Extension = r.GetString(3),
                 FileSizeBytes = r.GetInt64(4),
-                IsMissing = !File.Exists(path) && !Directory.Exists(path),
-                AddedAtUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime()
+                AddedAtUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime(),
+                CollectionName = r.GetString(6),
+                ExpirationPolicy = (FileExpirationPolicy)r.GetInt32(7),
+                ExpiresAtUtc = r.IsDBNull(8) ? null : DateTime.Parse(r.GetString(8)).ToUniversalTime(),
+                IsMissing = !File.Exists(path) && !Directory.Exists(path)
             });
         }
         return list;
@@ -636,17 +666,48 @@ public sealed class SqliteStorageRepository : IStorageRepository
             """,
             ("@id", item.Id), ("@fp", item.FilePath), ("@fn", item.FileName),
             ("@ext", item.Extension), ("@sz", item.FileSizeBytes), ("@dt", item.AddedAtUtc.ToString("O")));
+
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO file_shelf_meta(item_id, collection_name, expiration_policy, expires_at_utc)
+            VALUES (@id, @col, @pol, @exp)
+            ON CONFLICT(item_id) DO UPDATE SET
+                collection_name = excluded.collection_name,
+                expiration_policy = excluded.expiration_policy,
+                expires_at_utc = excluded.expires_at_utc;
+            """,
+            ("@id", item.Id), ("@col", item.CollectionName),
+            ("@pol", (int)item.ExpirationPolicy),
+            ("@exp", (object?)item.ExpiresAtUtc?.ToString("O") ?? DBNull.Value));
+    }
+
+    public async Task UpdateFileShelfMetadataAsync(string itemId, string collectionName, FileExpirationPolicy policy, DateTime? expiresAtUtc)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO file_shelf_meta(item_id, collection_name, expiration_policy, expires_at_utc)
+            VALUES (@id, @col, @pol, @exp)
+            ON CONFLICT(item_id) DO UPDATE SET
+                collection_name = excluded.collection_name,
+                expiration_policy = excluded.expiration_policy,
+                expires_at_utc = excluded.expires_at_utc;
+            """,
+            ("@id", itemId), ("@col", collectionName), ("@pol", (int)policy),
+            ("@exp", (object?)expiresAtUtc?.ToString("O") ?? DBNull.Value));
     }
 
     public async Task DeleteFileShelfItemAsync(string id)
     {
         await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM file_shelf_meta WHERE item_id = @id;", ("@id", id));
         await ExecuteNonQueryAsync(conn, "DELETE FROM file_shelf_items WHERE id = @id;", ("@id", id));
     }
 
     public async Task ClearFileShelfAsync()
     {
         await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM file_shelf_meta;");
         await ExecuteNonQueryAsync(conn, "DELETE FROM file_shelf_items;");
     }
 
@@ -717,7 +778,13 @@ public sealed class SqliteStorageRepository : IStorageRepository
         var list = new List<NotificationRecord>();
         await using var conn = await OpenAsync();
         await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT id, title, message, category, is_read, created_at_utc FROM notifications ORDER BY created_at_utc DESC LIMIT @lim;";
+        cmd.CommandText = """
+            SELECT n.id, n.title, n.message, n.category, n.is_read, n.created_at_utc,
+                   COALESCE(m.source_app, 'GogoGaga'), COALESCE(m.is_priority, 0)
+            FROM notifications n
+            LEFT JOIN notification_meta m ON m.notification_id = n.id
+            ORDER BY n.created_at_utc DESC LIMIT @lim;
+            """;
         cmd.Parameters.AddWithValue("@lim", limit);
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync())
@@ -729,7 +796,9 @@ public sealed class SqliteStorageRepository : IStorageRepository
                 Message = r.GetString(2),
                 Category = (NotificationCategory)r.GetInt32(3),
                 IsRead = r.GetInt32(4) == 1,
-                CreatedAtUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime()
+                CreatedAtUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime(),
+                SourceApp = r.GetString(6),
+                IsPriority = r.GetInt32(7) == 1
             });
         }
         return list;
@@ -743,6 +812,13 @@ public sealed class SqliteStorageRepository : IStorageRepository
             ("@id", record.Id), ("@t", record.Title), ("@m", record.Message),
             ("@cat", (int)record.Category), ("@ir", record.IsRead ? 1 : 0),
             ("@dt", record.CreatedAtUtc.ToString("O")));
+
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO notification_meta(notification_id, source_app, is_priority) VALUES (@id, @app, @pri)
+            ON CONFLICT(notification_id) DO UPDATE SET source_app = excluded.source_app, is_priority = excluded.is_priority;
+            """,
+            ("@id", record.Id), ("@app", record.SourceApp), ("@pri", record.IsPriority ? 1 : 0));
     }
 
     public async Task MarkNotificationsReadAsync()
@@ -751,9 +827,23 @@ public sealed class SqliteStorageRepository : IStorageRepository
         await ExecuteNonQueryAsync(conn, "UPDATE notifications SET is_read = 1;");
     }
 
+    public async Task MarkNotificationReadAsync(string id)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "UPDATE notifications SET is_read = 1 WHERE id = @id;", ("@id", id));
+    }
+
+    public async Task DeleteNotificationAsync(string id)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM notification_meta WHERE notification_id = @id;", ("@id", id));
+        await ExecuteNonQueryAsync(conn, "DELETE FROM notifications WHERE id = @id;", ("@id", id));
+    }
+
     public async Task ClearNotificationsAsync()
     {
         await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM notification_meta;");
         await ExecuteNonQueryAsync(conn, "DELETE FROM notifications;");
     }
 
@@ -1112,6 +1202,245 @@ public sealed class SqliteStorageRepository : IStorageRepository
             ON CONFLICT(key) DO UPDATE SET value = excluded.value;
             """,
             ("@k", key), ("@v", value));
+    }
+
+    // Focus Radar
+    public async Task<IReadOnlyList<FocusAppUsageRecord>> GetFocusAppUsageAsync(string? dateKey = null)
+    {
+        var key = dateKey ?? DateTime.Today.ToString("yyyy-MM-dd");
+        var list = new List<FocusAppUsageRecord>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT u.id, u.date_key, u.app_name, COALESCE(c.category, u.category), u.total_seconds, u.last_seen_utc
+            FROM focus_app_usage u
+            LEFT JOIN focus_app_categories c ON c.app_name = u.app_name
+            WHERE u.date_key = @dk
+            ORDER BY u.total_seconds DESC;
+            """;
+        cmd.Parameters.AddWithValue("@dk", key);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new FocusAppUsageRecord
+            {
+                Id = r.GetString(0),
+                DateKey = r.GetString(1),
+                AppName = r.GetString(2),
+                Category = (AppUsageCategory)r.GetInt32(3),
+                TotalSeconds = r.GetInt32(4),
+                LastSeenUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task<IReadOnlyList<FocusAppUsageRecord>> GetFocusAppUsageRangeAsync(string fromDateKey, string toDateKey)
+    {
+        var list = new List<FocusAppUsageRecord>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT u.id, u.date_key, u.app_name, COALESCE(c.category, u.category), u.total_seconds, u.last_seen_utc
+            FROM focus_app_usage u
+            LEFT JOIN focus_app_categories c ON c.app_name = u.app_name
+            WHERE u.date_key >= @from AND u.date_key <= @to
+            ORDER BY u.date_key ASC, u.total_seconds DESC;
+            """;
+        cmd.Parameters.AddWithValue("@from", fromDateKey);
+        cmd.Parameters.AddWithValue("@to", toDateKey);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new FocusAppUsageRecord
+            {
+                Id = r.GetString(0),
+                DateKey = r.GetString(1),
+                AppName = r.GetString(2),
+                Category = (AppUsageCategory)r.GetInt32(3),
+                TotalSeconds = r.GetInt32(4),
+                LastSeenUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task IncrementFocusAppUsageAsync(string dateKey, string appName, int deltaSeconds, AppUsageCategory defaultCategory = AppUsageCategory.Neutral)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO focus_app_usage(id, date_key, app_name, category, total_seconds, last_seen_utc)
+            VALUES (@id, @dk, @app, @cat, @sec, @dt)
+            ON CONFLICT(date_key, app_name) DO UPDATE SET
+                total_seconds = total_seconds + excluded.total_seconds,
+                last_seen_utc = excluded.last_seen_utc;
+            """,
+            ("@id", Guid.NewGuid().ToString("N")),
+            ("@dk", dateKey),
+            ("@app", appName),
+            ("@cat", (int)defaultCategory),
+            ("@sec", Math.Max(1, deltaSeconds)),
+            ("@dt", DateTime.UtcNow.ToString("O")));
+    }
+
+    public async Task SetFocusAppCategoryAsync(string appName, AppUsageCategory category)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO focus_app_categories(app_name, category) VALUES (@app, @cat)
+            ON CONFLICT(app_name) DO UPDATE SET category = excluded.category;
+            """,
+            ("@app", appName), ("@cat", (int)category));
+        await ExecuteNonQueryAsync(conn,
+            "UPDATE focus_app_usage SET category = @cat WHERE app_name = @app;",
+            ("@app", appName), ("@cat", (int)category));
+    }
+
+    // Paired Devices
+    public async Task<IReadOnlyList<PairedDeviceRecord>> GetPairedDevicesAsync()
+    {
+        var list = new List<PairedDeviceRecord>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, device_name, token_hash, allow_clipboard_sync, paired_at_utc, expires_at_utc FROM paired_devices ORDER BY paired_at_utc DESC;";
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new PairedDeviceRecord
+            {
+                Id = r.GetString(0),
+                DeviceName = r.GetString(1),
+                TokenHash = r.GetString(2),
+                AllowClipboardSync = r.GetInt32(3) == 1,
+                PairedAtUtc = DateTime.Parse(r.GetString(4)).ToUniversalTime(),
+                ExpiresAtUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task UpsertPairedDeviceAsync(PairedDeviceRecord device)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO paired_devices(id, device_name, token_hash, allow_clipboard_sync, paired_at_utc, expires_at_utc)
+            VALUES (@id, @dn, @th, @acs, @pat, @eat)
+            ON CONFLICT(id) DO UPDATE SET
+                device_name = excluded.device_name,
+                token_hash = excluded.token_hash,
+                allow_clipboard_sync = excluded.allow_clipboard_sync,
+                expires_at_utc = excluded.expires_at_utc;
+            """,
+            ("@id", device.Id), ("@dn", device.DeviceName), ("@th", device.TokenHash),
+            ("@acs", device.AllowClipboardSync ? 1 : 0),
+            ("@pat", device.PairedAtUtc.ToString("O")), ("@eat", device.ExpiresAtUtc.ToString("O")));
+    }
+
+    public async Task DeletePairedDeviceAsync(string id)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM paired_devices WHERE id = @id;", ("@id", id));
+    }
+
+    // Search Exclusions
+    public async Task<IReadOnlyList<string>> GetSearchExcludedFoldersAsync()
+    {
+        var list = new List<string>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT folder_path FROM search_exclusions ORDER BY folder_path ASC;";
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) list.Add(r.GetString(0));
+        return list;
+    }
+
+    public async Task AddSearchExcludedFolderAsync(string folderPath)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "INSERT OR IGNORE INTO search_exclusions(folder_path) VALUES (@fp);", ("@fp", folderPath));
+    }
+
+    public async Task RemoveSearchExcludedFolderAsync(string folderPath)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM search_exclusions WHERE folder_path = @fp;", ("@fp", folderPath));
+    }
+
+    // Backup History
+    public async Task<IReadOnlyList<BackupHistoryItem>> GetBackupHistoryAsync(int limit = 30)
+    {
+        var list = new List<BackupHistoryItem>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, file_path, scope, file_size_bytes, verified, created_at_utc FROM backup_history ORDER BY created_at_utc DESC LIMIT @lim;";
+        cmd.Parameters.AddWithValue("@lim", limit);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new BackupHistoryItem
+            {
+                Id = r.GetString(0),
+                FilePath = r.GetString(1),
+                Scope = r.GetString(2),
+                FileSizeBytes = r.GetInt64(3),
+                Verified = r.GetInt32(4) == 1,
+                CreatedAtUtc = DateTime.Parse(r.GetString(5)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task AddBackupHistoryAsync(BackupHistoryItem item)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            "INSERT INTO backup_history(id, file_path, scope, file_size_bytes, verified, created_at_utc) VALUES (@id, @fp, @sc, @sz, @ver, @dt);",
+            ("@id", item.Id), ("@fp", item.FilePath), ("@sc", item.Scope),
+            ("@sz", item.FileSizeBytes), ("@ver", item.Verified ? 1 : 0),
+            ("@dt", item.CreatedAtUtc.ToString("O")));
+    }
+
+    // Mini Widgets
+    public async Task<IReadOnlyList<MiniWidgetConfig>> GetMiniWidgetsAsync()
+    {
+        var list = new List<MiniWidgetConfig>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, widget_type, title, is_enabled, sort_order, size_mode FROM mini_widgets ORDER BY sort_order ASC;";
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new MiniWidgetConfig
+            {
+                Id = r.GetString(0),
+                WidgetType = (MiniWidgetType)r.GetInt32(1),
+                Title = r.GetString(2),
+                IsEnabled = r.GetInt32(3) == 1,
+                SortOrder = r.GetInt32(4),
+                SizeMode = r.GetString(5)
+            });
+        }
+        return list;
+    }
+
+    public async Task SaveMiniWidgetsAsync(IEnumerable<MiniWidgetConfig> widgets)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM mini_widgets;");
+        int idx = 0;
+        foreach (var w in widgets)
+        {
+            await ExecuteNonQueryAsync(conn,
+                """
+                INSERT INTO mini_widgets(id, widget_type, title, is_enabled, sort_order, size_mode)
+                VALUES (@id, @wt, @t, @en, @so, @sm);
+                """,
+                ("@id", w.Id), ("@wt", (int)w.WidgetType), ("@t", w.Title),
+                ("@en", w.IsEnabled ? 1 : 0), ("@so", idx++), ("@sm", w.SizeMode));
+        }
     }
 
     private static async Task ExecuteNonQueryAsync(SqliteConnection conn, string sql, params (string Name, object Value)[] parameters)

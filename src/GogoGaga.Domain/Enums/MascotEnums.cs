@@ -204,3 +204,59 @@ public enum IslandMonitorLayout
     Custom = 5,
     FullPreview = 6
 }
+
+public enum MascotPersonality
+{
+    Calm = 0,
+    Playful = 1,
+    Curious = 2,
+    Professional = 3,
+    Energetic = 4,
+    Sleepy = 5
+}
+
+public enum AppUsageCategory
+{
+    Neutral = 0,
+    Productive = 1,
+    Distracting = 2
+}
+
+public enum PowerOptimizationMode
+{
+    Balanced = 0,
+    Performance = 1,
+    BatterySaver = 2
+}
+
+public enum FileExpirationPolicy
+{
+    Never = 0,
+    OneHour = 1,
+    SixHours = 2,
+    TwentyFourHours = 3,
+    SevenDays = 4,
+    Custom = 5
+}
+
+public enum MiniWidgetType
+{
+    DigitalClock = 0,
+    WorldClock = 1,
+    CpuMonitor = 2,
+    MemoryMonitor = 3,
+    DiskMonitor = 4,
+    WifiMonitor = 5,
+    Battery = 6,
+    Volume = 7,
+    Calendar = 8,
+    FocusTimer = 9,
+    Stopwatch = 10,
+    Weather = 11,
+    MusicPlayer = 12,
+    QuickNotes = 13,
+    Clipboard = 14,
+    NetworkSpeed = 15,
+    SystemUptime = 16,
+    UpcomingReminders = 17
+}

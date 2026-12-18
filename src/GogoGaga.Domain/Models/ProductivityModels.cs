@@ -62,6 +62,9 @@ public sealed class FileShelfItem
     public string FileName { get; set; } = string.Empty;
     public string Extension { get; set; } = string.Empty;
     public long FileSizeBytes { get; set; }
+    public string CollectionName { get; set; } = "Default";
+    public FileExpirationPolicy ExpirationPolicy { get; set; } = FileExpirationPolicy.Never;
+    public DateTime? ExpiresAtUtc { get; set; }
     public bool IsMissing { get; set; }
     public DateTime AddedAtUtc { get; set; } = DateTime.UtcNow;
 }
@@ -83,9 +86,11 @@ public sealed class CalendarEventItem
 public sealed class NotificationRecord
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string SourceApp { get; set; } = "GogoGaga";
     public string Title { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
     public NotificationCategory Category { get; set; } = NotificationCategory.System;
+    public bool IsPriority { get; set; }
     public bool IsRead { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }
@@ -216,3 +221,43 @@ public sealed class ActivityLogEntry
 }
 
 public sealed record HistoryGraphPoint(DateTime TimestampLocal, double Value, string Label);
+
+public sealed class FocusAppUsageRecord
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string DateKey { get; set; } = DateTime.Today.ToString("yyyy-MM-dd");
+    public string AppName { get; set; } = string.Empty;
+    public AppUsageCategory Category { get; set; } = AppUsageCategory.Neutral;
+    public int TotalSeconds { get; set; }
+    public DateTime LastSeenUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class PairedDeviceRecord
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string DeviceName { get; set; } = "Mobile Device";
+    public string TokenHash { get; set; } = string.Empty;
+    public bool AllowClipboardSync { get; set; }
+    public DateTime PairedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime ExpiresAtUtc { get; set; } = DateTime.UtcNow.AddDays(7);
+}
+
+public sealed class BackupHistoryItem
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string FilePath { get; set; } = string.Empty;
+    public string Scope { get; set; } = "Full";
+    public long FileSizeBytes { get; set; }
+    public bool Verified { get; set; }
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class MiniWidgetConfig
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public MiniWidgetType WidgetType { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; } = true;
+    public int SortOrder { get; set; }
+    public string SizeMode { get; set; } = "Compact"; // Compact or Expanded
+}

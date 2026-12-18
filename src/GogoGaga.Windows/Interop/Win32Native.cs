@@ -223,6 +223,23 @@ public static class DesktopWindowHelper
         return new Rect(rect.Left, rect.Top, w, h);
     }
 
+    public static string? GetForegroundProcessName()
+    {
+        var hwnd = Win32Native.GetForegroundWindow();
+        if (hwnd == IntPtr.Zero) return null;
+        Win32Native.GetWindowThreadProcessId(hwnd, out var pid);
+        if (pid == 0) return null;
+        try
+        {
+            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+            return p.ProcessName;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static bool IsForegroundWindowMaximizedOrFullscreen(int monitorIndex = 0, IntPtr? ignoreHandle = null)
     {
         var hwnd = Win32Native.GetForegroundWindow();

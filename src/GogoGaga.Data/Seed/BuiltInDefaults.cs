@@ -206,4 +206,91 @@ public static class BuiltInDefaults
         new() { Id = "wc-lon", DisplayName = "London", TimeZoneId = "GMT Standard Time" },
         new() { Id = "wc-tyo", DisplayName = "Tokyo", TimeZoneId = "Tokyo Standard Time" }
     ];
+
+    public static IReadOnlyList<CustomizationProfile> GetDefaultPersonalizationProfiles() =>
+    [
+        new()
+        {
+            Id = "default", Name = "Default", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#6366F1",
+            NotchShape = NotchShapePreset.Default, NotchStyle = NotchVisualStyle.Island, VisibilityMode = NotchVisibilityMode.Always,
+            RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-vayli"
+        },
+        new()
+        {
+            Id = "profile-study", Name = "Study", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#10B981",
+            NotchShape = NotchShapePreset.Compact, NotchStyle = NotchVisualStyle.Notch, VisibilityMode = NotchVisibilityMode.Always,
+            RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-vayli", MascotPersonality = MascotPersonality.Calm,
+            FocusSuppressNotifications = true, DoNotDisturb = true, CompactWidgetsCsv = "Mascot,Timer,Notes,Calendar"
+        },
+        new()
+        {
+            Id = "profile-gaming", Name = "Gaming", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#F43F5E",
+            NotchShape = NotchShapePreset.Minimal, NotchStyle = NotchVisualStyle.Line, VisibilityMode = NotchVisibilityMode.Smart,
+            RestingLayout = NotchRestingLayout.Custom, EyePresetId = "builtin-cyber", PowerMode = PowerOptimizationMode.Performance,
+            NotificationsEnabled = false, IslandMonitorLayout = IslandMonitorLayout.CpuRam, CompactWidgetsCsv = "System"
+        },
+        new()
+        {
+            Id = "profile-work", Name = "Work", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#3B82F6",
+            NotchShape = NotchShapePreset.Wide, NotchStyle = NotchVisualStyle.Island, VisibilityMode = NotchVisibilityMode.Always,
+            RestingLayout = NotchRestingLayout.Corners, EyePresetId = "builtin-crystal", MascotPersonality = MascotPersonality.Professional,
+            IslandMonitorLayout = IslandMonitorLayout.CpuRamWifi, CompactWidgetsCsv = "Mascot,Time,Calendar,Clipboard,Notes,System"
+        },
+        new()
+        {
+            Id = "profile-relax", Name = "Relax", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#A855F7",
+            NotchShape = NotchShapePreset.Default, NotchStyle = NotchVisualStyle.Island, VisibilityMode = NotchVisibilityMode.Always,
+            RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-bubble", MascotPersonality = MascotPersonality.Playful,
+            EdgeLightEnabled = true, EdgeLightEffect = EdgeLightEffect.Breathe, EdgeLightColorHex = "#A855F7",
+            CompactWidgetsCsv = "Mascot,Music,Weather"
+        },
+        new()
+        {
+            Id = "profile-presentation", Name = "Presentation", ThemeMode = AppThemeMode.Light, AccentColorHex = "#6366F1",
+            NotchShape = NotchShapePreset.Minimal, NotchStyle = NotchVisualStyle.Line, VisibilityMode = NotchVisibilityMode.Hidden,
+            ShowNotch = false, DoNotDisturb = true, NotificationsEnabled = false
+        }
+    ];
+
+    public static IReadOnlyList<MiniWidgetConfig> GetDefaultMiniWidgets()
+    {
+        var types = Enum.GetValues<MiniWidgetType>();
+        var list = new List<MiniWidgetConfig>(types.Length);
+        for (int i = 0; i < types.Length; i++)
+        {
+            var t = types[i];
+            string title = t switch
+            {
+                MiniWidgetType.DigitalClock => "Digital Clock",
+                MiniWidgetType.WorldClock => "World Clock",
+                MiniWidgetType.CpuMonitor => "CPU Monitor",
+                MiniWidgetType.MemoryMonitor => "Memory Monitor",
+                MiniWidgetType.DiskMonitor => "Disk Monitor",
+                MiniWidgetType.WifiMonitor => "Wi-Fi Monitor",
+                MiniWidgetType.Battery => "Battery",
+                MiniWidgetType.Volume => "Volume",
+                MiniWidgetType.Calendar => "Calendar",
+                MiniWidgetType.FocusTimer => "Focus Timer",
+                MiniWidgetType.Stopwatch => "Stopwatch",
+                MiniWidgetType.Weather => "Weather",
+                MiniWidgetType.MusicPlayer => "Music Player",
+                MiniWidgetType.QuickNotes => "Quick Notes",
+                MiniWidgetType.Clipboard => "Clipboard",
+                MiniWidgetType.NetworkSpeed => "Network Speed",
+                MiniWidgetType.SystemUptime => "System Uptime",
+                MiniWidgetType.UpcomingReminders => "Upcoming Reminders",
+                _ => t.ToString()
+            };
+            list.Add(new MiniWidgetConfig
+            {
+                Id = $"mw-{t.ToString().ToLowerInvariant()}",
+                WidgetType = t,
+                Title = title,
+                IsEnabled = i < 6 || t is MiniWidgetType.Weather or MiniWidgetType.MusicPlayer or MiniWidgetType.FocusTimer,
+                SortOrder = i,
+                SizeMode = "Compact"
+            });
+        }
+        return list;
+    }
 }

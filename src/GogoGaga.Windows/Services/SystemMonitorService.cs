@@ -32,6 +32,9 @@ public sealed record ProcessResourceItem(
     string Name,
     double CpuPercent,
     double MemoryMb,
+    double DiskKbps,
+    string Status,
+    bool IsBrowser,
     string? ExecutablePath);
 
 public sealed record SystemMetricsSnapshot(
@@ -75,8 +78,13 @@ public sealed class SystemMonitorService
     private DateTime _prevDiskTime = DateTime.UtcNow;
     private bool _diskIoInitialized;
 
-    private readonly Dictionary<int, (TimeSpan CpuTime, DateTime SampledAt)> _prevProcTimes = new();
+    private readonly Dictionary<int, (TimeSpan CpuTime, ulong IoBytes, DateTime SampledAt)> _prevProcTimes = new();
     private readonly string _cpuModelName;
+
+    private static readonly HashSet<string> KnownBrowsers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc"
+    };
 
     public SystemMonitorService()
     {
@@ -120,7 +128,7 @@ public sealed class SystemMonitorService
             uptime);
     }
 
-    public IReadOnlyList<ProcessResourceItem> SampleTopProcesses(bool sortByCpu = true, int maxCount = 25)
+    public IReadOnlyList<ProcessResourceItem> SampleTopProcesses(string sortBy = "CPU", int maxCount = 60)
     {
         var now = DateTime.UtcNow;
         var results = new List<ProcessResourceItem>();
@@ -137,7 +145,12 @@ public sealed class SystemMonitorService
 
                 double memMb = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
                 TimeSpan totalCpu = proc.TotalProcessorTime;
+                ulong totalIo = 0;
+                if (GetProcessIoCounters(proc.Handle, out var io))
+                    totalIo = io.ReadTransferCount + io.WriteTransferCount;
+
                 double cpuPct = 0;
+                double diskKbps = 0;
 
                 if (_prevProcTimes.TryGetValue(pid, out var prev))
                 {
@@ -146,14 +159,21 @@ public sealed class SystemMonitorService
                     {
                         double cpuMs = (totalCpu - prev.CpuTime).TotalMilliseconds;
                         cpuPct = Math.Clamp(cpuMs / (elapsedMs * cores) * 100.0, 0, 100);
+                        if (totalIo >= prev.IoBytes)
+                            diskKbps = (totalIo - prev.IoBytes) / 1024.0 / (elapsedMs / 1000.0);
                     }
                 }
-                _prevProcTimes[pid] = (totalCpu, now);
+                _prevProcTimes[pid] = (totalCpu, totalIo, now);
 
                 string? exePath = null;
                 try { exePath = proc.MainModule?.FileName; } catch { }
 
-                results.Add(new ProcessResourceItem(pid, proc.ProcessName, Math.Round(cpuPct, 1), memMb, exePath));
+                string status = proc.Responding ? "Running" : "Not Responding";
+                bool isBrowser = KnownBrowsers.Contains(proc.ProcessName);
+
+                results.Add(new ProcessResourceItem(
+                    pid, proc.ProcessName, Math.Round(cpuPct, 1), memMb,
+                    Math.Round(diskKbps, 1), status, isBrowser, exePath));
             }
             catch
             {
@@ -169,11 +189,14 @@ public sealed class SystemMonitorService
         foreach (var stalePid in _prevProcTimes.Keys.Where(k => !currentPids.Contains(k)).ToList())
             _prevProcTimes.Remove(stalePid);
 
-        return (sortByCpu
-            ? results.OrderByDescending(p => p.CpuPercent).ThenByDescending(p => p.MemoryMb)
-            : results.OrderByDescending(p => p.MemoryMb).ThenByDescending(p => p.CpuPercent))
-            .Take(maxCount)
-            .ToList();
+        var ordered = sortBy.ToUpperInvariant() switch
+        {
+            "MEMORY" => results.OrderByDescending(p => p.MemoryMb).ThenByDescending(p => p.CpuPercent),
+            "DISK" => results.OrderByDescending(p => p.DiskKbps).ThenByDescending(p => p.CpuPercent),
+            _ => results.OrderByDescending(p => p.CpuPercent).ThenByDescending(p => p.MemoryMb)
+        };
+
+        return ordered.Take(maxCount).ToList();
     }
 
     public static bool IsProtectedSystemProcess(string name, int pid)
