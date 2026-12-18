@@ -1,0 +1,34 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+publish/
+artifacts/
+
+# Installer outputs (keep source scripts, ignore local build artifacts if desired, or track releases separately)
+installer/bin/
+installer/obj/
+*.msi
+*.wixpdb
+
+# Rider / VS Code
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+
+# OS / Logs / Runtime DB
+Thumbs.db
+Desktop.ini
+*.log
+*.db
+*.db-shm
+*.db-wal
