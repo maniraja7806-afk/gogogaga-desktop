@@ -68,6 +68,7 @@ public partial class App : System.Windows.Application
         await _services.GetRequiredService<CalendarViewModel>().LoadAsync();
         await _services.GetRequiredService<WorldClockViewModel>().LoadAsync();
         await _services.GetRequiredService<CustomizationStudioViewModel>().LoadAsync();
+        await _services.GetRequiredService<MiniWidgetsViewModel>().LoadAsync();
         _ = _services.GetRequiredService<WeatherViewModel>().LoadAsync();
         _ = _services.GetRequiredService<ConverterViewModel>().LoadAsync();
 
@@ -135,6 +136,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<DevicePairingService>();
         services.AddSingleton<DesktopSearchService>();
         services.AddSingleton<BackupRestoreService>();
+        services.AddSingleton<MiniWidgetService>();
 
         services.AddSingleton<NotchStudioViewModel>();
         services.AddSingleton<SystemMonitorDashboardViewModel>();
@@ -147,6 +149,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<CrossDeviceClipboardViewModel>();
         services.AddSingleton<DesktopSearchViewModel>();
         services.AddSingleton<BackupRestoreViewModel>();
+        services.AddSingleton<MiniWidgetsViewModel>();
         services.AddSingleton<CommandPaletteService>();
         services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<MascotStudioViewModel>();

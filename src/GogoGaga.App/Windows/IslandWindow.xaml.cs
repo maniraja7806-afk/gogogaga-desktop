@@ -37,6 +37,8 @@ public partial class IslandWindow : Window
     private readonly DesktopActivityIntegrationService _integrations;
     private readonly GestureRecognitionService _gestures;
     private readonly PerformanceOptimizationService _optimizer;
+    private readonly MiniWidgetService _miniWidgets;
+    private readonly MiniWidgetsViewModel _miniWidgetsVm;
 
     private readonly DispatcherTimer _mascotFrameTimer;
     private readonly DispatcherTimer _hudRefreshTimer;
@@ -74,7 +76,9 @@ public partial class IslandWindow : Window
         GogoDropServer dropServer,
         DesktopActivityIntegrationService integrations,
         GestureRecognitionService gestures,
-        PerformanceOptimizationService optimizer)
+        PerformanceOptimizationService optimizer,
+        MiniWidgetService miniWidgets,
+        MiniWidgetsViewModel miniWidgetsVm)
     {
         InitializeComponent();
         _settings = settings;
@@ -94,6 +98,8 @@ public partial class IslandWindow : Window
         _integrations = integrations;
         _gestures = gestures;
         _optimizer = optimizer;
+        _miniWidgets = miniWidgets;
+        _miniWidgetsVm = miniWidgetsVm;
 
         _holdActionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(550) };
         _holdActionTimer.Tick += (_, _) =>
@@ -585,6 +591,13 @@ public partial class IslandWindow : Window
         else
         {
             CompactNotifPill.Visibility = Visibility.Collapsed;
+        }
+
+        if (_isExpanded)
+        {
+            var tiles = _miniWidgets.BuildLiveTiles(_miniWidgetsVm.Widgets).Take(5).ToList();
+            ExpandedMiniWidgetsList.ItemsSource = tiles;
+            ExpandedMiniWidgetsList.Visibility = tiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         bool eyesOnly = IsEyesOnlyCollapsedMode(p);

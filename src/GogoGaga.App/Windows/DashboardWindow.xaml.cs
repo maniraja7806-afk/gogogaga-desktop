@@ -37,7 +37,8 @@ public partial class DashboardWindow : Window
             {
                 "Overview" => new OverviewView(_sp.GetRequiredService<INotificationService>(), _sp.GetRequiredService<IStorageRepository>()),
                 "Notch Studio" => new NotchStudioView(_sp.GetRequiredService<NotchStudioViewModel>(), _sp.GetRequiredService<MascotStudioViewModel>()),
-                "Mascot Studio" => new MascotStudioView(_sp.GetRequiredService<MascotStudioViewModel>(), _sp.GetRequiredService<MascotEngineController>()),
+                "Mascot Studio" or "Mascot Creator" => new MascotStudioView(_sp.GetRequiredService<MascotStudioViewModel>(), _sp.GetRequiredService<MascotEngineController>()),
+                "Mini Widgets" => new MiniWidgetsView(_sp.GetRequiredService<MiniWidgetsViewModel>()),
                 "Focus Radar" => new FocusRadarView(_sp.GetRequiredService<FocusRadarViewModel>()),
                 "Notifications" => new NotificationsCenterView(_sp.GetRequiredService<NotificationsCenterViewModel>()),
                 "Command Palette" => new CommandPaletteView(_sp.GetRequiredService<CommandPaletteViewModel>()),
@@ -77,14 +78,11 @@ public partial class DashboardWindow : Window
 
     private void UpdateActiveNavHighlight(string activeName)
     {
-        foreach (var child in NavStack.Children)
+        foreach (var btn in EnumerateSidebarButtons())
         {
-            if (child is System.Windows.Controls.Button btn)
-            {
-                btn.Tag = string.Equals(btn.CommandParameter?.ToString(), activeName, StringComparison.OrdinalIgnoreCase)
-                    ? "ACTIVE"
-                    : null;
-            }
+            btn.Tag = string.Equals(btn.CommandParameter?.ToString(), activeName, StringComparison.OrdinalIgnoreCase)
+                ? "ACTIVE"
+                : null;
         }
     }
 
@@ -97,14 +95,31 @@ public partial class DashboardWindow : Window
     private void OnToggleSidebarClick(object sender, RoutedEventArgs e)
     {
         _sidebarCollapsed = !_sidebarCollapsed;
-        SidebarCol.Width = new GridLength(_sidebarCollapsed ? 68 : 236);
+        SidebarCol.Width = new GridLength(_sidebarCollapsed ? 68 : 244);
         var labelVis = _sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
         BrandTextStack.Visibility = labelVis;
+        foreach (var btn in EnumerateSidebarButtons())
+        {
+            if (btn.Content is System.Windows.Controls.StackPanel sp && sp.Children.Count > 1)
+                sp.Children[1].Visibility = labelVis;
+        }
+    }
+
+    private IEnumerable<System.Windows.Controls.Button> EnumerateSidebarButtons()
+    {
         foreach (var child in NavStack.Children)
         {
-            if (child is System.Windows.Controls.Button btn && btn.Content is System.Windows.Controls.StackPanel sp && sp.Children.Count > 1)
+            if (child is System.Windows.Controls.Button directBtn)
             {
-                sp.Children[1].Visibility = labelVis;
+                yield return directBtn;
+            }
+            else if (child is System.Windows.Controls.Expander exp && exp.Content is System.Windows.Controls.Panel panel)
+            {
+                foreach (var inner in panel.Children)
+                {
+                    if (inner is System.Windows.Controls.Button btn)
+                        yield return btn;
+                }
             }
         }
     }
