@@ -1,7 +1,8 @@
 <UserControl x:Class="GogoGaga.App.Views.MascotStudioView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:mascot="clr-namespace:GogoGaga.Mascot.Rendering;assembly=GogoGaga.Mascot">
+             xmlns:mascot="clr-namespace:GogoGaga.Mascot.Rendering;assembly=GogoGaga.Mascot"
+             xmlns:views="clr-namespace:GogoGaga.App.Views">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18">
         <StackPanel>
             <!-- HEADER: Title + Eyes ON/OFF + Reset + Save -->
@@ -33,7 +34,7 @@
                     <Border Grid.Column="0" Background="{DynamicResource WindowBgBrush}" CornerRadius="14" Height="156"
                             BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.2">
                         <Grid>
-                            <mascot:GogoMascotControl x:Name="LivePreviewMascot" Width="280" Height="140" ScaleMultiplier="1.65" />
+                            <mascot:GogoMascotControl x:Name="LivePreviewMascot" Width="280" Height="140" ScaleMultiplier="1.0" ShowMascotBody="True" />
                             <TextBlock Text="Eyes Disabled" HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        Visibility="{Binding EyesEnabled, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
@@ -62,6 +63,11 @@
                     </StackPanel>
                 </Grid>
             </Border>
+
+            <!-- REFERENCE EYE APPEARANCE & COLOUR STUDIO -->
+            <views:EyeAppearanceEditorControl x:Name="EyeAppearanceEditor"
+                                              DataContext="{Binding EyeAppearance}"
+                                              Margin="0,0,0,16" />
 
             <!-- EYE TRACKING STUDIO & REAL-TIME EYE CALIBRATION -->
             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">

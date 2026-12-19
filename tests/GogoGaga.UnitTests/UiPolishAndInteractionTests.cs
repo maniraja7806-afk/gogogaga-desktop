@@ -186,6 +186,79 @@ public sealed class UiPolishAndInteractionTests : IDisposable
     }
 
     [Fact]
+    public async Task ReferenceMascot_AppearanceViewModel_Supports_Linked_And_Independent_Colors_Glow_And_Presets()
+    {
+        var notifCount = 0;
+        var bus = new ActivityBus();
+        var vm = new MascotStudioViewModel(_repo, _settings, bus);
+        await vm.LoadAsync();
+        var app = vm.EyeAppearance;
+        _settings.ProfileChanged += (_, _) => notifCount++;
+
+        // 1. Default appearance matches Original Ice Blue reference colours & structure
+        Assert.True(app.UseReferenceMascotDesign);
+        Assert.Equal("#0E1627", app.OvalBackgroundColorHex);
+        Assert.Equal("#38BDF8", app.OvalBorderColorHex);
+        Assert.Equal("#FFFFFF", app.LeftEyeOuterRingColorHex);
+        Assert.Equal("#638EFF", app.LeftIrisColorHex);
+        Assert.Equal("#0A1120", app.LeftPupilColorHex);
+        Assert.Equal("#111A2E", app.LeftBubbleColorHex);
+        Assert.Equal("#38BDF8", app.LeftBubbleBorderColorHex);
+        Assert.Equal(5, app.SavedPresets.Count(p => p.IsBuiltIn));
+
+        // 2. Linked mode mirrors Left -> Right automatically & updates live preview immediately
+        app.LinkEyeColors = true;
+        app.LeftIrisColorHex = "#A855F7";
+        Assert.Equal("#A855F7", app.RightIrisColorHex);
+        Assert.Equal("#A855F7", _settings.Current.MascotAppearance.RightIrisColorHex);
+        Assert.True(notifCount > 0);
+
+        // 3. Independent Left/Right Eye customization when LinkEyeColors is disabled
+        app.LinkEyeColors = false;
+        app.LeftIrisColorHex = "#10B981";
+        app.RightIrisColorHex = "#F59E0B";
+        Assert.Equal("#10B981", app.BuildConfig().LeftIrisColorHex);
+        Assert.Equal("#F59E0B", app.BuildConfig().EffectiveRightIrisHex);
+
+        // 4. Independent Left/Right Upper Bubble customization when LinkBubbleColors is disabled
+        app.LinkBubbleColors = false;
+        app.LeftBubbleBorderColorHex = "#22D3EE";
+        app.RightBubbleBorderColorHex = "#F472B6";
+        Assert.Equal("#22D3EE", app.BuildConfig().LeftBubbleBorderColorHex);
+        Assert.Equal("#F472B6", app.BuildConfig().EffectiveRightBubbleBorderHex);
+
+        // 5. Glow & Save/Rename/Delete/Restore custom preset lifecycle
+        app.OvalGlowIntensity = 0.72;
+        app.EyeGlowRadius = 1.45;
+        app.BubbleGlowOpacity = 0.65;
+        app.NewPresetName = "Emerald Amber Split";
+        app.SaveNewPreset();
+        var custom = app.SavedPresets.FirstOrDefault(p => p.Name == "Emerald Amber Split");
+        Assert.NotNull(custom);
+        Assert.False(custom!.IsBuiltIn);
+
+        app.SelectedSavedPreset = custom;
+        app.NewPresetName = "Twin Glow";
+        app.RenameSelectedPreset();
+        Assert.Equal("Twin Glow", custom.Name);
+
+        // Restore Original Ice Blue reference defaults
+        app.RestoreReferenceDefaults();
+        Assert.Equal("#0E1627", app.OvalBackgroundColorHex);
+        Assert.Equal("#638EFF", app.LeftIrisColorHex);
+
+        // Built-in presets cannot be deleted, custom preset can be deleted
+        var builtIn = app.SavedPresets.First(p => p.IsBuiltIn);
+        app.SelectedSavedPreset = builtIn;
+        app.DeleteSelectedPreset();
+        Assert.Contains(app.SavedPresets, p => p.Id == builtIn.Id);
+
+        app.SelectedSavedPreset = custom;
+        app.DeleteSelectedPreset();
+        Assert.DoesNotContain(app.SavedPresets, p => p.Id == custom.Id);
+    }
+
+    [Fact]
     public void SharedStyles_Load_And_ThemeSwitching_Updates_SystemColors_Without_Duplicate_Dictionaries()
     {
         RunInSta(() =>
@@ -556,7 +629,7 @@ public sealed class UiPolishAndInteractionTests : IDisposable
                 ThemeManager.ApplyTheme(mode, "#6366F1", 0.92);
                 string prefix = mode == AppThemeMode.Dark ? "dark" : "light";
 
-                var cv = (UserControl)Activator.CreateInstance(customViewType, customVm)!;
+                var cv = (UserControl)Activator.CreateInstance(customViewType, customVm, mascotVm)!;
                 RenderAndMaybeSave(new Border { Background = (Brush)app.Resources["WindowBgBrush"], Child = cv },
                     $"{prefix}_custom_studio.png", 1120, 740);
 
@@ -620,6 +693,25 @@ public sealed class UiPolishAndInteractionTests : IDisposable
                 TrackColorHex = "#22252F"
             };
             RenderAndMaybeSave(gauge, null, 60, 68);
+
+            // Standalone zoomed Reference Mascot visual comparison render
+            var refStage = new Border
+            {
+                Width = 280,
+                Height = 160,
+                Background = new SolidColorBrush(Color.FromRgb(11, 15, 24)),
+                Child = new GogoGaga.Mascot.Rendering.GogoMascotControl
+                {
+                    Width = 240,
+                    Height = 128,
+                    ShowMascotBody = true,
+                    EyePreset = mascotVm.ActiveEyePreset,
+                    MascotPreset = mascotVm.ActiveMascotPreset,
+                    Appearance = MascotAppearanceConfig.CreateOriginalIceBlue(),
+                    Controller = mascotCtrl
+                }
+            };
+            RenderAndMaybeSave(refStage, "reference_mascot_render.png", 280, 160);
 
             // Real IslandWindow collapsed (Image 1) + expanded Bento dashboard (Image 2) verification & screenshot capture
             var cache = new Dictionary<Type, object>

@@ -74,10 +74,11 @@ public partial class NotchStudioView : System.Windows.Controls.UserControl
         PreviewEdgeLight.CornerRadiusValue = cr;
 
         PreviewMascot.Visibility = p.EyesEnabled && p.NotchStyle != NotchVisualStyle.Line ? Visibility.Visible : Visibility.Collapsed;
-        PreviewMascot.Width = 64;
-        PreviewMascot.Height = 24;
-        PreviewMascot.ScaleMultiplier = 0.50;
+        PreviewMascot.Width = 60;
+        PreviewMascot.Height = 32;
+        PreviewMascot.ScaleMultiplier = 1.0;
         PreviewMascot.EyePreset = _mascotVm.ActiveEyePreset;
+        PreviewMascot.Appearance = _mascotVm.EyeAppearance.LiveConfig ?? p.MascotAppearance;
 
         // Reflect HorizontalPositionPercent inside the preview container
         double containerW = PreviewCanvasGrid.ActualWidth > 40 ? PreviewCanvasGrid.ActualWidth : 640;

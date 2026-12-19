@@ -24,6 +24,16 @@ public sealed class GogoMascotControl : FrameworkElement
         DependencyProperty.Register(nameof(ShowMascotBody), typeof(bool), typeof(GogoMascotControl),
             new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty AppearanceProperty =
+        DependencyProperty.Register(nameof(Appearance), typeof(MascotAppearanceConfig), typeof(GogoMascotControl),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public MascotAppearanceConfig? Appearance
+    {
+        get => (MascotAppearanceConfig?)GetValue(AppearanceProperty);
+        set => SetValue(AppearanceProperty, value);
+    }
+
     public EyePreset EyePreset
     {
         get => (EyePreset)GetValue(EyePresetProperty);
@@ -50,13 +60,33 @@ public sealed class GogoMascotControl : FrameworkElement
 
     public MascotEngineController? Controller { get; set; }
 
+    private bool ShouldRenderReferenceDesign(EyePreset eye, MascotAppearanceConfig app)
+        => app.UseReferenceMascotDesign && (ShowMascotBody || eye.Style == EyeStyle.Vayli);
+
+    private static double ComputeReferenceScale(double w, double h)
+    {
+        double fit = Math.Min(Math.Max(20, w) / 112.0, Math.Max(14, h) / 64.0);
+        return Math.Clamp(fit, 0.24, 4.5);
+    }
+
     public (Point LeftEyeScreen, Point RightEyeScreen) GetEyeCentersScreen()
     {
         var w = ActualWidth > 0 ? ActualWidth : Width;
         var h = ActualHeight > 0 ? ActualHeight : Height;
         var eye = EyePreset ?? new EyePreset();
-        double scale = ScaleMultiplier * (ShowMascotBody ? (MascotPreset?.MascotSize ?? 1.0) : 1.0);
-        double halfGap = (eye.EyeWidth * 0.5 + eye.EyeSpacing * 0.5) * scale;
+        var app = Appearance ?? MascotAppearanceConfig.CreateOriginalIceBlue();
+
+        double halfGap;
+        if (ShouldRenderReferenceDesign(eye, app))
+        {
+            double u = ComputeReferenceScale(w, h);
+            halfGap = 22.0 * u;
+        }
+        else
+        {
+            double scale = ScaleMultiplier * (ShowMascotBody ? (MascotPreset?.MascotSize ?? 1.0) : 1.0);
+            halfGap = (eye.EyeWidth * 0.5 + eye.EyeSpacing * 0.5) * scale;
+        }
 
         var leftLocal = new Point(w * 0.5 - halfGap, h * 0.5);
         var rightLocal = new Point(w * 0.5 + halfGap, h * 0.5);
@@ -85,6 +115,13 @@ public sealed class GogoMascotControl : FrameworkElement
         var eye = EyePreset ?? new EyePreset();
         var mascot = MascotPreset ?? new MascotPreset();
         var state = Controller?.State ?? new MascotAnimationState();
+        var app = Appearance ?? MascotAppearanceConfig.CreateOriginalIceBlue();
+
+        if (ShouldRenderReferenceDesign(eye, app))
+        {
+            DrawReferenceMascot(dc, w, h, eye, mascot, state, app);
+            return;
+        }
 
         double scale = Math.Clamp(ScaleMultiplier * (ShowMascotBody ? mascot.MascotSize : 1.0), 0.45, 2.5);
         double bobY = state.BobOffsetY * scale * (eye.Style == EyeStyle.Ocean ? 1.35 : 1.0);
@@ -631,6 +668,222 @@ public sealed class GogoMascotControl : FrameworkElement
                 dc.DrawLine(pen, new Point(rightCx - eyeW * 0.3, cy - eyeH * 0.68), new Point(rightCx + eyeW * 0.3, cy - eyeH * 0.68));
                 break;
         }
+    }
+
+    private void DrawReferenceMascot(
+        DrawingContext dc,
+        double w,
+        double h,
+        EyePreset eye,
+        MascotPreset mascot,
+        MascotAnimationState state,
+        MascotAppearanceConfig app)
+    {
+        double u = ComputeReferenceScale(w, h);
+        double cx = w * 0.5;
+        double cy = h * 0.5 + (ShowMascotBody ? 1.5 * u : 0);
+
+        double ovalW = 100.0 * u;
+        double ovalH = 50.0 * u;
+        double ovalRadius = ovalH * 0.5;
+        var ovalRect = new Rect(cx - ovalW * 0.5, cy - ovalH * 0.5, ovalW, ovalH);
+
+        double leftEyeCx = cx - 22.0 * u;
+        double rightEyeCx = cx + 22.0 * u;
+        double eyeD = 35.0 * u;
+        double eyeR = eyeD * 0.5;
+
+        double lOffX = (Controller?.GazePhysics.LeftPupilOffsetX ?? 0) * (u * 0.65);
+        double lOffY = (Controller?.GazePhysics.LeftPupilOffsetY ?? 0) * (u * 0.65);
+        double rOffX = (Controller?.GazePhysics.RightPupilOffsetX ?? 0) * (u * 0.65);
+        double rOffY = (Controller?.GazePhysics.RightPupilOffsetY ?? 0) * (u * 0.65);
+
+        if (ShowMascotBody)
+        {
+            // Upper-left & upper-right decorative bubbles (drawn behind main oval shoulder)
+            double bubbleR = 7.4 * u;
+            var leftBubbleCenter = new Point(cx - 33.5 * u, cy - 20.5 * u);
+            var rightBubbleCenter = new Point(cx + 33.5 * u, cy - 20.5 * u);
+
+            var bubbleGlowCol = ParseColor(app.BubbleGlowColorHex, Color.FromRgb(56, 189, 248));
+            double bubbleGlowI = Math.Clamp(app.BubbleGlowIntensity, 0, 1) * Math.Clamp(app.BubbleGlowOpacity, 0, 1);
+            if (bubbleGlowI > 0.01)
+            {
+                double bGlowR = bubbleR * (1.1 + 0.85 * Math.Clamp(app.BubbleGlowRadius, 0.3, 2.0));
+                byte bAlpha = (byte)Math.Clamp(bubbleGlowI * 145, 0, 200);
+                var bGlowBrush = new RadialGradientBrush(
+                    Color.FromArgb(bAlpha, bubbleGlowCol.R, bubbleGlowCol.G, bubbleGlowCol.B),
+                    Color.FromArgb(0, bubbleGlowCol.R, bubbleGlowCol.G, bubbleGlowCol.B));
+                dc.DrawEllipse(bGlowBrush, null, leftBubbleCenter, bGlowR, bGlowR);
+                dc.DrawEllipse(bGlowBrush, null, rightBubbleCenter, bGlowR, bGlowR);
+            }
+
+            var leftBubbleFill = ParseColor(app.LeftBubbleColorHex, Color.FromRgb(17, 26, 46));
+            var rightBubbleFill = ParseColor(app.EffectiveRightBubbleColorHex, leftBubbleFill);
+            var leftBubbleBorder = ParseColor(app.LeftBubbleBorderColorHex, Color.FromRgb(56, 189, 248));
+            var rightBubbleBorder = ParseColor(app.EffectiveRightBubbleBorderHex, leftBubbleBorder);
+
+            dc.DrawEllipse(new SolidColorBrush(leftBubbleFill), new Pen(new SolidColorBrush(leftBubbleBorder), Math.Max(0.9, 1.55 * u)), leftBubbleCenter, bubbleR, bubbleR);
+            dc.DrawEllipse(new SolidColorBrush(rightBubbleFill), new Pen(new SolidColorBrush(rightBubbleBorder), Math.Max(0.9, 1.55 * u)), rightBubbleCenter, bubbleR, bubbleR);
+
+            // Subtle outer oval glow
+            var ovalGlowCol = ParseColor(app.OvalGlowColorHex, Color.FromRgb(56, 189, 248));
+            double ovalGlowI = Math.Clamp(app.OvalGlowIntensity, 0, 1) * Math.Clamp(app.OvalGlowOpacity, 0, 1);
+            if (ovalGlowI > 0.01)
+            {
+                double gRad = Math.Clamp(app.OvalGlowRadius, 0.3, 2.0);
+                for (int layer = 3; layer >= 1; layer--)
+                {
+                    double pad = layer * 1.45 * gRad * u;
+                    byte a = (byte)Math.Clamp(ovalGlowI * (layer == 1 ? 75 : layer == 2 ? 42 : 22), 0, 180);
+                    var gRect = new Rect(ovalRect.X - pad, ovalRect.Y - pad, ovalRect.Width + pad * 2, ovalRect.Height + pad * 2);
+                    dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(a, ovalGlowCol.R, ovalGlowCol.G, ovalGlowCol.B)), 2.1 * u), gRect, ovalRadius + pad, ovalRadius + pad);
+                }
+            }
+
+            // Main horizontal pill/oval container
+            var ovalBg = ParseColor(app.OvalBackgroundColorHex, Color.FromRgb(14, 22, 39));
+            var ovalInner = ParseColor(app.OvalInnerGlowColorHex, Color.FromRgb(27, 44, 74));
+            var ovalBorder = ParseColor(app.OvalBorderColorHex, Color.FromRgb(56, 189, 248));
+            byte ovalBorderAlpha = (byte)Math.Clamp(Math.Round(Math.Clamp(app.OvalBorderOpacity, 0, 1) * 255), 0, 255);
+            var ovalBorderBrush = new SolidColorBrush(Color.FromArgb(ovalBorderAlpha, ovalBorder.R, ovalBorder.G, ovalBorder.B));
+
+            var ovalFill = new RadialGradientBrush(ovalInner, ovalBg)
+            {
+                RadiusX = 0.65,
+                RadiusY = 0.85
+            };
+            dc.DrawRoundedRectangle(ovalFill, new Pen(ovalBorderBrush, Math.Max(0.9, 1.65 * u)), ovalRect, ovalRadius, ovalRadius);
+        }
+
+        // Left & right symmetrical large circular eyes (stationary ring, only pupils + blink animate)
+        DrawReferenceCircularEye(dc, leftEyeCx, cy, eyeR, lOffX, lOffY, isLeft: true, eye, state, app, u);
+        DrawReferenceCircularEye(dc, rightEyeCx, cy, eyeR, rOffX, rOffY, isLeft: false, eye, state, app, u);
+
+        if (ShowMascotBody)
+        {
+            DrawExpressionAccents(dc, cx, cy, ovalW, ovalH, leftEyeCx, rightEyeCx, eyeD, eyeD, mascot, state, u);
+        }
+    }
+
+    private static void DrawReferenceCircularEye(
+        DrawingContext dc,
+        double cx,
+        double cy,
+        double eyeR,
+        double offX,
+        double offY,
+        bool isLeft,
+        EyePreset preset,
+        MascotAnimationState state,
+        MascotAppearanceConfig app,
+        double u)
+    {
+        double openFactor = Math.Clamp(state.BlinkOpenness, 0.05, 1.0);
+        if (state.ActiveExpression == MascotExpression.Surprised)
+            openFactor = Math.Min(1.10, openFactor * 1.08);
+        else if (state.ActiveExpression == MascotExpression.Sleepy)
+            openFactor = Math.Min(openFactor, 0.56);
+
+        double drawRy = Math.Max(1.6 * u, eyeR * openFactor);
+        var center = new Point(cx, cy);
+
+        // Eye outer glow
+        var eyeGlowCol = ParseColor(app.EyeGlowColorHex, Color.FromRgb(96, 165, 250));
+        double eyeGlowI = Math.Clamp(app.EyeGlowIntensity, 0, 1) * Math.Clamp(app.EyeGlowOpacity, 0, 1);
+        if (eyeGlowI > 0.01)
+        {
+            double gRad = Math.Clamp(app.EyeGlowRadius, 0.3, 2.0);
+            byte alpha = (byte)Math.Clamp(eyeGlowI * 145, 0, 200);
+            var glowBrush = new RadialGradientBrush(
+                Color.FromArgb(alpha, eyeGlowCol.R, eyeGlowCol.G, eyeGlowCol.B),
+                Color.FromArgb(0, eyeGlowCol.R, eyeGlowCol.G, eyeGlowCol.B));
+            dc.DrawEllipse(glowBrush, null, center, eyeR * (1.08 + 0.42 * gRad), drawRy * (1.08 + 0.42 * gRad));
+        }
+
+        // Crisp circular outer sclera ring + luminous halo rim
+        string ringHex = isLeft ? app.LeftEyeOuterRingColorHex : app.EffectiveRightEyeOuterRingHex;
+        string haloHex = isLeft ? app.LeftEyeHaloColorHex : app.EffectiveRightEyeHaloHex;
+        string iris1Hex = isLeft ? app.LeftIrisColorHex : app.EffectiveRightIrisHex;
+        string iris2Hex = isLeft ? app.LeftIrisSecondaryColorHex : app.EffectiveRightIrisSecondaryHex;
+        string pupilHex = isLeft ? app.LeftPupilColorHex : app.EffectiveRightPupilHex;
+
+        var ringCol = ParseColor(ringHex, Colors.White);
+        var haloCol = ParseColor(haloHex, Color.FromRgb(124, 196, 255));
+        var iris1 = ParseColor(iris1Hex, Color.FromRgb(99, 142, 255));
+        var iris2 = ParseColor(iris2Hex, Color.FromRgb(59, 102, 245));
+        var pupilCol = ParseColor(pupilHex, Color.FromRgb(10, 17, 32));
+        var highlightCol = ParseColor(app.EyeHighlightColorHex, Colors.White);
+
+        var eyeClip = new EllipseGeometry(center, eyeR, drawRy);
+        dc.DrawEllipse(new SolidColorBrush(ringCol), new Pen(new SolidColorBrush(haloCol), Math.Max(0.85, 1.55 * u)), center, eyeR, drawRy);
+        dc.PushClip(eyeClip);
+
+        // Happy curved arc option keeps circular glow aesthetic while blinking/smiling smoothly
+        double irisR = eyeR * 0.715;
+        double pupilR = irisR * 0.54 * Math.Clamp(state.PupilScale, 0.75, 1.25);
+
+        // Clamp pupil strictly inside the iris circle so it never leaks into the outer white ring
+        double maxTravel = Math.Max(0.5 * u, irisR - pupilR * 0.92);
+        double dist = Math.Sqrt(offX * offX + offY * offY);
+        if (dist > maxTravel && dist > 0.0001)
+        {
+            offX = offX / dist * maxTravel;
+            offY = offY / dist * maxTravel;
+        }
+
+        double px = cx + offX;
+        double py = cy + offY;
+
+        // Blue gradient iris (centered slightly subtly, shifting slightly with gaze for natural 3D depth)
+        double ix = cx + offX * 0.28;
+        double iy = cy + offY * 0.28;
+        var irisGrad = new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new(iris1, 0.0),
+                new(iris2, 0.55),
+                new(iris1, 1.0)
+            },
+            new Point(0.5, 0.0),
+            new Point(0.5, 1.0));
+        dc.DrawEllipse(irisGrad, null, new Point(ix, iy), irisR, irisR);
+
+        // Subtle curved top gloss crescent on the upper iris matching reference image
+        var irisClip = new EllipseGeometry(new Point(ix, iy), irisR, irisR);
+        dc.PushClip(irisClip);
+        var sheenCol = Color.FromArgb(62, highlightCol.R, highlightCol.G, highlightCol.B);
+        dc.DrawEllipse(new SolidColorBrush(sheenCol), null, new Point(ix, iy - irisR * 0.52), irisR * 0.96, irisR * 0.56);
+
+        // Dark circular pupil
+        dc.DrawEllipse(new SolidColorBrush(pupilCol), null, new Point(px, py), pupilR, pupilR);
+
+        // Glossy specular white catchlights (upper-left bright dot + lower-right softer glint)
+        double hlAlpha = Math.Clamp(preset.HighlightOpacity, 0.2, 1.0);
+        byte primaryAlpha = (byte)Math.Clamp(hlAlpha * 250, 0, 255);
+        dc.DrawEllipse(
+            new SolidColorBrush(Color.FromArgb(primaryAlpha, highlightCol.R, highlightCol.G, highlightCol.B)),
+            null,
+            new Point(px - irisR * 0.35, py - irisR * 0.34),
+            Math.Max(1.0, irisR * 0.235),
+            Math.Max(1.0, irisR * 0.235));
+
+        byte secAlpha = (byte)Math.Clamp(hlAlpha * 145, 0, 220);
+        dc.DrawEllipse(
+            new SolidColorBrush(Color.FromArgb(secAlpha, highlightCol.R, highlightCol.G, highlightCol.B)),
+            null,
+            new Point(px + irisR * 0.36, py + irisR * 0.34),
+            Math.Max(0.7, irisR * 0.11),
+            Math.Max(0.7, irisR * 0.11));
+
+        dc.Pop(); // pop irisClip
+
+        if (state.ActiveExpression is MascotExpression.Angry or MascotExpression.Sad)
+        {
+            DrawEyelidExpressionMask(dc, new Rect(cx - eyeR, cy - drawRy, eyeR * 2, drawRy * 2), isLeft, state.ActiveExpression);
+        }
+
+        dc.Pop(); // pop eyeClip
     }
 
     private static Color ApplyBrightness(Color c, double brightness)

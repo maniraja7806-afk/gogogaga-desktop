@@ -196,9 +196,9 @@
                     <StackPanel x:Name="CompactLeftGroup" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="CompactLeftTimeText" Text="10:15" Foreground="#F5F7FC" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="2,0,6,0" Visibility="Collapsed" />
                         <mascot:GogoMascotControl x:Name="CompactMascot"
-                                                  Width="64" Height="24"
-                                                  ScaleMultiplier="0.50"
-                                                  ShowMascotBody="False"
+                                                  Width="60" Height="32"
+                                                  ScaleMultiplier="1.0"
+                                                  ShowMascotBody="True"
                                                   VerticalAlignment="Center"
                                                   HorizontalAlignment="Center" />
                     </StackPanel>
@@ -259,14 +259,12 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Border Width="28" Height="22" CornerRadius="8" Background="#07090E" BorderBrush="#263144" BorderThickness="1" VerticalAlignment="Center">
-                                <mascot:GogoMascotControl x:Name="ExpandedMascot"
-                                                          Width="24" Height="16"
-                                                          ScaleMultiplier="0.22"
-                                                          ShowMascotBody="False"
-                                                          VerticalAlignment="Center"
-                                                          HorizontalAlignment="Center" />
-                            </Border>
+                            <mascot:GogoMascotControl x:Name="ExpandedMascot"
+                                                      Width="42" Height="24"
+                                                      ScaleMultiplier="1.0"
+                                                      ShowMascotBody="True"
+                                                      VerticalAlignment="Center"
+                                                      HorizontalAlignment="Center" />
                             <TextBlock Text="GogoGaga" FontSize="13.5" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" Margin="10,0,0,0" />
                             <Border Width="1" Height="12" Background="#293447" VerticalAlignment="Center" Margin="10,0" />
                             <TextBlock x:Name="ExpandedDateText" Text="Tuesday, 3 Nov • 10:15" FontSize="12" Foreground="#A4AFC0" VerticalAlignment="Center" />

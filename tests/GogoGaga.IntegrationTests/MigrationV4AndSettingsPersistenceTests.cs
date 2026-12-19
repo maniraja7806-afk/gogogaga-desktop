@@ -260,6 +260,72 @@ public sealed class MigrationV4AndSettingsPersistenceTests : IDisposable
         Assert.Equal("builtin-galaxy", settings.Current.EyePresetId);
     }
 
+    [Fact]
+    public async Task MigrationV9_Initializes_Reference_Appearance_And_Persists_Custom_Eye_And_Bubble_Presets_Across_Restart()
+    {
+        var v9DbPath = Path.Combine(_tempDir, "legacy_v8_no_appearance.db");
+        var seedRepo = new SqliteStorageRepository(v9DbPath);
+        await seedRepo.InitializeAsync();
+        SqliteConnection.ClearAllPools();
+
+        await using (var conn = new SqliteConnection($"Data Source={v9DbPath}"))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                DELETE FROM schema_migrations WHERE version >= 9;
+                UPDATE customization_profiles
+                SET json_data = '{"id":"default","name":"Default","themeMode":0,"eyePresetId":"builtin-vayli","horizontalPositionPercent":35.0}',
+                    is_active = 1
+                WHERE id = 'default';
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var repo = new SqliteStorageRepository(v9DbPath);
+        await repo.InitializeAsync();
+        var settings = new SettingsService(repo);
+        await settings.LoadAsync();
+
+        Assert.NotNull(settings.Current.MascotAppearance);
+        Assert.True(settings.Current.MascotAppearance.UseReferenceMascotDesign);
+        Assert.Equal("#0E1627", settings.Current.MascotAppearance.OvalBackgroundColorHex);
+        Assert.Equal(35.0, settings.Current.HorizontalPositionPercent, 2);
+        Assert.True(settings.Current.SavedAppearancePresets.Count >= 5);
+
+        // Save custom independent left/right colours + glow settings and simulate app restart
+        var updated = settings.Current.Clone();
+        updated.MascotAppearance.OvalBackgroundColorHex = "#1A1030";
+        updated.MascotAppearance.OvalBorderColorHex = "#A855F7";
+        updated.MascotAppearance.LinkEyeColors = false;
+        updated.MascotAppearance.LeftIrisColorHex = "#22D3EE";
+        updated.MascotAppearance.RightIrisColorHex = "#F472B6";
+        updated.MascotAppearance.LinkBubbleColors = false;
+        updated.MascotAppearance.LeftBubbleBorderColorHex = "#10B981";
+        updated.MascotAppearance.RightBubbleBorderColorHex = "#F59E0B";
+        updated.MascotAppearance.EyeGlowIntensity = 0.88;
+        updated.SavedAppearancePresets.Add(MascotAppearancePresets.BuildPreset(
+            "custom-restart-test", "Restart Test", "#1A1030", "#2A184E", "#A855F7", "#22D3EE", "#0284C7", "#E9D5FF", "#090418"));
+        await settings.SaveAsync(updated);
+
+        var repoAfterRestart = new SqliteStorageRepository(v9DbPath);
+        await repoAfterRestart.InitializeAsync();
+        var settingsAfterRestart = new SettingsService(repoAfterRestart);
+        await settingsAfterRestart.LoadAsync();
+
+        var loadedApp = settingsAfterRestart.Current.MascotAppearance;
+        Assert.Equal("#1A1030", loadedApp.OvalBackgroundColorHex);
+        Assert.Equal("#A855F7", loadedApp.OvalBorderColorHex);
+        Assert.False(loadedApp.LinkEyeColors);
+        Assert.Equal("#22D3EE", loadedApp.LeftIrisColorHex);
+        Assert.Equal("#F472B6", loadedApp.EffectiveRightIrisHex);
+        Assert.False(loadedApp.LinkBubbleColors);
+        Assert.Equal("#10B981", loadedApp.LeftBubbleBorderColorHex);
+        Assert.Equal("#F59E0B", loadedApp.EffectiveRightBubbleBorderHex);
+        Assert.Equal(0.88, loadedApp.EyeGlowIntensity, 2);
+        Assert.Contains(settingsAfterRestart.Current.SavedAppearancePresets, p => p.Name == "Restart Test");
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

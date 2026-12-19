@@ -39,8 +39,11 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
         {
             LivePreviewMascot.EyePreset = _vm.ActiveEyePreset;
             LivePreviewMascot.MascotPreset = _vm.ActiveMascotPreset;
+            LivePreviewMascot.Appearance = _vm.EyeAppearance.LiveConfig;
             CalibrationMascot.EyePreset = _vm.ActiveEyePreset;
             CalibrationMascot.MascotPreset = _vm.ActiveMascotPreset;
+            CalibrationMascot.Appearance = _vm.EyeAppearance.LiveConfig;
+            EyeAppearanceEditor.SyncPreview(_controller);
             if (!_isRenderingAttached)
             {
                 CompositionTarget.Rendering += OnCompositionRendering;
@@ -83,12 +86,15 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
 
         LivePreviewMascot.EyePreset = _vm.ActiveEyePreset;
         LivePreviewMascot.MascotPreset = _vm.ActiveMascotPreset;
+        LivePreviewMascot.Appearance = _vm.EyeAppearance.LiveConfig;
         LivePreviewMascot.Visibility = _vm.EyesEnabled ? Visibility.Visible : Visibility.Collapsed;
         LivePreviewMascot.InvalidateAnimationFrame();
 
         CalibrationMascot.EyePreset = _vm.ActiveEyePreset;
         CalibrationMascot.MascotPreset = _vm.ActiveMascotPreset;
+        CalibrationMascot.Appearance = _vm.EyeAppearance.LiveConfig;
         CalibrationMascot.InvalidateAnimationFrame();
+        EyeAppearanceEditor.SyncPreview(_controller);
         UpdateCalibrationVisualizer(cursor);
 
         // All 14 live animated eye cards stepped efficiently inside the same frame pass

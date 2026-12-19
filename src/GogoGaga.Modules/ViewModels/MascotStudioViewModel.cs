@@ -72,6 +72,8 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     [ObservableProperty] private string _calibrationGazeVectorText = "Gaze: (0.00, 0.00) • Parallel";
     [ObservableProperty] private string _calibrationBoundaryText = "Boundary: ±0.0 x ±0.0 px";
 
+    public MascotAppearanceViewModel EyeAppearance { get; }
+
     public event EventHandler? ActivePresetVisualChanged;
 
     public MascotStudioViewModel(IStorageRepository repository, ISettingsService settings, IActivityBus activityBus)
@@ -79,6 +81,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         _repository = repository;
         _settings = settings;
         _activityBus = activityBus;
+        EyeAppearance = new MascotAppearanceViewModel(settings, NotifyVisualChanged);
     }
 
     public async Task LoadAsync()
@@ -114,6 +117,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         PreviewExpression = ActiveMascotPreset.DefaultExpression;
         SelectedPersonality = _settings.Current.MascotPersonality;
         SyncEyeTrackingFromSettings(_settings.Current);
+        EyeAppearance.LoadFromProfile(_settings.Current);
         UpdateCardSelectionFlags(ActiveEyePreset.Id);
         NotifyVisualChanged();
     }
@@ -411,6 +415,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         prof.MascotPresetId = defMascot.Id;
         prof.EyesEnabled = true;
         await _settings.SaveAsync(prof);
+        EyeAppearance.RestoreReferenceDefaults();
 
         await ReloadListsKeepingSelectionAsync();
         NotifyVisualChanged();

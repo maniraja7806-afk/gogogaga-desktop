@@ -2,6 +2,16 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.6.0] - 2026-12-19
+
+### Added & Upgraded (Reference-Accurate Mascot Design & Live Colour Customization)
+- **Exact Reference Mascot Rendering (`GogoMascotControl`)**: Implemented pixel-accurate fixed-proportion vector rendering matching the reference mascot silhouette: dark horizontal pill/oval container with inner depth radial gradient, subtle cyan outer halo & border, two symmetrical upper-left/upper-right decorative circular bubbles, and two large circular glowing eyes with white outer ring, sky-blue rim halo, blue gradient iris, curved glossy upper sheen, dark cursor-tracking pupil, and dual catchlights.
+- **Settings → Mascot → Eye Appearance (`EyeAppearanceEditorControl` + `ColorPickerField`)**: Added an interactive HSV 2D spectrum + Hue bar + HEX + RGB (`0–255`) + Swatch preset colour picker supporting real-time zero-restart customization of:
+  - **Main Oval**: Background colour, inner tint, border colour/opacity, glow colour/intensity/radius/opacity.
+  - **Left & Right Circular Eyes**: Linked or independent Left/Right outer ring, halo rim, primary & deep iris, pupil, highlight colour, and eye glow settings.
+  - **Upper Decorative Bubbles**: Linked or independent Left/Right bubble fill, border colour, and bubble glow settings.
+- **Colour Presets & Preset Management (`MascotAppearanceViewModel` + SQLite Schema V9)**: Added 10 colour tint swatches (*Ice Blue*, *Electric Blue*, *Cyan*, *Purple*, *Violet*, *Neon Pink*, *Emerald*, *Gold*, *White*, *Custom*), 5 built-in reference presets (*Original Ice Blue*, *Purple Galaxy*, *Neon Cyan*, *Emerald Glow*, *Golden Eyes*), custom Save/Rename/Delete/Restore defaults, and SQLite Schema Migration V9 persistence across restarts.
+
 ## [2.5.0] - 2026-12-19
 
 ### Fixed & Polished (Fixed Compact Horizontal Notch Size & Proportion Correction)

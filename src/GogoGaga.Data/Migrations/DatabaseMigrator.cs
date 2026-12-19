@@ -64,6 +64,10 @@ public static class DatabaseMigrator
         {
             await ApplyMigrationV8Async(connection);
         }
+        if (currentVersion < 9)
+        {
+            await ApplyMigrationV9Async(connection);
+        }
     }
 
     private static async Task ApplyMigrationV1Async(SqliteConnection connection)
@@ -589,6 +593,76 @@ public static class DatabaseMigrator
         {
             mark.Transaction = (SqliteTransaction)tx;
             mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (8, @now);";
+            mark.Parameters.AddWithValue("@now", now);
+            await mark.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV9Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+        var jsonOpts = new System.Text.Json.JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+        };
+
+        // Ensure all customization profiles have reference mascot appearance & presets initialized without losing existing user data
+        var rows = new List<(string Id, string Json)>();
+        await using (var select = connection.CreateCommand())
+        {
+            select.Transaction = (SqliteTransaction)tx;
+            select.CommandText = "SELECT id, json_data FROM customization_profiles;";
+            await using var reader = await select.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                rows.Add((reader.GetString(0), reader.GetString(1)));
+            }
+        }
+
+        string now = DateTime.UtcNow.ToString("O");
+        foreach (var (id, json) in rows)
+        {
+            try
+            {
+                var profile = System.Text.Json.JsonSerializer.Deserialize<Domain.Models.CustomizationProfile>(json, jsonOpts);
+                if (profile != null)
+                {
+                    profile.EnsureMascotAppearanceInitialized();
+                    string updatedJson = System.Text.Json.JsonSerializer.Serialize(profile, jsonOpts);
+                    await using var upd = connection.CreateCommand();
+                    upd.Transaction = (SqliteTransaction)tx;
+                    upd.CommandText = "UPDATE customization_profiles SET json_data = @json, updated_at_utc = @now WHERE id = @id;";
+                    upd.Parameters.AddWithValue("@json", updatedJson);
+                    upd.Parameters.AddWithValue("@now", now);
+                    upd.Parameters.AddWithValue("@id", id);
+                    await upd.ExecuteNonQueryAsync();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        // Refresh built-in Lumi eye preset to circular reference proportions while preserving custom user eye presets
+        var refLumi = Seed.BuiltInDefaults.GetDefaultEyePresets().FirstOrDefault(e => e.Id == "builtin-vayli");
+        if (refLumi != null)
+        {
+            string lumiJson = System.Text.Json.JsonSerializer.Serialize(refLumi, jsonOpts);
+            await using var updEye = connection.CreateCommand();
+            updEye.Transaction = (SqliteTransaction)tx;
+            updEye.CommandText = "UPDATE eye_presets SET name = @name, json_data = @json WHERE id = 'builtin-vayli' AND is_built_in = 1;";
+            updEye.Parameters.AddWithValue("@name", refLumi.Name);
+            updEye.Parameters.AddWithValue("@json", lumiJson);
+            await updEye.ExecuteNonQueryAsync();
+        }
+
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = (SqliteTransaction)tx;
+            mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (9, @now);";
             mark.Parameters.AddWithValue("@now", now);
             await mark.ExecuteNonQueryAsync();
         }

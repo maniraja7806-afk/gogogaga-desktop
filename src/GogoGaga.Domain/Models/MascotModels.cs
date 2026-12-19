@@ -248,6 +248,21 @@ public sealed class CustomizationProfile
     public string RevenueEndpointUrl { get; set; } = string.Empty;
     public string RevenueApiKey { get; set; } = string.Empty;
 
+    // Reference-Accurate Mascot Oval, Eyes & Upper Bubbles Colour/Lighting Customization
+    public MascotAppearanceConfig MascotAppearance { get; set; } = MascotAppearanceConfig.CreateOriginalIceBlue();
+    public List<MascotColorPreset> SavedAppearancePresets { get; set; } = new(MascotAppearancePresets.CreateDefaultReferencePresets());
+
+    public void EnsureMascotAppearanceInitialized()
+    {
+        MascotAppearance ??= MascotAppearanceConfig.CreateOriginalIceBlue();
+        if (SavedAppearancePresets == null || SavedAppearancePresets.Count == 0)
+        {
+            SavedAppearancePresets = MascotAppearancePresets.CreateDefaultReferencePresets()
+                .Select(p => p.Clone())
+                .ToList();
+        }
+    }
+
     /// <summary>
     /// Enforces fixed compact horizontal notch dimensions so legacy settings or UI state cannot enlarge it.
     /// </summary>
@@ -263,7 +278,15 @@ public sealed class CustomizationProfile
         NotchScale = 1.0;
     }
 
-    public CustomizationProfile Clone() => (CustomizationProfile)MemberwiseClone();
+    public CustomizationProfile Clone()
+    {
+        var copy = (CustomizationProfile)MemberwiseClone();
+        copy.MascotAppearance = (MascotAppearance ?? MascotAppearanceConfig.CreateOriginalIceBlue()).Clone();
+        copy.SavedAppearancePresets = (SavedAppearancePresets ?? new List<MascotColorPreset>())
+            .Select(p => p.Clone())
+            .ToList();
+        return copy;
+    }
 }
 
 public sealed class CustomBannerItem

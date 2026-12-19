@@ -1,0 +1,209 @@
+<UserControl x:Class="GogoGaga.App.Views.EyeAppearanceEditorControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GogoGaga.UI.Controls;assembly=GogoGaga.UI"
+             xmlns:mascot="clr-namespace:GogoGaga.Mascot.Rendering;assembly=GogoGaga.Mascot">
+    <StackPanel>
+        <!-- HEADER & PRESET ACTIONS -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Reference Mascot — Eye Appearance &amp; Lighting Studio" FontSize="17" FontWeight="Bold" />
+                        <TextBlock Text="Fixed-proportion oval, circular glowing eyes &amp; upper bubbles. Customize colours &amp; lighting in real time."
+                                   FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <CheckBox Content="Reference Mascot Design ON" IsChecked="{Binding UseReferenceMascotDesign}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <Button Content="Restore Original Ice Blue" Style="{StaticResource GhostButtonStyle}" Command="{Binding RestoreReferenceDefaultsCommand}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <TextBlock Text="{Binding StatusMessage}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,8"
+                           Visibility="{Binding StatusMessage, Converter={StaticResource NullOrEmptyToVis}}" />
+
+                <!-- LIVE REFERENCE PREVIEW + COLOUR PRESET SWATCHES -->
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="260" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="#070B13" CornerRadius="14" Height="132"
+                            BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1">
+                        <mascot:GogoMascotControl x:Name="AppearancePreviewMascot"
+                                                  Width="220" Height="116"
+                                                  ShowMascotBody="True"
+                                                  Appearance="{Binding LiveConfig}" />
+                    </Border>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock Text="Colour Tint Presets (Geometry Locked)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding SuggestedColorSwatches}" Margin="0,0,0,10">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource GhostButtonStyle}" Padding="8,4" Margin="0,0,6,6"
+                                            Command="{Binding DataContext.ApplyColorSwatchPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Width="12" Height="12" CornerRadius="3" Margin="0,0,6,0"
+                                                    BorderBrush="#55FFFFFF" BorderThickness="1">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="{Binding Hex}" />
+                                                </Border.Background>
+                                            </Border>
+                                            <TextBlock Text="{Binding Name}" FontSize="11" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Text="Reference Mascot Theme Presets (Click to Apply)" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding SavedPresets}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Content="{Binding Name}" Style="{StaticResource GhostButtonStyle}" Padding="9,4" Margin="0,0,6,6" FontSize="11.5"
+                                            Command="{Binding DataContext.ApplySavedPresetCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Grid>
+
+                <!-- CUSTOM PRESET MANAGEMENT -->
+                <DockPanel>
+                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding NewPresetName, UpdateSourceTrigger=PropertyChanged}"
+                             Width="200" Margin="0,0,8,0" ToolTip="New or renamed preset name" />
+                    <WrapPanel>
+                        <Button Content="Save Preset" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveNewPresetCommand}" Margin="0,0,6,0" />
+                        <Button Content="Rename Selected" Style="{StaticResource GhostButtonStyle}" Command="{Binding RenameSelectedPresetCommand}" Margin="0,0,6,0" />
+                        <Button Content="Delete Custom" Style="{StaticResource GhostButtonStyle}" Command="{Binding DeleteSelectedPresetCommand}" />
+                    </WrapPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- A. MAIN OVAL FACE CONTAINER -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="A. Main Horizontal Oval Face" FontSize="15.5" FontWeight="SemiBold" Margin="0,0,0,10" />
+                <UniformGrid Columns="4" Margin="0,0,0,10">
+                    <controls:ColorPickerField Label="Oval Background" ColorHex="{Binding OvalBackgroundColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,10,8" />
+                    <controls:ColorPickerField Label="Oval Inner Tint" ColorHex="{Binding OvalInnerGlowColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,10,8" />
+                    <controls:ColorPickerField Label="Oval Border Colour" ColorHex="{Binding OvalBorderColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,10,8" />
+                    <controls:ColorPickerField Label="Oval Glow Colour" ColorHex="{Binding OvalGlowColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,0,8" />
+                </UniformGrid>
+                <UniformGrid Columns="4">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding OvalBorderOpacity, StringFormat=Border Opacity: {0:P0}}" FontSize="11.5" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding OvalBorderOpacity}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding OvalGlowIntensity, StringFormat=Oval Glow Intensity: {0:P0}}" FontSize="11.5" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding OvalGlowIntensity}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding OvalGlowRadius, StringFormat=Oval Glow Radius: {0:0.00}x}" FontSize="11.5" />
+                        <Slider Minimum="0.3" Maximum="2.0" Value="{Binding OvalGlowRadius}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding OvalGlowOpacity, StringFormat=Oval Glow Opacity: {0:P0}}" FontSize="11.5" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding OvalGlowOpacity}" />
+                    </StackPanel>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+
+        <!-- B. LEFT & RIGHT CIRCULAR EYES -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                    <TextBlock Text="B. Left &amp; Right Circular Eyes" FontSize="15.5" FontWeight="SemiBold" />
+                    <CheckBox DockPanel.Dock="Right" Content="Link Left &amp; Right Eye Colours"
+                              IsChecked="{Binding LinkEyeColors}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                </DockPanel>
+
+                <TextBlock Text="Left Eye (Shared When Linked)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                <UniformGrid Columns="5" Margin="0,0,0,10">
+                    <controls:ColorPickerField Label="Left Outer Ring" ColorHex="{Binding LeftEyeOuterRingColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                    <controls:ColorPickerField Label="Left Halo Rim" ColorHex="{Binding LeftEyeHaloColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                    <controls:ColorPickerField Label="Left Iris Primary" ColorHex="{Binding LeftIrisColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                    <controls:ColorPickerField Label="Left Iris Deep" ColorHex="{Binding LeftIrisSecondaryColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                    <controls:ColorPickerField Label="Left Pupil" ColorHex="{Binding LeftPupilColorHex}" ColorChanged="OnAnyColorChanged" />
+                </UniformGrid>
+
+                <!-- Independent Right Eye (shown cleanly whenever LinkEyeColors is OFF) -->
+                <StackPanel Visibility="{Binding LinkEyeColors, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" Margin="0,0,0,10">
+                    <TextBlock Text="Right Eye (Independent)" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,6" />
+                    <UniformGrid Columns="5">
+                        <controls:ColorPickerField Label="Right Outer Ring" ColorHex="{Binding RightEyeOuterRingColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                        <controls:ColorPickerField Label="Right Halo Rim" ColorHex="{Binding RightEyeHaloColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                        <controls:ColorPickerField Label="Right Iris Primary" ColorHex="{Binding RightIrisColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                        <controls:ColorPickerField Label="Right Iris Deep" ColorHex="{Binding RightIrisSecondaryColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                        <controls:ColorPickerField Label="Right Pupil" ColorHex="{Binding RightPupilColorHex}" ColorChanged="OnAnyColorChanged" />
+                    </UniformGrid>
+                </StackPanel>
+
+                <UniformGrid Columns="5">
+                    <controls:ColorPickerField Label="Eye Highlight" ColorHex="{Binding EyeHighlightColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                    <controls:ColorPickerField Label="Eye Glow Colour" ColorHex="{Binding EyeGlowColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,8,0" />
+                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding EyeGlowIntensity, StringFormat=Eye Glow: {0:P0}}" FontSize="11.5" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding EyeGlowIntensity}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding EyeGlowRadius, StringFormat=Glow Radius: {0:0.00}x}" FontSize="11.5" />
+                        <Slider Minimum="0.3" Maximum="2.0" Value="{Binding EyeGlowRadius}" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding EyeGlowOpacity, StringFormat=Glow Opacity: {0:P0}}" FontSize="11.5" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding EyeGlowOpacity}" />
+                    </StackPanel>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+
+        <!-- C. TWO UPPER DECORATIVE BUBBLES -->
+        <Border Style="{StaticResource CardBorderStyle}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,10">
+                    <TextBlock Text="C. Upper Left &amp; Right Decorative Bubbles" FontSize="15.5" FontWeight="SemiBold" />
+                    <CheckBox DockPanel.Dock="Right" Content="Link Left &amp; Right Bubbles"
+                              IsChecked="{Binding LinkBubbleColors}" HorizontalAlignment="Right" FontWeight="SemiBold" />
+                </DockPanel>
+
+                <UniformGrid Columns="3" Margin="0,0,0,10">
+                    <controls:ColorPickerField Label="Left Bubble Fill" ColorHex="{Binding LeftBubbleColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,10,0" />
+                    <controls:ColorPickerField Label="Left Bubble Border" ColorHex="{Binding LeftBubbleBorderColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,10,0" />
+                    <controls:ColorPickerField Label="Bubble Glow Colour" ColorHex="{Binding BubbleGlowColorHex}" ColorChanged="OnAnyColorChanged" />
+                </UniformGrid>
+
+                <UniformGrid Columns="2" Margin="0,0,0,10"
+                             Visibility="{Binding LinkBubbleColors, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}">
+                    <controls:ColorPickerField Label="Right Bubble Fill (Independent)" ColorHex="{Binding RightBubbleColorHex}" ColorChanged="OnAnyColorChanged" Margin="0,0,10,0" />
+                    <controls:ColorPickerField Label="Right Bubble Border (Independent)" ColorHex="{Binding RightBubbleBorderColorHex}" ColorChanged="OnAnyColorChanged" />
+                </UniformGrid>
+
+                <UniformGrid Columns="3">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding BubbleGlowIntensity, StringFormat=Bubble Glow Intensity: {0:P0}}" FontSize="11.5" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding BubbleGlowIntensity}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Text="{Binding BubbleGlowRadius, StringFormat=Bubble Glow Radius: {0:0.00}x}" FontSize="11.5" />
+                        <Slider Minimum="0.3" Maximum="2.0" Value="{Binding BubbleGlowRadius}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding BubbleGlowOpacity, StringFormat=Bubble Glow Opacity: {0:P0}}" FontSize="11.5" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding BubbleGlowOpacity}" />
+                    </StackPanel>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

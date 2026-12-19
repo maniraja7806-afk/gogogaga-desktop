@@ -341,10 +341,16 @@ public partial class IslandWindow : Window
 
     private void SyncMascotPresets()
     {
+        var appearance = _mascotVm.EyeAppearance.LiveConfig ?? _settings.Current.MascotAppearance;
         CompactMascot.EyePreset = _mascotVm.ActiveEyePreset;
         CompactMascot.MascotPreset = _mascotVm.ActiveMascotPreset;
+        CompactMascot.Appearance = appearance;
+        CompactMascot.InvalidateAnimationFrame();
+
         ExpandedMascot.EyePreset = _mascotVm.ActiveEyePreset;
         ExpandedMascot.MascotPreset = _mascotVm.ActiveMascotPreset;
+        ExpandedMascot.Appearance = appearance;
+        ExpandedMascot.InvalidateAnimationFrame();
         _mascotController.SetBaseExpression(_mascotVm.ActiveMascotPreset.DefaultExpression);
     }
 
@@ -467,9 +473,11 @@ public partial class IslandWindow : Window
         }
 
         bool hasCompactPillBesideEyes = !eyesOnly || HasActiveLiveActivity();
-        CompactMascot.Width = hasCompactPillBesideEyes ? 40 : 64;
-        CompactMascot.Height = hasCompactPillBesideEyes ? 18 : 24;
-        CompactMascot.ScaleMultiplier = hasCompactPillBesideEyes ? 0.35 : 0.50;
+        CompactMascot.Width = hasCompactPillBesideEyes ? 46 : 60;
+        CompactMascot.Height = hasCompactPillBesideEyes ? 26 : 32;
+        CompactMascot.ScaleMultiplier = 1.0;
+        CompactMascot.Appearance = p.MascotAppearance;
+        ExpandedMascot.Appearance = p.MascotAppearance;
 
         double visibleW = _isExpanded ? p.IslandExpandedWidth : compactW;
         double targetW = visibleW + 28;

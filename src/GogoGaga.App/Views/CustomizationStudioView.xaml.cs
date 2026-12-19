@@ -35,6 +35,9 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
                     QuickEyePresetCombo.ItemsSource = _mascotVm.EyePresets;
                     QuickEyePresetCombo.SelectedItem = _mascotVm.EyePresets.FirstOrDefault(x => x.Id == _mascotVm.ActiveEyePreset.Id)
                         ?? _mascotVm.ActiveEyePreset;
+                    SettingsEyeAppearanceEditor.DataContext = _mascotVm.EyeAppearance;
+                    SettingsEyeAppearanceEditor.Visibility = Visibility.Visible;
+                    SettingsEyeAppearanceEditor.SyncPreview();
                 }
                 ShowCategory("Appearance");
             }

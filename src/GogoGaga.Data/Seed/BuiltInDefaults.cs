@@ -10,13 +10,13 @@ public static class BuiltInDefaults
         new()
         {
             Id = "builtin-vayli", Name = "Lumi",
-            Description = "Two vertical rounded pill-shaped eyes with a clean minimalist appearance.",
-            Style = EyeStyle.Vayli, CustomShape = CustomEyeShape.Auto,
-            EyeWidth = 22, EyeHeight = 36, EyeSpacing = 18, IrisSizeRatio = 0.60, PupilSizeRatio = 0.56,
-            IrisColorHex = "#E2E8F0", IrisSecondaryColorHex = "#94A3B8", PupilColorHex = "#0F172A",
-            ScleraColorHex = "#FFFFFF", GlowColorHex = "#94A3B8", GlowIntensity = 0.20, EyeBrightness = 1.0,
-            BorderColorHex = "#CBD5E1", BorderThickness = 1.2, HighlightOpacity = 0.85,
-            ReflectionIntensity = 0.35, AnimationSpeed = 1.0, BlinkFrequencySeconds = 4.2,
+            Description = "Reference horizontal oval mascot with two large circular ice-blue eyes and upper decorative bubbles.",
+            Style = EyeStyle.Vayli, CustomShape = CustomEyeShape.Circle,
+            EyeWidth = 35, EyeHeight = 35, EyeSpacing = 10, IrisSizeRatio = 0.71, PupilSizeRatio = 0.55,
+            IrisColorHex = "#638EFF", IrisSecondaryColorHex = "#3B66F5", PupilColorHex = "#0A1120",
+            ScleraColorHex = "#FFFFFF", GlowColorHex = "#60A5FA", GlowIntensity = 0.42, EyeBrightness = 1.0,
+            BorderColorHex = "#7CC4FF", BorderThickness = 1.5, HighlightOpacity = 0.96,
+            ReflectionIntensity = 0.60, AnimationSpeed = 1.0, BlinkFrequencySeconds = 4.2,
             CursorTrackingEnabled = true, CursorSensitivity = 1.0, IdleGazeEnabled = true, IsBuiltIn = true
         },
         new()

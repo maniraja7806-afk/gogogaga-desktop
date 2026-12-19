@@ -62,9 +62,9 @@
                                                                     LightColorHex="{Binding Draft.EdgeLightColorHex}"
                                                                     Intensity="{Binding Draft.EdgeLightIntensity}" />
                                     <mascot:GogoMascotControl x:Name="PreviewMascot"
-                                                              Width="64" Height="24"
-                                                              ScaleMultiplier="0.50"
-                                                              ShowMascotBody="False"
+                                                              Width="60" Height="32"
+                                                              ScaleMultiplier="1.0"
+                                                              ShowMascotBody="True"
                                                               HorizontalAlignment="Center"
                                                               VerticalAlignment="Center" />
                                 </Grid>
