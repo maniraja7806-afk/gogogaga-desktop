@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="GogoGaga"
            Manufacturer="maniraja7806-afk"
-           Version="2.4.0.0"
+           Version="2.5.0.0"
            UpgradeCode="E4E7F47B-8C9A-4D4B-A14E-6B9F3B2E8A01"
            Scope="perUser">
     <MajorUpgrade DowngradeErrorMessage="A newer version of GogoGaga is already installed." />

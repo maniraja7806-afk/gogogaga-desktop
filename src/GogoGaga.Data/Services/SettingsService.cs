@@ -29,11 +29,13 @@ public sealed class SettingsService : ISettingsService
         if (active != null)
         {
             active.EyePresetId = EyeStyleRegistry.NormalizePresetId(active.EyePresetId);
+            active.EnforceFixedCompactDimensions();
             _saved = active;
         }
         else
         {
             _saved = new CustomizationProfile();
+            _saved.EnforceFixedCompactDimensions();
             await _repository.UpsertProfileAsync(_saved, setActive: true);
         }
 
@@ -51,6 +53,7 @@ public sealed class SettingsService : ISettingsService
     {
         _preview = profile.Clone();
         _preview.EyePresetId = EyeStyleRegistry.NormalizePresetId(_preview.EyePresetId);
+        _preview.EnforceFixedCompactDimensions();
         ProfileChanged?.Invoke(this, _preview);
     }
 
@@ -66,6 +69,7 @@ public sealed class SettingsService : ISettingsService
         _preview = null;
         _saved = profile.Clone();
         _saved.EyePresetId = EyeStyleRegistry.NormalizePresetId(_saved.EyePresetId);
+        _saved.EnforceFixedCompactDimensions();
         await _repository.UpsertProfileAsync(_saved, setActive: true);
         ProfileChanged?.Invoke(this, _saved);
     }

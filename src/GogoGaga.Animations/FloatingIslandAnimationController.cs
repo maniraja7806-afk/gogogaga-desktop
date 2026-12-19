@@ -20,6 +20,7 @@ public sealed class FloatingIslandAnimationController
     private int _transitionVersion;
 
     public IslandTransitionState State { get; private set; } = IslandTransitionState.Collapsed;
+    public event EventHandler<bool>? TransitionCompleted;
 
     public void SnapToState(
         Window window,
@@ -81,6 +82,8 @@ public sealed class FloatingIslandAnimationController
             compactView.Opacity = 1.0;
             compactView.IsHitTestVisible = true;
         }
+
+        TransitionCompleted?.Invoke(this, isExpanded);
     }
 
     public void AnimateTransition(
@@ -144,6 +147,7 @@ public sealed class FloatingIslandAnimationController
                 compactView.Visibility = Visibility.Collapsed;
                 expandedView.Opacity = 1.0;
                 State = IslandTransitionState.Expanded;
+                TransitionCompleted?.Invoke(this, true);
             };
             expandedView.BeginAnimation(UIElement.OpacityProperty, fadeInExpanded, HandoffBehavior.SnapshotAndReplace);
         }
@@ -172,6 +176,7 @@ public sealed class FloatingIslandAnimationController
                 expandedView.Opacity = 0.0;
                 targetCompact.Opacity = compactTargetOpacity;
                 State = IslandTransitionState.Collapsed;
+                TransitionCompleted?.Invoke(this, false);
             };
             targetCompact.BeginAnimation(UIElement.OpacityProperty, fadeInCompact, HandoffBehavior.SnapshotAndReplace);
         }

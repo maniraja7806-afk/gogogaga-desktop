@@ -165,6 +165,14 @@ public partial class IslandWindow : Window
         CompactMascot.Controller = _mascotController;
         ExpandedMascot.Controller = _mascotController;
 
+        _animation.TransitionCompleted += (_, isExpandedNow) =>
+        {
+            if (!isExpandedNow)
+            {
+                LockCompactBounds();
+            }
+        };
+
         _notifBannerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.2) };
         _notifBannerTimer.Tick += (_, _) =>
         {
@@ -368,6 +376,26 @@ public partial class IslandWindow : Window
         };
     }
 
+    private double _lastSettledCompactWindowW = CustomizationProfile.FixedCompactWidth + 28.0;
+    private double _lastSettledCompactWindowH = CustomizationProfile.FixedCompactHeight + 14.0;
+
+    private void UnlockWindowBounds()
+    {
+        MinWidth = 0;
+        MinHeight = 0;
+        MaxWidth = double.PositiveInfinity;
+        MaxHeight = double.PositiveInfinity;
+    }
+
+    private void LockCompactBounds()
+    {
+        if (_isExpanded) return;
+        MinWidth = _lastSettledCompactWindowW;
+        MaxWidth = _lastSettledCompactWindowW;
+        MinHeight = _lastSettledCompactWindowH;
+        MaxHeight = _lastSettledCompactWindowH;
+    }
+
     private void ApplyProfileLayout(CustomizationProfile p, bool animate, bool allowShowWindow = true)
     {
         if (_interaction.IsDragging) return;
@@ -383,14 +411,12 @@ public partial class IslandWindow : Window
         Topmost = p.AlwaysOnTop;
 
         bool isMinimalCollapsed = !_isExpanded && p.VisibilityMode == NotchVisibilityMode.Minimal && !HasActiveLiveActivity();
-        bool isVerticalMascot = !_isExpanded && !isMinimalCollapsed && p.CompactNotchMode == CompactNotchMode.VerticalMascot && p.NotchStyle != NotchVisualStyle.Line;
         bool eyesOnly = IsEyesOnlyCollapsedMode(p);
-        double scale = Math.Clamp(p.NotchScale, 0.7, 1.4);
         bool notchFlush = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line;
         double shadowTopMargin = notchFlush ? 0.0 : 14.0;
         RootShadowGrid.Margin = new Thickness(14, shadowTopMargin, 14, 14);
 
-        var earVis = p.NotchStyle == NotchVisualStyle.Notch && !isMinimalCollapsed && (!isVerticalMascot || p.IslandOffsetY <= 2)
+        var earVis = p.NotchStyle == NotchVisualStyle.Notch && !isMinimalCollapsed
             ? Visibility.Visible
             : Visibility.Collapsed;
         NotchLeftEar.Visibility = earVis;
@@ -398,6 +424,7 @@ public partial class IslandWindow : Window
         IslandShell.BorderThickness = notchFlush ? new Thickness(1, 0, 1, 1) : new Thickness(1.0);
         IslandShell.Opacity = Math.Clamp(p.IslandTransparency, 0.35, 1.0);
 
+        // Fixed compact dimensions: strictly horizontal, slim, and non-resizable
         double compactW;
         double compactH;
         if (isMinimalCollapsed)
@@ -407,41 +434,21 @@ public partial class IslandWindow : Window
         }
         else if (p.NotchStyle == NotchVisualStyle.Line)
         {
-            compactW = Math.Round(Math.Clamp(p.IslandCompactWidth, 180, 560) * scale);
-            compactH = Math.Clamp(p.IslandCompactHeight, 10, 20);
-        }
-        else if (isVerticalMascot)
-        {
-            compactW = Math.Round(Math.Clamp(p.VerticalNotchWidth, 110, 220) * scale);
-            compactH = Math.Round(Math.Clamp(p.VerticalNotchHeight, 180, 420) * scale);
-        }
-        else if (p.CompactNotchMode == CompactNotchMode.HorizontalStatus)
-        {
-            compactW = Math.Round(Math.Clamp(p.IslandCompactWidth, 210, 520) * scale);
-            compactH = Math.Round(Math.Clamp(p.IslandCompactHeight, 32, 42) * scale);
+            compactW = CustomizationProfile.FixedCompactWidth;
+            compactH = 14;
         }
         else
         {
-            double widthRatio = Math.Clamp(p.IslandCompactWidth / 390.0, 0.65, 1.6);
-            compactW = eyesOnly
-                ? Math.Round((p.NotchStyle == NotchVisualStyle.Notch ? 186 : 134) * widthRatio * scale)
-                : Math.Round(p.IslandCompactWidth * scale);
-            compactH = eyesOnly && p.NotchStyle == NotchVisualStyle.Notch
-                ? Math.Round(Math.Clamp(p.IslandCompactHeight - 12, 32, 64) * scale)
-                : Math.Round(p.IslandCompactHeight * scale);
+            compactW = CustomizationProfile.FixedCompactWidth;
+            compactH = CustomizationProfile.FixedCompactHeight;
         }
 
         double maxRadiusForHeight = (_isExpanded ? p.IslandExpandedHeight : compactH) * 0.5;
-        double desiredCorner = isVerticalMascot ? p.VerticalNotchCornerRadius : p.IslandCornerRadius;
-        double crVal = isMinimalCollapsed ? 6 : Math.Min(desiredCorner, maxRadiusForHeight);
-        double targetCornerRadius = _isExpanded ? Math.Min(26, p.IslandCornerRadius) : crVal;
+        double targetCornerRadius = _isExpanded
+            ? Math.Min(26, p.IslandCornerRadius)
+            : (isMinimalCollapsed ? 6 : Math.Min(CustomizationProfile.FixedCompactCornerRadius, maxRadiusForHeight));
 
-        if (!_isExpanded && isVerticalMascot)
-        {
-            IslandShell.SetResourceReference(Border.BackgroundProperty, "NotchBlackPillBrush");
-            IslandShell.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0x29, 0x38));
-        }
-        else if (p.NotchStyle == NotchVisualStyle.Notch)
+        if (p.NotchStyle == NotchVisualStyle.Notch)
         {
             IslandShell.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x07, 0x09, 0x0E));
             IslandShell.BorderBrush = new SolidColorBrush(_isExpanded
@@ -459,27 +466,27 @@ public partial class IslandWindow : Window
             IslandShell.SetResourceReference(Border.BorderBrushProperty, "GlassBorderBrush");
         }
 
-        if (isVerticalMascot)
-        {
-            CompactMascot.Width = Math.Clamp(compactW - 28, 72, 148);
-            CompactMascot.Height = Math.Clamp(compactH * 0.24, 52, 92);
-            CompactMascot.ScaleMultiplier = Math.Clamp(compactW / 146.0, 0.72, 1.25);
-        }
-        else
-        {
-            CompactMascot.Width = Math.Clamp(compactH * 1.45, 34, 64);
-            CompactMascot.Height = Math.Clamp(compactH - 10, 18, 36);
-            CompactMascot.ScaleMultiplier = Math.Clamp(CompactMascot.Height / 48.0, 0.30, 0.65);
-        }
+        bool hasCompactPillBesideEyes = !eyesOnly || HasActiveLiveActivity();
+        CompactMascot.Width = hasCompactPillBesideEyes ? 40 : 64;
+        CompactMascot.Height = hasCompactPillBesideEyes ? 18 : 24;
+        CompactMascot.ScaleMultiplier = hasCompactPillBesideEyes ? 0.35 : 0.50;
 
         double visibleW = _isExpanded ? p.IslandExpandedWidth : compactW;
         double targetW = visibleW + 28;
         double targetH = (_isExpanded ? p.IslandExpandedHeight : compactH) + shadowTopMargin + 14.0;
+        if (!_isExpanded)
+        {
+            _lastSettledCompactWindowW = targetW;
+            _lastSettledCompactWindowH = targetH;
+        }
 
         var monitors = DesktopWindowHelper.GetMonitors();
         var placement = _positioning.ResolvePlacement(p, monitors, visibleW, _activeFollowMonitorIndex, 14.0, shadowTopMargin);
         double targetLeft = placement.WindowLeftDip;
         double targetTop = placement.WindowTopDip;
+
+        bool animatingWindowSize = animate && (_isExpanded || Math.Abs(Width - targetW) > 1.0 || Math.Abs(Height - targetH) > 1.0);
+        UnlockWindowBounds();
 
         if (animate)
         {
@@ -496,7 +503,7 @@ public partial class IslandWindow : Window
                 MinimalBarView,
                 _isExpanded,
                 isMinimalCollapsed,
-                reducedMotion: p.ReducedMotion);
+                reducedMotion: p.ReducedMotion || !animatingWindowSize);
         }
         else
         {
@@ -519,7 +526,12 @@ public partial class IslandWindow : Window
                 isMinimalCollapsed);
         }
 
-        ApplyCompactWidgetVisibility(p, eyesOnly, isVerticalMascot);
+        if (!_isExpanded && !animatingWindowSize)
+        {
+            LockCompactBounds();
+        }
+
+        ApplyCompactWidgetVisibility(p, eyesOnly);
         SyncPinButtonVisual();
 
         // If AutoCollapse was turned off while expanded, stop pending collapse; if turned on and pointer already outside, schedule collapse
@@ -540,51 +552,15 @@ public partial class IslandWindow : Window
         }
     }
 
-    private void ApplyCompactWidgetVisibility(CustomizationProfile p, bool eyesOnly, bool isVerticalMascot)
+    private void ApplyCompactWidgetVisibility(CustomizationProfile p, bool eyesOnly)
     {
         var set = p.CompactWidgetsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        bool mascotAllowed = set.Contains("Mascot") || p.RestingLayout != NotchRestingLayout.Custom || isVerticalMascot;
+        bool mascotAllowed = set.Contains("Mascot") || p.RestingLayout != NotchRestingLayout.Custom;
         bool eyesOn = p.EyesEnabled && mascotAllowed && p.NotchStyle != NotchVisualStyle.Line;
         ExpandedMascot.Visibility = p.EyesEnabled ? Visibility.Visible : Visibility.Collapsed;
         CompactMascot.Visibility = eyesOn ? Visibility.Visible : Visibility.Collapsed;
-
-        // Primary Compact Mascot Notch (Image 4): pure portrait eyes only; optional discreet footer only during live event
-        if (isVerticalMascot)
-        {
-            Grid.SetColumn(CompactLeftGroup, 0);
-            Grid.SetColumnSpan(CompactLeftGroup, 3);
-            CompactLeftGroup.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-            CompactLeftGroup.VerticalAlignment = System.Windows.VerticalAlignment.Center;
-            CompactLeftTimeText.Visibility = Visibility.Collapsed;
-            CompactCenterPanel.Visibility = Visibility.Collapsed;
-            CompactRightGroup.Visibility = Visibility.Collapsed;
-            VerticalIdleDot.Visibility = eyesOn ? Visibility.Collapsed : Visibility.Visible;
-
-            if (HasActiveLiveActivity())
-            {
-                string liveText = _isTempNotificationActive && !string.IsNullOrWhiteSpace(_tempNotificationText)
-                    ? _tempNotificationText
-                    : p.IntegrationScreenCaptureEnabled && _systemVm.IsRecording
-                        ? (_systemVm.IsRecordingPaused ? "PAUSED" : $"REC {_systemVm.RecordingElapsedText}")
-                        : p.IntegrationTimerEnabled && _timerVm.IsRunning
-                            ? _timerVm.DisplayTime
-                            : p.IntegrationMusicEnabled && _musicVm.IsPlaying
-                                ? $"♫ {_musicVm.TrackTitle}"
-                                : "Drop Active";
-                VerticalLiveFooterText.Text = liveText;
-                VerticalLiveFooterPill.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                VerticalLiveFooterPill.Visibility = Visibility.Collapsed;
-            }
-            return;
-        }
-
-        VerticalIdleDot.Visibility = Visibility.Collapsed;
-        VerticalLiveFooterPill.Visibility = Visibility.Collapsed;
         Grid.SetColumnSpan(CompactLeftGroup, 1);
 
         if (eyesOnly)
@@ -605,27 +581,29 @@ public partial class IslandWindow : Window
         bool hasLive = HasActiveLiveActivity();
         if (hasLive)
         {
+            // Strict fixed 196x38 compact presentation: show only the highest-priority contextual pill
             CompactLeftTimeText.Visibility = Visibility.Collapsed;
             CompactTimeText.Visibility = Visibility.Collapsed;
             CompactWeatherPill.Visibility = Visibility.Collapsed;
+            CompactSystemPill.Visibility = Visibility.Collapsed;
             CompactRightBatteryText.Visibility = Visibility.Collapsed;
             NotificationDot.Visibility = _hasUnreadNotification ? Visibility.Visible : Visibility.Collapsed;
+
+            bool notifActive = CompactNotifPill.Visibility == Visibility.Visible;
+            bool recActive = !notifActive && CompactRecPill.Visibility == Visibility.Visible;
+            bool timerActive = !notifActive && !recActive && CompactTimerPill.Visibility == Visibility.Visible;
+            bool transferActive = !notifActive && !recActive && !timerActive && CompactTransferPill.Visibility == Visibility.Visible;
+            bool musicActive = !notifActive && !recActive && !timerActive && !transferActive && CompactMusicPill.Visibility == Visibility.Visible;
+
+            CompactNotifPill.Visibility = notifActive ? Visibility.Visible : Visibility.Collapsed;
+            CompactRecPill.Visibility = recActive ? Visibility.Visible : Visibility.Collapsed;
+            CompactTimerPill.Visibility = timerActive ? Visibility.Visible : Visibility.Collapsed;
+            CompactTransferPill.Visibility = transferActive ? Visibility.Visible : Visibility.Collapsed;
+            CompactMusicPill.Visibility = musicActive ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
 
-        // Slim Horizontal Status Notch (Image 5): minimal time + battery + at most 1-2 essential indicators
-        if (p.CompactNotchMode == CompactNotchMode.HorizontalStatus && p.RestingLayout is NotchRestingLayout.EyesOnly or NotchRestingLayout.Corners or NotchRestingLayout.Centered)
-        {
-            CompactLeftTimeText.Visibility = Visibility.Visible;
-            CompactTimeText.Visibility = Visibility.Collapsed;
-            CompactWeatherPill.Visibility = Visibility.Collapsed;
-            CompactSystemPill.Visibility = Visibility.Collapsed;
-            CompactRightBatteryText.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
-            NotificationDot.Visibility = _hasUnreadNotification ? Visibility.Visible : Visibility.Collapsed;
-            return;
-        }
-
-        // Resting layouts when no live activity is interrupting
+        // Compact idle resting layouts tailored to fixed 196x38 width
         switch (p.RestingLayout)
         {
             case NotchRestingLayout.Corners:
@@ -653,12 +631,20 @@ public partial class IslandWindow : Window
                 CompactSystemPill.Visibility = Visibility.Collapsed;
                 break;
 
-            default:
+            case NotchRestingLayout.Custom:
                 CompactLeftTimeText.Visibility = Visibility.Collapsed;
                 CompactTimeText.Visibility = set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
-                CompactWeatherPill.Visibility = set.Contains("Weather") ? Visibility.Visible : Visibility.Collapsed;
-                CompactSystemPill.Visibility = (set.Contains("System") || set.Contains("CPU")) ? Visibility.Visible : Visibility.Collapsed;
+                CompactWeatherPill.Visibility = set.Contains("Weather") && !set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
+                CompactSystemPill.Visibility = (set.Contains("System") || set.Contains("CPU")) && !set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
                 CompactRightBatteryText.Visibility = p.IslandMonitorLayout == IslandMonitorLayout.BatteryVolume ? Visibility.Visible : Visibility.Collapsed;
+                break;
+
+            default:
+                CompactLeftTimeText.Visibility = Visibility.Collapsed;
+                CompactTimeText.Visibility = Visibility.Collapsed;
+                CompactWeatherPill.Visibility = Visibility.Collapsed;
+                CompactRightBatteryText.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+                CompactSystemPill.Visibility = Visibility.Collapsed;
                 break;
         }
 
@@ -903,7 +889,6 @@ public partial class IslandWindow : Window
             && ((isCustomLayout && showCpuWidget) || p.IslandMonitorLayout == IslandMonitorLayout.FullPreview)
             && !HasActiveLiveActivity()
             && p.RestingLayout != NotchRestingLayout.EyesOnly
-            && p.CompactNotchMode != CompactNotchMode.VerticalMascot
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -931,7 +916,9 @@ public partial class IslandWindow : Window
         ExpandedMusicCard.Visibility = (_musicVm.IsPlaying || _musicVm.IsExternalSessionActive || p.ShowMusicWidgetWhenIdle)
             ? Visibility.Visible
             : Visibility.Collapsed;
-        CompactMusicText.Text = _musicVm.IsPlaying ? $"♫ {_musicVm.TrackTitle}" : "♫ Music";
+        CompactMusicArt.Source = _musicVm.AlbumArt;
+        CompactMusicArtBorder.Visibility = _musicVm.AlbumArt != null ? Visibility.Visible : Visibility.Collapsed;
+        CompactMusicText.Text = _musicVm.IsPlaying ? (_musicVm.AlbumArt != null ? _musicVm.TrackTitle : $"♫ {_musicVm.TrackTitle}") : "♫ Music";
         CompactMusicPill.Visibility = p.IntegrationMusicEnabled && set.Contains("Music") && (_musicVm.IsPlaying || isCustomLayout)
             ? Visibility.Visible
             : Visibility.Collapsed;
@@ -983,7 +970,6 @@ public partial class IslandWindow : Window
             RefreshExpandedCommandCentre(p, hasTransferInProgress);
         }
 
-        bool isVerticalMascot = !_isExpanded && p.CompactNotchMode == CompactNotchMode.VerticalMascot && p.NotchStyle != NotchVisualStyle.Line;
         bool eyesOnly = IsEyesOnlyCollapsedMode(p);
         bool liveNow = HasActiveLiveActivity();
         bool stateKey = eyesOnly || liveNow;
@@ -994,7 +980,7 @@ public partial class IslandWindow : Window
         }
         else
         {
-            ApplyCompactWidgetVisibility(p, eyesOnly, isVerticalMascot);
+            ApplyCompactWidgetVisibility(p, eyesOnly);
         }
     }
 
@@ -1190,20 +1176,8 @@ public partial class IslandWindow : Window
         _collapseDelayTimer.Stop();
         CtxExpandCollapseItem.Header = _isExpanded ? "Collapse Island" : "Expand Island";
         CtxPinItem.IsChecked = _isPinned;
-        CtxSwitchNotchModeItem.Header = _settings.Current.CompactNotchMode == CompactNotchMode.VerticalMascot
-            ? "Switch to Slim Status Notch"
-            : "Switch to Vertical Mascot Notch";
         CtxToggleEyesItem.IsChecked = _settings.Current.EyesEnabled;
         CtxToggleEdgeLightItem.IsChecked = _settings.Current.EdgeLightEnabled;
-    }
-
-    private void OnCtxToggleCompactModeClick(object sender, RoutedEventArgs e)
-    {
-        var prof = _settings.Current.Clone();
-        prof.CompactNotchMode = prof.CompactNotchMode == CompactNotchMode.VerticalMascot
-            ? CompactNotchMode.HorizontalStatus
-            : CompactNotchMode.VerticalMascot;
-        _ = _settings.SaveAsync(prof);
     }
 
     private void OnIslandContextMenuClosed(object sender, RoutedEventArgs e)

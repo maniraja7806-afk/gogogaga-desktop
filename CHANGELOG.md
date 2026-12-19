@@ -2,6 +2,14 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.5.0] - 2026-12-19
+
+### Fixed & Polished (Fixed Compact Horizontal Notch Size & Proportion Correction)
+- **Fixed Compact Horizontal Notch Dimensions (`196 × 38` DIP, `18 px` corner radius)**: Restored the top-centre compact notch to a slim, non-resizable horizontal pill matching the hardware Dynamic Island silhouette (`CustomizationProfile.FixedCompactWidth = 196`, `FixedCompactHeight = 38`, `FixedCompactCornerRadius = 18`), eliminating the oversized vertical `146×340` resting notch.
+- **Window Bounds Lock & Separate Expanded Dimensions**: `IslandWindow` enforces compact `MinWidth`/`MaxWidth`/`MinHeight`/`MaxHeight` locks once collapsed (while unlocking smoothly for `300 ms` expand and `500 ms` collapse animations into the `760 × 384` Bento Expanded View), preventing layout children or notifications from enlarging the compact notch.
+- **Compact Live-Activity Truncation**: Music playback, clipboard alerts, timers, file transfers, and recordings inside the compact notch display tight contextual indicators with artwork thumbnails/icons and truncated labels strictly within `196 × 38` without resizing.
+- **Removed Obsolete Size Controls & Added Migration V8**: Removed all notch Width, Height, Scale, Shape preset size sliders, and Vertical Mascot toggles from `NotchStudioView`, `CustomizationStudioView`, and context menus while preserving all Free Horizontal Positioning, Edge Snapping, Position Locking, and Multi-Monitor features. SQLite Schema Migration V8 automatically upgrades existing profiles off legacy oversized dimensions while preserving saved positions, themes, and presets.
+
 ## [2.4.0] - 2026-12-19
 
 ### Added & Upgraded (Ultimate Premium Desktop Companion Release)

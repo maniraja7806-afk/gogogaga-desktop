@@ -56,19 +56,23 @@ public sealed class MascotPreset
 
 public sealed class CustomizationProfile
 {
+    public const double FixedCompactWidth = 196.0;
+    public const double FixedCompactHeight = 38.0;
+    public const double FixedCompactCornerRadius = 18.0;
+
     public string Id { get; set; } = "default";
     public string Name { get; set; } = "Default Profile";
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.Dark;
     public string AccentColorHex { get; set; } = "#8585FF";
-    public CompactNotchMode CompactNotchMode { get; set; } = CompactNotchMode.VerticalMascot;
-    public double VerticalNotchWidth { get; set; } = 146;
-    public double VerticalNotchHeight { get; set; } = 340;
-    public double VerticalNotchCornerRadius { get; set; } = 28;
-    public double IslandCompactWidth { get; set; } = 390;
-    public double IslandCompactHeight { get; set; } = 48;
+    public CompactNotchMode CompactNotchMode { get; set; } = CompactNotchMode.HorizontalStatus;
+    public double VerticalNotchWidth { get; set; } = FixedCompactWidth;
+    public double VerticalNotchHeight { get; set; } = FixedCompactHeight;
+    public double VerticalNotchCornerRadius { get; set; } = FixedCompactCornerRadius;
+    public double IslandCompactWidth { get; set; } = FixedCompactWidth;
+    public double IslandCompactHeight { get; set; } = FixedCompactHeight;
     public double IslandExpandedWidth { get; set; } = 760;
     public double IslandExpandedHeight { get; set; } = 384;
-    public double IslandCornerRadius { get; set; } = 24;
+    public double IslandCornerRadius { get; set; } = FixedCompactCornerRadius;
     public double IslandTransparency { get; set; } = 0.90;
     public double IslandOffsetX { get; set; } = 0;
     public double IslandOffsetY { get; set; } = 0;
@@ -243,6 +247,21 @@ public sealed class CustomizationProfile
     public string AnalyticsApiKey { get; set; } = string.Empty;
     public string RevenueEndpointUrl { get; set; } = string.Empty;
     public string RevenueApiKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Enforces fixed compact horizontal notch dimensions so legacy settings or UI state cannot enlarge it.
+    /// </summary>
+    public void EnforceFixedCompactDimensions()
+    {
+        CompactNotchMode = CompactNotchMode.HorizontalStatus;
+        IslandCompactWidth = FixedCompactWidth;
+        IslandCompactHeight = FixedCompactHeight;
+        IslandCornerRadius = FixedCompactCornerRadius;
+        VerticalNotchWidth = FixedCompactWidth;
+        VerticalNotchHeight = FixedCompactHeight;
+        VerticalNotchCornerRadius = FixedCompactCornerRadius;
+        NotchScale = 1.0;
+    }
 
     public CustomizationProfile Clone() => (CustomizationProfile)MemberwiseClone();
 }

@@ -2,6 +2,7 @@ using System.IO;
 using GogoGaga.Data.Repositories;
 using GogoGaga.Data.Services;
 using GogoGaga.Domain.Enums;
+using GogoGaga.Domain.Models;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -60,7 +61,8 @@ public sealed class MigrationV4AndSettingsPersistenceTests : IDisposable
 
         Assert.Equal("builtin-vayli", settings.Current.EyePresetId);
         Assert.False(settings.Current.GestureDoubleClickExpandEnabled);
-        Assert.Equal(444, settings.Current.IslandCompactWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, settings.Current.IslandCompactWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactHeight, settings.Current.IslandCompactHeight);
 
         // Save new Edge Light & Island settings and verify cold-start reload
         var updated = settings.Current.Clone();
@@ -147,12 +149,10 @@ public sealed class MigrationV4AndSettingsPersistenceTests : IDisposable
         await settings.LoadAsync();
 
         Assert.Equal("#8585FF", settings.Current.AccentColorHex);
-        Assert.Equal(CompactNotchMode.VerticalMascot, settings.Current.CompactNotchMode);
+        Assert.Equal(CompactNotchMode.HorizontalStatus, settings.Current.CompactNotchMode);
 
         var modified = settings.Current.Clone();
-        modified.CompactNotchMode = CompactNotchMode.HorizontalStatus;
         modified.ReducedMotion = true;
-        modified.VerticalNotchWidth = 150;
         await settings.SaveAsync(modified);
 
         var repo2 = new SqliteStorageRepository(v6DbPath);
@@ -162,7 +162,7 @@ public sealed class MigrationV4AndSettingsPersistenceTests : IDisposable
 
         Assert.Equal(CompactNotchMode.HorizontalStatus, settings2.Current.CompactNotchMode);
         Assert.True(settings2.Current.ReducedMotion);
-        Assert.Equal(150, settings2.Current.VerticalNotchWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, settings2.Current.IslandCompactWidth);
     }
 
     [Fact]
@@ -221,6 +221,43 @@ public sealed class MigrationV4AndSettingsPersistenceTests : IDisposable
         });
         var analytics = await repo.GetAnalyticsEntriesAsync("Revenue");
         Assert.Contains(analytics, a => Math.Abs(a.NumericValue - 199.50) < 0.01 && a.SecondaryValue == 4);
+    }
+
+    [Fact]
+    public async Task MigrationV8_Enforces_Fixed_Compact_Dimensions_And_Preserves_Position_And_Theme()
+    {
+        var v8DbPath = Path.Combine(_tempDir, "legacy_v7_oversized.db");
+        var seedRepo = new SqliteStorageRepository(v8DbPath);
+        await seedRepo.InitializeAsync();
+        SqliteConnection.ClearAllPools();
+
+        await using (var conn = new SqliteConnection($"Data Source={v8DbPath}"))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                DELETE FROM schema_migrations WHERE version >= 8;
+                UPDATE customization_profiles
+                SET json_data = '{"id":"default","name":"Default","themeMode":1,"compactNotchMode":0,"verticalNotchWidth":168,"verticalNotchHeight":390,"islandCompactWidth":480,"islandCompactHeight":64,"islandCornerRadius":30,"notchScale":1.35,"horizontalPositionPercent":78.5,"eyePresetId":"builtin-galaxy"}',
+                    is_active = 1
+                WHERE id = 'default';
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var repo = new SqliteStorageRepository(v8DbPath);
+        await repo.InitializeAsync();
+        var settings = new SettingsService(repo);
+        await settings.LoadAsync();
+
+        Assert.Equal(CompactNotchMode.HorizontalStatus, settings.Current.CompactNotchMode);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, settings.Current.IslandCompactWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactHeight, settings.Current.IslandCompactHeight);
+        Assert.Equal(CustomizationProfile.FixedCompactCornerRadius, settings.Current.IslandCornerRadius);
+        Assert.Equal(1.0, settings.Current.NotchScale);
+        Assert.Equal(78.5, settings.Current.HorizontalPositionPercent, 2);
+        Assert.Equal(AppThemeMode.Light, settings.Current.ThemeMode);
+        Assert.Equal("builtin-galaxy", settings.Current.EyePresetId);
     }
 
     public void Dispose()

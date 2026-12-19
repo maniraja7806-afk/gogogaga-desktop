@@ -52,18 +52,12 @@ public partial class NotchStudioView : System.Windows.Controls.UserControl
 
     private void SyncPreviewBox(CustomizationProfile p)
     {
-        bool isVertical = p.CompactNotchMode == CompactNotchMode.VerticalMascot && p.NotchStyle != NotchVisualStyle.Line;
-        double previewW = isVertical
-            ? Math.Clamp(p.VerticalNotchWidth * 0.55, 62, 120)
-            : Math.Clamp(p.IslandCompactWidth * 0.65, 48, 360);
-        double previewH = isVertical
-            ? Math.Clamp(p.VerticalNotchHeight * 0.28, 64, 96)
-            : Math.Clamp(p.IslandCompactHeight, 12, 60);
+        double previewW = CustomizationProfile.FixedCompactWidth;
+        double previewH = p.NotchStyle == NotchVisualStyle.Line ? 14.0 : CustomizationProfile.FixedCompactHeight;
         PreviewNotchPill.Width = previewW;
         PreviewNotchPill.Height = previewH;
 
-        double rawRadius = isVertical ? p.VerticalNotchCornerRadius * 0.65 : p.IslandCornerRadius;
-        double clampedRadius = Math.Min(rawRadius, previewH * 0.5);
+        double clampedRadius = Math.Min(CustomizationProfile.FixedCompactCornerRadius, previewH * 0.5);
         CornerRadius cr = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line
             ? new CornerRadius(0, 0, clampedRadius, clampedRadius)
             : new CornerRadius(clampedRadius);
@@ -79,7 +73,10 @@ public partial class NotchStudioView : System.Windows.Controls.UserControl
         PreviewEdgeLight.Intensity = p.EdgeLightIntensity;
         PreviewEdgeLight.CornerRadiusValue = cr;
 
-        PreviewMascot.Visibility = p.EyesEnabled && previewH >= 24 ? Visibility.Visible : Visibility.Collapsed;
+        PreviewMascot.Visibility = p.EyesEnabled && p.NotchStyle != NotchVisualStyle.Line ? Visibility.Visible : Visibility.Collapsed;
+        PreviewMascot.Width = 64;
+        PreviewMascot.Height = 24;
+        PreviewMascot.ScaleMultiplier = 0.50;
         PreviewMascot.EyePreset = _mascotVm.ActiveEyePreset;
 
         // Reflect HorizontalPositionPercent inside the preview container

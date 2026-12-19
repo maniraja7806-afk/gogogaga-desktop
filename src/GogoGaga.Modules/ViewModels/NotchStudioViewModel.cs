@@ -189,53 +189,6 @@ public sealed partial class NotchStudioViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public void SelectCompactMode(CompactNotchMode mode)
-    {
-        Draft.CompactNotchMode = mode;
-        MarkChangedAndApplyLive();
-    }
-
-    [RelayCommand]
-    public void SelectShape(NotchShapePreset shape)
-    {
-        Draft.NotchShape = shape;
-        switch (shape)
-        {
-            case NotchShapePreset.Compact:
-                Draft.IslandCompactWidth = 220;
-                Draft.IslandCompactHeight = 40;
-                Draft.IslandCornerRadius = 20;
-                break;
-            case NotchShapePreset.Wide:
-                Draft.IslandCompactWidth = 480;
-                Draft.IslandCompactHeight = 48;
-                Draft.IslandCornerRadius = 24;
-                break;
-            case NotchShapePreset.Circular:
-                Draft.IslandCompactWidth = 56;
-                Draft.IslandCompactHeight = 56;
-                Draft.IslandCornerRadius = 28;
-                break;
-            case NotchShapePreset.Minimal:
-                Draft.IslandCompactWidth = 148;
-                Draft.IslandCompactHeight = 36;
-                Draft.IslandCornerRadius = 18;
-                break;
-            case NotchShapePreset.Dynamic:
-                Draft.IslandCompactWidth = 360;
-                Draft.IslandCompactHeight = 44;
-                Draft.IslandCornerRadius = 22;
-                break;
-            default:
-                Draft.IslandCompactWidth = 390;
-                Draft.IslandCompactHeight = 48;
-                Draft.IslandCornerRadius = 24;
-                break;
-        }
-        MarkChangedAndApplyLive();
-    }
-
-    [RelayCommand]
     public void SelectVisibilityMode(NotchVisibilityMode mode)
     {
         Draft.VisibilityMode = mode;
@@ -247,24 +200,8 @@ public sealed partial class NotchStudioViewModel : ObservableObject
     public void SelectNotchStyle(NotchVisualStyle style)
     {
         Draft.NotchStyle = style;
-        if (style == NotchVisualStyle.Line)
-        {
-            Draft.IslandOffsetY = 0;
-            Draft.IslandCompactHeight = 14;
-            Draft.IslandCornerRadius = 7;
-        }
-        else if (style == NotchVisualStyle.Notch)
-        {
-            Draft.IslandOffsetY = 0;
-            Draft.IslandCompactHeight = 42;
-            Draft.IslandCornerRadius = 18;
-        }
-        else
-        {
-            Draft.IslandOffsetY = 10;
-            Draft.IslandCompactHeight = 48;
-            Draft.IslandCornerRadius = 24;
-        }
+        Draft.IslandOffsetY = style == NotchVisualStyle.Island ? 10 : 0;
+        Draft.EnforceFixedCompactDimensions();
         MarkChangedAndApplyLive();
     }
 

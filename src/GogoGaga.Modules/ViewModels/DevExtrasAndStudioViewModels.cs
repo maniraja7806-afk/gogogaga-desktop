@@ -407,14 +407,7 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     [ObservableProperty] private string _accentColorError = string.Empty;
     [ObservableProperty] private string _monitorWarning = string.Empty;
 
-    // Live-previewed Floating Island & Appearance properties
-    [ObservableProperty] private CompactNotchMode _compactNotchMode = CompactNotchMode.VerticalMascot;
-    [ObservableProperty] private double _verticalNotchWidth = 146;
-    [ObservableProperty] private double _verticalNotchHeight = 340;
-    [ObservableProperty] private double _verticalNotchCornerRadius = 28;
-    [ObservableProperty] private double _compactWidth = 390;
-    [ObservableProperty] private double _compactHeight = 48;
-    [ObservableProperty] private double _cornerRadius = 24;
+    // Live-previewed Floating Island & Appearance properties (compact dimensions are fixed)
     [ObservableProperty] private double _transparency = 0.90;
     [ObservableProperty] private double _offsetX = 0;
     [ObservableProperty] private double _offsetY = 0;
@@ -472,13 +465,7 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         try
         {
             EditableProfile = profile.Clone();
-            CompactNotchMode = EditableProfile.CompactNotchMode;
-            VerticalNotchWidth = EditableProfile.VerticalNotchWidth;
-            VerticalNotchHeight = EditableProfile.VerticalNotchHeight;
-            VerticalNotchCornerRadius = EditableProfile.VerticalNotchCornerRadius;
-            CompactWidth = EditableProfile.IslandCompactWidth;
-            CompactHeight = EditableProfile.IslandCompactHeight;
-            CornerRadius = EditableProfile.IslandCornerRadius;
+            EditableProfile.EnforceFixedCompactDimensions();
             Transparency = EditableProfile.IslandTransparency;
             OffsetX = EditableProfile.IslandOffsetX;
             OffsetY = EditableProfile.IslandOffsetY;
@@ -516,34 +503,6 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         }
     }
 
-    partial void OnCompactNotchModeChanged(CompactNotchMode value)
-    {
-        if (_suppressLivePreview) return;
-        EditableProfile.CompactNotchMode = value;
-        TriggerLivePreview();
-    }
-
-    partial void OnVerticalNotchWidthChanged(double value)
-    {
-        if (_suppressLivePreview) return;
-        EditableProfile.VerticalNotchWidth = Math.Clamp(value, 110, 220);
-        TriggerLivePreview();
-    }
-
-    partial void OnVerticalNotchHeightChanged(double value)
-    {
-        if (_suppressLivePreview) return;
-        EditableProfile.VerticalNotchHeight = Math.Clamp(value, 180, 420);
-        TriggerLivePreview();
-    }
-
-    partial void OnVerticalNotchCornerRadiusChanged(double value)
-    {
-        if (_suppressLivePreview) return;
-        EditableProfile.VerticalNotchCornerRadius = Math.Clamp(value, 12, 48);
-        TriggerLivePreview();
-    }
-
     partial void OnShowNotchChanged(bool value)
     {
         if (_suppressLivePreview) return;
@@ -578,29 +537,6 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         AccentColorHex = hex;
     }
 
-    partial void OnCompactWidthChanged(double value)
-    {
-        if (_suppressLivePreview) return;
-        EditableProfile.IslandCompactWidth = Math.Clamp(value, 56, 680);
-        if (EditableProfile.RestingLayout == NotchRestingLayout.EyesOnly)
-            EditableProfile.RestingLayout = NotchRestingLayout.Custom;
-        TriggerLivePreview();
-    }
-
-    partial void OnCompactHeightChanged(double value)
-    {
-        if (_suppressLivePreview) return;
-        EditableProfile.IslandCompactHeight = Math.Clamp(value, 10, 76);
-        TriggerLivePreview();
-    }
-
-    partial void OnCornerRadiusChanged(double value)
-    {
-        if (_suppressLivePreview) return;
-        EditableProfile.IslandCornerRadius = Math.Clamp(value, 4, 38);
-        TriggerLivePreview();
-    }
-
     partial void OnTransparencyChanged(double value)
     {
         if (_suppressLivePreview) return;
@@ -616,9 +552,8 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         var mon = SelectedMonitor ?? Monitors.FirstOrDefault();
         double monLeft = mon?.BoundsDip.Left ?? 0;
         double monW = mon?.BoundsDip.Width ?? 1920;
-        double visW = Math.Round(EditableProfile.IslandCompactWidth * Math.Clamp(EditableProfile.NotchScale, 0.7, 1.4));
         EditableProfile.HorizontalPositionPercent = IslandPositioningService.ComputePercentFromCenterOffset(
-            clamped, monLeft, monW, visW);
+            clamped, monLeft, monW, CustomizationProfile.FixedCompactWidth);
         TriggerLivePreview();
     }
 

@@ -149,7 +149,6 @@
                     <MenuItem x:Name="CtxExpandCollapseItem" Header="Expand Island" Click="OnCtxToggleExpandClick" />
                     <MenuItem x:Name="CtxPinItem" Header="Pin Expanded Island" IsCheckable="True" Click="OnTogglePinClick" />
                     <Separator />
-                    <MenuItem x:Name="CtxSwitchNotchModeItem" Header="Switch to Slim Status Notch" Click="OnCtxToggleCompactModeClick" />
                     <MenuItem Header="Open Dashboard" Click="OnOpenDashboardClick" />
                     <MenuItem Header="Notch &amp; Edge Light Studio" Click="OnQuickToolClick" Tag="Notch Studio" />
                     <MenuItem Header="Mascot &amp; Eye Studio" Click="OnQuickToolClick" Tag="Mascot Studio" />
@@ -185,75 +184,62 @@
                 <Border x:Name="MinimalBarView" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Width="88" Height="4" CornerRadius="2" Background="{DynamicResource AccentBrush}" Opacity="0.88" />
 
-                <!-- COMPACT VIEW: Supports (1) Vertical Mascot Notch (Image 4) & (2) Slim Horizontal Status Notch (Image 5) -->
-                <Grid x:Name="CompactView" Margin="10,6" Visibility="Visible">
+                <!-- FIXED COMPACT HORIZONTAL NOTCH VIEW (196 x 38 DIP, non-resizable) -->
+                <Grid x:Name="CompactView" Margin="10,4" Visibility="Visible" ClipToBounds="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Vertical Mascot Fallback when Eyes are turned OFF -->
-                    <Border x:Name="VerticalIdleDot" Grid.ColumnSpan="3"
-                            Width="6" Height="22" CornerRadius="3"
-                            Background="{DynamicResource AccentBrush}" Opacity="0.65"
-                            HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Visibility="Collapsed" />
-
                     <!-- Mascot / Left Indicator Slot -->
                     <StackPanel x:Name="CompactLeftGroup" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="CompactLeftTimeText" Text="10:15" Foreground="#F5F7FC" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="4,0,8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="CompactLeftTimeText" Text="10:15" Foreground="#F5F7FC" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="2,0,6,0" Visibility="Collapsed" />
                         <mascot:GogoMascotControl x:Name="CompactMascot"
-                                                  Width="112" Height="74"
-                                                  ScaleMultiplier="0.96"
+                                                  Width="64" Height="24"
+                                                  ScaleMultiplier="0.50"
                                                   ShowMascotBody="False"
                                                   VerticalAlignment="Center"
                                                   HorizontalAlignment="Center" />
                     </StackPanel>
 
-                    <!-- Slim Status Center Indicators (Hidden during idle Vertical Mascot mode) -->
-                    <StackPanel x:Name="CompactCenterPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0">
-                        <TextBlock x:Name="CompactTimeText" Text="10:15" Foreground="#F5F7FC" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <Border x:Name="CompactWeatherPill" Background="#171E2B" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock x:Name="CompactWeatherText" Text="26°" Foreground="#E2E8F0" FontSize="11" FontWeight="SemiBold" />
+                    <!-- Compact Status & Contextual Live Activity Slot (strictly truncated inside 196px) -->
+                    <StackPanel x:Name="CompactCenterPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="4,0">
+                        <TextBlock x:Name="CompactTimeText" Text="10:15" Foreground="#F5F7FC" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <Border x:Name="CompactWeatherPill" Background="#171E2B" CornerRadius="8" Padding="6,2" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="CompactWeatherText" Text="26°" Foreground="#E2E8F0" FontSize="10.5" FontWeight="SemiBold" />
                         </Border>
-                        <Border x:Name="CompactSystemPill" Background="#171E2B" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock x:Name="CompactSystemText" Text="CPU 12%" FontSize="10.5" Foreground="#A4AFC0" />
+                        <Border x:Name="CompactSystemPill" Background="#171E2B" CornerRadius="8" Padding="6,2" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="CompactSystemText" Text="CPU 12%" FontSize="10" Foreground="#A4AFC0" MaxWidth="78" TextTrimming="CharacterEllipsis" />
                         </Border>
-                        <Border x:Name="CompactTimerPill" Background="#2410B981" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock x:Name="CompactTimerText" Text="25:00" FontSize="11" Foreground="#34D399" FontWeight="SemiBold" />
+                        <Border x:Name="CompactTimerPill" Background="#2410B981" CornerRadius="8" Padding="6,2" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="CompactTimerText" Text="25:00" FontSize="10.5" Foreground="#34D399" FontWeight="SemiBold" MaxWidth="76" TextTrimming="CharacterEllipsis" />
                         </Border>
-                        <Border x:Name="CompactTransferPill" Background="#2438BDF8" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock x:Name="CompactTransferText" Text="Drop" FontSize="11" Foreground="#38BDF8" FontWeight="SemiBold" />
+                        <Border x:Name="CompactTransferPill" Background="#2438BDF8" CornerRadius="8" Padding="6,2" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="CompactTransferText" Text="Drop" FontSize="10.5" Foreground="#38BDF8" FontWeight="SemiBold" MaxWidth="86" TextTrimming="CharacterEllipsis" />
                         </Border>
-                        <Border x:Name="CompactRecPill" Background="#33EF4444" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock x:Name="CompactRecText" Text="REC" FontSize="11" Foreground="#F87171" FontWeight="Bold" />
+                        <Border x:Name="CompactRecPill" Background="#33EF4444" CornerRadius="8" Padding="6,2" Margin="0,0,4,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="CompactRecText" Text="REC" FontSize="10.5" Foreground="#F87171" FontWeight="Bold" MaxWidth="86" TextTrimming="CharacterEllipsis" />
                         </Border>
-                        <Border x:Name="CompactNotifPill" Background="#2E8585FF" CornerRadius="9" Padding="7,2" Margin="0,0,5,0"
+                        <Border x:Name="CompactNotifPill" Background="#2E8585FF" CornerRadius="8" Padding="6,2" Margin="0,0,4,0"
                                 VerticalAlignment="Center" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonDown="OnNotifPillClick">
-                            <TextBlock x:Name="CompactNotifText" Text="Alert" FontSize="11" Foreground="#F5F7FC" MaxWidth="145" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                            <TextBlock x:Name="CompactNotifText" Text="Alert" FontSize="10.5" Foreground="#F5F7FC" MaxWidth="104" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
                         </Border>
                     </StackPanel>
 
-                    <!-- Slim Status Right Group -->
+                    <!-- Compact Right Group (Music / Battery / Notification Dot) -->
                     <StackPanel x:Name="CompactRightGroup" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border x:Name="CompactMusicPill" Background="#171E2B" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" Visibility="Collapsed">
-                            <TextBlock x:Name="CompactMusicText" Text="♫ Track" Foreground="#F5F7FC" FontSize="10.5" MaxWidth="92" TextTrimming="CharacterEllipsis" />
+                        <Border x:Name="CompactMusicPill" Background="#171E2B" CornerRadius="8" Padding="6,2" Margin="0,0,4,0" Visibility="Collapsed">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border x:Name="CompactMusicArtBorder" Width="14" Height="14" CornerRadius="3" Margin="0,0,5,0" Visibility="Collapsed" ClipToBounds="True">
+                                    <Image x:Name="CompactMusicArt" Stretch="UniformToFill" />
+                                </Border>
+                                <TextBlock x:Name="CompactMusicText" Text="♫ Track" Foreground="#F5F7FC" FontSize="10.5" MaxWidth="92" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </StackPanel>
                         </Border>
-                        <TextBlock x:Name="CompactRightBatteryText" Text="100%" FontSize="11" FontWeight="SemiBold" Foreground="#34D399" VerticalAlignment="Center" Margin="0,0,5,0" Visibility="Collapsed" />
-                        <Ellipse x:Name="NotificationDot" Width="6" Height="6" Fill="#8585FF" Visibility="Collapsed" VerticalAlignment="Center" />
+                        <TextBlock x:Name="CompactRightBatteryText" Text="100%" FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" />
+                        <Ellipse x:Name="NotificationDot" Width="5" Height="5" Fill="#8585FF" Visibility="Collapsed" VerticalAlignment="Center" />
                     </StackPanel>
-
-                    <!-- Discreet Live Event Pill ONLY when a live event interrupts Vertical Mascot Notch -->
-                    <Border x:Name="VerticalLiveFooterPill" Grid.ColumnSpan="3"
-                            VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                            Margin="4,0,4,10" Padding="9,3" CornerRadius="10"
-                            Background="#CC151C29" BorderBrush="#2A364B" BorderThickness="1"
-                            Cursor="Hand" MouseLeftButtonDown="OnNotifPillClick"
-                            Visibility="Collapsed">
-                        <TextBlock x:Name="VerticalLiveFooterText" Text="" FontSize="10.5" FontWeight="SemiBold"
-                                   Foreground="#F5F7FC" MaxWidth="116" TextTrimming="CharacterEllipsis" />
-                    </Border>
                 </Grid>
 
                 <!-- MINIMALIST EXPANDED COMMAND CENTRE VIEW (Section 4) -->

@@ -22,15 +22,12 @@ public sealed class FloatingIslandSettingsService
     public CustomizationProfile SanitizeForIsland(CustomizationProfile source, IReadOnlyList<MonitorDescriptor>? monitors = null)
     {
         var p = source.Clone();
-        p.IslandCompactWidth = Math.Clamp(p.IslandCompactWidth, 56, 680);
-        p.IslandCompactHeight = Math.Clamp(p.IslandCompactHeight, 10, 76);
+        p.EnforceFixedCompactDimensions();
         p.IslandExpandedWidth = Math.Clamp(p.IslandExpandedWidth, 320, 960);
         p.IslandExpandedHeight = Math.Clamp(p.IslandExpandedHeight, 180, 680);
-        p.IslandCornerRadius = Math.Clamp(p.IslandCornerRadius, 4, 38);
         p.IslandTransparency = Math.Clamp(p.IslandTransparency, 0.45, 1.0);
         p.IslandOffsetX = Math.Clamp(p.IslandOffsetX, -500, 500);
         p.IslandOffsetY = Math.Clamp(p.IslandOffsetY, 0, 120);
-        p.NotchScale = Math.Clamp(p.NotchScale, 0.7, 1.4);
         p.EdgeLightIntensity = Math.Clamp(p.EdgeLightIntensity, 0.0, 1.0);
         p.EyePresetId = EyeStyleRegistry.NormalizePresetId(p.EyePresetId);
 

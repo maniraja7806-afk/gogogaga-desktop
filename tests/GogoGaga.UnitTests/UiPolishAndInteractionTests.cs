@@ -71,18 +71,20 @@ public sealed class UiPolishAndInteractionTests : IDisposable
     }
 
     [Fact]
-    public void CompactNotch_Defaults_To_VerticalMascot_And_ReducedMotion_Snaps_Immediately()
+    public void CompactNotch_Defaults_To_Fixed_Horizontal_196x38_And_ReducedMotion_Snaps_Immediately()
     {
         var def = new CustomizationProfile();
-        Assert.Equal(CompactNotchMode.VerticalMascot, def.CompactNotchMode);
-        Assert.Equal(146, def.VerticalNotchWidth);
-        Assert.Equal(340, def.VerticalNotchHeight);
-        Assert.Equal(28, def.VerticalNotchCornerRadius);
+        Assert.Equal(CompactNotchMode.HorizontalStatus, def.CompactNotchMode);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, def.IslandCompactWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactHeight, def.IslandCompactHeight);
+        Assert.Equal(CustomizationProfile.FixedCompactCornerRadius, def.IslandCornerRadius);
+        Assert.Equal(196, def.IslandCompactWidth);
+        Assert.Equal(38, def.IslandCompactHeight);
         Assert.False(def.ShowMusicWidgetWhenIdle);
 
         RunInSta(() =>
         {
-            var win = new Window { Width = 174, Height = 368 };
+            var win = new Window { Width = 224, Height = 52 };
             var compact = new Grid();
             var expanded = new Grid();
             var minimal = new Border();
@@ -333,10 +335,7 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         var observed = new List<CustomizationProfile>();
         _settings.ProfileChanged += (_, p) => observed.Add(p.Clone());
 
-        // Adjust all settings -> immediate live preview WITHOUT overwriting SQLite
-        vm.CompactWidth = 460;
-        vm.CompactHeight = 56;
-        vm.CornerRadius = 18;
+        // Adjust positioning & visual settings -> immediate live preview WITHOUT overwriting SQLite or compact fixed size
         vm.Transparency = 0.72;
         vm.OffsetX = 120;
         vm.OffsetY = 24;
@@ -351,9 +350,9 @@ public sealed class UiPolishAndInteractionTests : IDisposable
 
         Assert.True(vm.HasUnsavedChanges);
         Assert.True(_settings.HasActivePreview);
-        Assert.Equal(460, _settings.Current.IslandCompactWidth);
-        Assert.Equal(56, _settings.Current.IslandCompactHeight);
-        Assert.Equal(18, _settings.Current.IslandCornerRadius);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, _settings.Current.IslandCompactWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactHeight, _settings.Current.IslandCompactHeight);
+        Assert.Equal(CustomizationProfile.FixedCompactCornerRadius, _settings.Current.IslandCornerRadius);
         Assert.Equal(0.72, _settings.Current.IslandTransparency, 2);
         Assert.Equal(24, _settings.Current.IslandOffsetY);
         Assert.False(_settings.Current.EyesEnabled);
@@ -368,28 +367,29 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         // SQLite still holds original saved values until Save Changes
         var dbBeforeSave = await _repo.GetActiveProfileAsync();
         Assert.NotNull(dbBeforeSave);
-        Assert.Equal(390, dbBeforeSave!.IslandCompactWidth);
+        Assert.Equal(AppThemeMode.Dark, dbBeforeSave!.ThemeMode);
 
         // Cancel reverts preview back to last saved settings
         await vm.CancelAsync();
         Assert.False(vm.HasUnsavedChanges);
         Assert.False(_settings.HasActivePreview);
-        Assert.Equal(390, _settings.Current.IslandCompactWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, _settings.Current.IslandCompactWidth);
         Assert.True(_settings.Current.EyesEnabled);
 
-        // Edit again and Save Changes -> persisted in SQLite
-        vm.CompactWidth = 510;
+        // Edit again and Save Changes -> persisted in SQLite with fixed compact dimensions
+        vm.OffsetX = 95;
         vm.ThemeMode = AppThemeMode.Light;
         await vm.ApplyAndSaveAsync();
         Assert.False(vm.HasUnsavedChanges);
         var dbAfterSave = await _repo.GetActiveProfileAsync();
-        Assert.Equal(510, dbAfterSave!.IslandCompactWidth);
+        Assert.Equal(95, dbAfterSave!.IslandOffsetX);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, dbAfterSave.IslandCompactWidth);
         Assert.Equal(AppThemeMode.Light, dbAfterSave.ThemeMode);
 
         // Reset Default -> updates live preview immediately, marks unsaved until explicit Save Changes
         await vm.ResetDefaultsAsync();
         Assert.True(vm.HasUnsavedChanges);
-        Assert.Equal(390, _settings.Current.IslandCompactWidth);
+        Assert.Equal(CustomizationProfile.FixedCompactWidth, _settings.Current.IslandCompactWidth);
         Assert.Equal(AppThemeMode.Dark, _settings.Current.ThemeMode);
     }
 
@@ -699,8 +699,27 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             var refreshMethod = islandType.GetMethod("RefreshHud", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var rootGrid = (FrameworkElement)islandWin.Content;
 
-            // Render collapsed MacBook-style Notch over wallpaper strip (Image 1)
+            // Render collapsed fixed-size MacBook-style Notch over wallpaper strip (exact actual IslandWindow dimensions!)
             refreshMethod.Invoke(islandWin, null);
+            double expectedCompactWinW = CustomizationProfile.FixedCompactWidth + 28.0; // 224
+            double expectedCompactWinH = CustomizationProfile.FixedCompactHeight + 14.0; // 52
+            Assert.Equal(expectedCompactWinW, islandWin.Width);
+            Assert.Equal(expectedCompactWinH, islandWin.Height);
+            Assert.Equal(expectedCompactWinW, islandWin.MinWidth);
+            Assert.Equal(expectedCompactWinW, islandWin.MaxWidth);
+            Assert.Equal(expectedCompactWinH, islandWin.MinHeight);
+            Assert.Equal(expectedCompactWinH, islandWin.MaxHeight);
+
+            // Verify live activities (music playing, temp notification) never alter compact fixed dimensions
+            var musicVm = (MusicPlayerViewModel)ResolveForTest(typeof(MusicPlayerViewModel));
+            musicVm.TrackTitle = "Very Long Song Title That Must Be Truncated Inside Compact Notch";
+            musicVm.IsPlaying = true;
+            refreshMethod.Invoke(islandWin, null);
+            Assert.Equal(expectedCompactWinW, islandWin.Width);
+            Assert.Equal(expectedCompactWinH, islandWin.Height);
+            musicVm.IsPlaying = false;
+            refreshMethod.Invoke(islandWin, null);
+
             var cornerDepProp = (DependencyProperty)islandType.GetField("AnimatedCornerRadiusProperty", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
             var collapsedStage = new Grid { Width = 620, Height = 120 };
             collapsedStage.Background = new LinearGradientBrush(
@@ -711,13 +730,13 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             islandWin.Content = null;
             rootGrid.HorizontalAlignment = HorizontalAlignment.Center;
             rootGrid.VerticalAlignment = VerticalAlignment.Top;
-            rootGrid.Width = 214;
-            rootGrid.Height = 50;
+            rootGrid.Width = islandWin.Width;
+            rootGrid.Height = islandWin.Height;
             rootGrid.Margin = new Thickness(0, 16, 0, 0);
             collapsedStage.Children.Add(rootGrid);
             RenderAndMaybeSave(collapsedStage, "notch_collapsed_preview.png", 620, 140);
 
-            // Switch IslandWindow to expanded Bento state and render (Image 2)
+            // Switch IslandWindow to expanded Bento state, verify separate expanded size, and snap back to exact compact dimensions
             islandType.GetMethod("SetExpanded", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, new object[] { true });
             var animField = islandType.GetField("_animation", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var animCtrl = (FloatingIslandAnimationController)animField.GetValue(islandWin)!;
@@ -725,8 +744,11 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             var expandedGrid = (Grid)islandWin.FindName("ExpandedView");
             var minimalBar = (Border)islandWin.FindName("MinimalBarView");
             animCtrl.SnapToState(islandWin, cornerDepProp, 788, 398, 100, 0, 22, compactGrid, expandedGrid, minimalBar, isExpanded: true, isMinimalCollapsed: false);
+            Assert.Equal(788, islandWin.Width);
+            Assert.Equal(398, islandWin.Height);
             refreshMethod.Invoke(islandWin, null);
 
+            // Render expanded Bento view cleanly
             collapsedStage.Children.Clear();
             var expandedStage = new Grid { Width = 840, Height = 440 };
             expandedStage.Background = new LinearGradientBrush(
@@ -739,6 +761,15 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             rootGrid.Margin = new Thickness(0, 14, 0, 0);
             expandedStage.Children.Add(rootGrid);
             RenderAndMaybeSave(expandedStage, "notch_expanded_bento.png", 840, 440);
+
+            // Collapse back and ensure exact fixed compact size is re-locked
+            islandType.GetMethod("SetExpanded", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, new object[] { false });
+            animCtrl.SnapToState(islandWin, cornerDepProp, expectedCompactWinW, expectedCompactWinH, 100, 0, 18, compactGrid, expandedGrid, minimalBar, isExpanded: false, isMinimalCollapsed: false);
+            Assert.Equal(expectedCompactWinW, islandWin.Width);
+            Assert.Equal(expectedCompactWinH, islandWin.Height);
+            Assert.Equal(expectedCompactWinW, islandWin.MinWidth);
+            Assert.Equal(expectedCompactWinH, islandWin.MaxHeight);
+
             islandWin.Close();
         });
     }
@@ -762,17 +793,36 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
     }
 
+    private static readonly Lazy<System.Windows.Threading.Dispatcher> SharedStaDispatcher = new(() =>
+    {
+        System.Windows.Threading.Dispatcher? created = null;
+        using var ready = new ManualResetEventSlim(false);
+        var thread = new Thread(() =>
+        {
+            System.Threading.SynchronizationContext.SetSynchronizationContext(
+                new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+            created = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            ready.Set();
+            System.Windows.Threading.Dispatcher.Run();
+        })
+        {
+            IsBackground = true,
+            Name = "WpfStaTestHost"
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        ready.Wait();
+        return created!;
+    }, LazyThreadSafetyMode.ExecutionAndPublication);
+
     private static void RunInSta(Action action)
     {
         Exception? caught = null;
-        var thread = new Thread(() =>
+        SharedStaDispatcher.Value.Invoke(() =>
         {
             try { action(); }
             catch (Exception ex) { caught = ex; }
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
         if (caught != null) throw new Exception("STA test failed", caught);
     }
 

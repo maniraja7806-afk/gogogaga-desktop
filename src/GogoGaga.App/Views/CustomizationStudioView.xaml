@@ -65,7 +65,7 @@
                     <!-- 1. APPEARANCE -->
                     <StackPanel x:Name="PanelAppearance" Visibility="Visible">
                         <TextBlock Text="Appearance" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <TextBlock Text="Theme palette, accent colour, surface transparency, and compact resting presentation." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
+                        <TextBlock Text="Theme palette, accent colour, notch visual style, and surface transparency." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
@@ -75,8 +75,8 @@
                                         <ComboBox ItemsSource="{Binding ThemeModes}" SelectedItem="{Binding ThemeMode}" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="Compact Presentation Mode" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                        <ComboBox ItemsSource="{Binding CompactNotchModes}" SelectedItem="{Binding CompactNotchMode}" />
+                                        <TextBlock Text="Notch Presentation Style" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding NotchStyles}" SelectedItem="{Binding EditableProfile.NotchStyle}" SelectionChanged="OnFieldChanged" />
                                     </StackPanel>
                                 </UniformGrid>
 
@@ -130,7 +130,7 @@
                         <DockPanel Margin="0,0,0,14">
                             <StackPanel>
                                 <TextBlock Text="Floating Notch" FontSize="19" FontWeight="SemiBold" />
-                                <TextBlock Text="Dimensions, notch style, screen placement, drag locking, and multi-monitor target." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="Positioning, notch style, visibility mode, drag locking, and multi-monitor target. (Fixed compact size: 196 × 38 px)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                             <Button DockPanel.Dock="Right" Content="Open Full Notch Studio →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Notch Studio" />
                         </DockPanel>
@@ -160,36 +160,8 @@
                                 <TextBlock Text="{Binding MonitorWarning}" FontSize="11" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,0,6"
                                            Visibility="{Binding MonitorWarning, Converter={StaticResource NullOrEmptyToVis}}" />
 
-                                <TextBlock Text="Vertical Mascot Notch Dimensions" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,8" />
-                                <UniformGrid Columns="3" Margin="0,0,0,10">
-                                    <StackPanel Margin="0,0,10,0">
-                                        <TextBlock Text="{Binding VerticalNotchWidth, StringFormat=Vertical Width: {0:0} px}" FontSize="12" />
-                                        <Slider Minimum="110" Maximum="220" Value="{Binding VerticalNotchWidth}" />
-                                    </StackPanel>
-                                    <StackPanel Margin="0,0,10,0">
-                                        <TextBlock Text="{Binding VerticalNotchHeight, StringFormat=Vertical Height: {0:0} px}" FontSize="12" />
-                                        <Slider Minimum="180" Maximum="420" Value="{Binding VerticalNotchHeight}" />
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding VerticalNotchCornerRadius, StringFormat=Vertical Radius: {0:0} px}" FontSize="12" />
-                                        <Slider Minimum="12" Maximum="48" Value="{Binding VerticalNotchCornerRadius}" />
-                                    </StackPanel>
-                                </UniformGrid>
-
-                                <TextBlock Text="Status Notch / Horizontal Dimensions &amp; Offset" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,8" />
+                                <TextBlock Text="Screen Offset &amp; Shortcut (Compact Notch Size Locked at 196 × 38 px)" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,8" />
                                 <UniformGrid Columns="3">
-                                    <StackPanel Margin="0,0,10,8">
-                                        <TextBlock Text="{Binding CompactWidth, StringFormat=Width: {0:0} px}" FontSize="12" />
-                                        <Slider Minimum="56" Maximum="680" Value="{Binding CompactWidth}" />
-                                    </StackPanel>
-                                    <StackPanel Margin="0,0,10,8">
-                                        <TextBlock Text="{Binding CompactHeight, StringFormat=Height: {0:0} px}" FontSize="12" />
-                                        <Slider Minimum="10" Maximum="76" Value="{Binding CompactHeight}" />
-                                    </StackPanel>
-                                    <StackPanel Margin="0,0,0,8">
-                                        <TextBlock Text="{Binding CornerRadius, StringFormat=Corner Radius: {0:0} px}" FontSize="12" />
-                                        <Slider Minimum="4" Maximum="38" Value="{Binding CornerRadius}" />
-                                    </StackPanel>
                                     <StackPanel Margin="0,0,10,0">
                                         <TextBlock Text="{Binding OffsetX, StringFormat=Horizontal Offset: {0:0} px}" FontSize="12" />
                                         <Slider Minimum="-500" Maximum="500" Value="{Binding OffsetX}" />
@@ -551,8 +523,8 @@
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="GogoGaga Desktop Companion — v2.4.0" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V7)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
+                                <TextBlock Text="GogoGaga Desktop Companion — v2.5.0" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V8)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
                                 <TextBlock Text="Privacy Commitment: Cursor tracking uses mouse screen coordinates only — never camera, webcam, keystrokes, or biometrics." FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <TextBlock Text="Repository: https://github.com/maniraja7806-afk/gogogaga-desktop" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 <TextBlock Text="License: MIT License • Copyright (c) 2026 maniraja7806-afk" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,12" />
