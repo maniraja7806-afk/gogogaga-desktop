@@ -2,6 +2,16 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.3.0] - 2026-12-19
+
+### Redesigned (Premium Minimalist UI/UX Redesign)
+- **Vertical Compact Mascot Notch (Primary Resting State)**: Transformed the compact resting notch into a portrait rounded-rectangle dark floating pill (`146×340` px default, `28 px` corner radius) displaying only the centered animated cursor-tracking mascot eyes with zero idle text/button clutter, plus a discreet footer badge only when live events arrive.
+- **Optional Slim Horizontal Status Notch**: Added `CompactNotchMode` (`VerticalMascot` / `HorizontalStatus`) with one-click switching in Notch Studio, Settings, and the island context menu for a slim translucent top status pill (`time`, `battery`, and up to 1–2 essential live indicators).
+- **Minimalist Expanded Command Centre**: Replaced crowded cards with a slim header (`GogoGaga` + date/time + Pin + Dashboard), single combined System telemetry strip, contextual Music/Timer/Transfer/Alert strips shown only when active, quick note + latest clipboard capture, Weather/Focus snapshot, and a sleek vector icon dock.
+- **Minimalist Overview Dashboard & Additional Modules Hub**: Redesigned `OverviewView` with combined System Overview, customizable Quick Access launcher, Live Context cards, and a dedicated `ModulesHubView` (`Additional Modules`) with search filtering across all 26 companion tools and modules.
+- **Unified Visual Design System & Animations**: Updated `ThemeManager` & `SharedStyles` to refined Dark (`#080B12`, `#10151F`, `#171E2B`, `#202938`, `#F5F7FC`, `#A4AFC0`, `#293447`, `#8585FF`) and Light (`#F5F7FA`, `#FFFFFF`, `#F0F2F7`, `#172033`, `#657084`, `#DFE4EC`, `#6865E8`) palettes with `ReducedMotion` support and SQLite Migration V6.
+- **10-Category Settings Layout**: Organized `CustomizationStudioView` into 10 clean categories (`Appearance`, `Floating Notch`, `Mascot & Eyes`, `Animations`, `Edge Lighting`, `Dashboard`, `Modules`, `Behaviour`, `Privacy`, `About`) while keeping instant live preview, `Save Changes`, `Cancel`, and `Reset Default`.
+
 ## [2.2.0] - 2026-12-19
 
 ### Fixed & Upgraded (Complete Bug Fix, UI Polish & Interaction Release)

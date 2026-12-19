@@ -2,7 +2,7 @@
 
 **Your Desktop, Your Companion.**
 
-GogoGaga is a native Windows 10/11 desktop companion inspired by Dynamic Island and crafted with C#, .NET 8, WPF, SQLite (schema v5), NAudio, and ASP.NET Core. It unites an expressive `NaturalEyeMovementEngine` cursor-following mascot, free horizontal multi-monitor island positioning, customizable notch/edge-light studio, universal command palette (`Ctrl+Space`), focus radar, live per-app system monitoring, smart notifications, cross-device LAN clipboard & file sharing (**GogoGaga Drop**), mini widget studio, and verified SQLite backup/restore.
+GogoGaga is a native Windows 10/11 desktop companion inspired by Dynamic Island and crafted with C#, .NET 8, WPF, SQLite (schema v6), NAudio, and ASP.NET Core. It features a vertical portrait Mascot Notch, optional slim horizontal Status Notch, minimalist expanded command centre, 10-category Settings, an expressive `NaturalEyeMovementEngine` cursor-following mascot, free horizontal multi-monitor positioning, customizable notch/edge-light studio, universal command palette (`Ctrl+Space`), focus radar, live per-app system monitoring, smart notifications, cross-device LAN clipboard & file sharing (**GogoGaga Drop**), Additional Modules hub, mini widget studio, and verified SQLite backup/restore.
 
 ---
 
@@ -32,7 +32,7 @@ GogoGaga is a native Windows 10/11 desktop companion inspired by Dynamic Island 
 ## Navigation Structure
 
 `DashboardWindow` organizes all workspaces into 6 collapsible sidebar groups:
-- **Home**: Overview, Mascot Studio, Mini Widgets
+- **Home**: Overview, Mascot Studio, Mini Widgets, Additional Modules
 - **Productivity**: Clipboard, Notes, Links & Search, Focus Radar, Calendar, Command Palette
 - **Files**: File Shelf, GogoGaga Drop, Cross-Device Clip, Smart Search, Backup & Restore
 - **System**: System Monitor, Notifications, Battery Saver, Desktop Integrations
@@ -45,7 +45,7 @@ GogoGaga is a native Windows 10/11 desktop companion inspired by Dynamic Island 
 
 - **Language & Framework**: C# / .NET 8 (`net8.0` & `net8.0-windows`)
 - **UI**: WPF + XAML + `CommunityToolkit.Mvvm`
-- **Database**: SQLite (`Microsoft.Data.Sqlite`) with versioned migrations (Schema V1 + V2) and repository pattern
+- **Database**: SQLite (`Microsoft.Data.Sqlite`) with versioned migrations (Schema V1–V6) and repository pattern
 - **Networking & QR**: ASP.NET Core Minimal API (`Kestrel`), `QRCoder`, `ZXing.Net`
 - **Audio & Media**: `NAudio`, `TagLibSharp`, `System.Speech`
 - **Logging & Testing**: `Serilog`, `xUnit`
@@ -56,7 +56,7 @@ GogoGaga is a native Windows 10/11 desktop companion inspired by Dynamic Island 
 ## Installation & Launch
 
 ### From Local Package / MSI Installer
-1. Build or locate `installer/bin/GogoGaga-2.2.0-win-x64.msi` (or portable `installer/bin/GogoGaga-2.2.0-win-x64.zip`).
+1. Build or locate `installer/bin/GogoGaga-2.3.0-win-x64.msi` (or portable `installer/bin/GogoGaga-2.3.0-win-x64.zip`).
 2. Run the `.msi` installer (per-user install to `%LocalAppData%\GogoGaga` with Start Menu & Desktop shortcuts), or extract the `.zip` and run `GogoGaga.exe`.
 3. To uninstall, remove **GogoGaga** via Windows Installed Apps or run `uninstall.ps1`.
 

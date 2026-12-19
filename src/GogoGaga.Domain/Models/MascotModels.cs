@@ -59,7 +59,11 @@ public sealed class CustomizationProfile
     public string Id { get; set; } = "default";
     public string Name { get; set; } = "Default Profile";
     public AppThemeMode ThemeMode { get; set; } = AppThemeMode.Dark;
-    public string AccentColorHex { get; set; } = "#6366F1";
+    public string AccentColorHex { get; set; } = "#8585FF";
+    public CompactNotchMode CompactNotchMode { get; set; } = CompactNotchMode.VerticalMascot;
+    public double VerticalNotchWidth { get; set; } = 146;
+    public double VerticalNotchHeight { get; set; } = 340;
+    public double VerticalNotchCornerRadius { get; set; } = 28;
     public double IslandCompactWidth { get; set; } = 390;
     public double IslandCompactHeight { get; set; } = 48;
     public double IslandExpandedWidth { get; set; } = 760;
@@ -207,6 +211,11 @@ public sealed class CustomizationProfile
     public double PupilMovementRange { get; set; } = 1.0;
     public double NaturalMovementIntensity { get; set; } = 0.85;
     public int CursorPollIntervalMs { get; set; } = 16;
+
+    // Minimalist UI, Motion & Dashboard Customization
+    public bool ReducedMotion { get; set; } = false;
+    public bool ShowMusicWidgetWhenIdle { get; set; } = false;
+    public string QuickAccessRoutesCsv { get; set; } = "System Monitor,Clipboard,File Shelf,GogoGaga Drop,Notes,Calendar,Music Player,Settings";
 
     public CustomizationProfile Clone() => (CustomizationProfile)MemberwiseClone();
 }

@@ -295,3 +295,9 @@ public enum SnapStrength
     Normal = 2,
     Magnetic = 3
 }
+
+public enum CompactNotchMode
+{
+    VerticalMascot = 0,
+    HorizontalStatus = 1
+}

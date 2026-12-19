@@ -388,6 +388,15 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
 
     public ObservableCollection<CustomizationProfile> Profiles { get; } = new();
     public IReadOnlyList<AppThemeMode> ThemeModes { get; } = Enum.GetValues<AppThemeMode>();
+    public IReadOnlyList<CompactNotchMode> CompactNotchModes { get; } = Enum.GetValues<CompactNotchMode>();
+    public IReadOnlyList<NotchShapePreset> NotchShapes { get; } = Enum.GetValues<NotchShapePreset>();
+    public IReadOnlyList<NotchVisualStyle> NotchStyles { get; } = Enum.GetValues<NotchVisualStyle>();
+    public IReadOnlyList<NotchVisibilityMode> VisibilityModes { get; } = Enum.GetValues<NotchVisibilityMode>();
+    public IReadOnlyList<EdgeLightEffect> EdgeEffects { get; } = Enum.GetValues<EdgeLightEffect>();
+    public IReadOnlyList<EdgeLightSpeed> EdgeSpeeds { get; } = Enum.GetValues<EdgeLightSpeed>();
+    public IReadOnlyList<EdgeLightTrigger> EdgeTriggers { get; } = Enum.GetValues<EdgeLightTrigger>();
+    public IReadOnlyList<IslandMonitorLayout> MonitorLayouts { get; } = Enum.GetValues<IslandMonitorLayout>();
+    public IReadOnlyList<MascotPersonality> Personalities { get; } = Enum.GetValues<MascotPersonality>();
     public IReadOnlyList<MonitorDescriptor> Monitors { get; private set; } = DesktopWindowHelper.GetMonitors();
 
     [ObservableProperty] private CustomizationProfile _editableProfile = new();
@@ -398,20 +407,28 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     [ObservableProperty] private string _monitorWarning = string.Empty;
 
     // Live-previewed Floating Island & Appearance properties
+    [ObservableProperty] private CompactNotchMode _compactNotchMode = CompactNotchMode.VerticalMascot;
+    [ObservableProperty] private double _verticalNotchWidth = 146;
+    [ObservableProperty] private double _verticalNotchHeight = 340;
+    [ObservableProperty] private double _verticalNotchCornerRadius = 28;
     [ObservableProperty] private double _compactWidth = 390;
     [ObservableProperty] private double _compactHeight = 48;
     [ObservableProperty] private double _cornerRadius = 24;
     [ObservableProperty] private double _transparency = 0.90;
     [ObservableProperty] private double _offsetX = 0;
-    [ObservableProperty] private double _offsetY = 10;
+    [ObservableProperty] private double _offsetY = 0;
     [ObservableProperty] private int _monitorIndex = 0;
     [ObservableProperty] private MonitorDescriptor? _selectedMonitor;
+    [ObservableProperty] private bool _showNotch = true;
     [ObservableProperty] private bool _eyesEnabled = true;
     [ObservableProperty] private bool _alwaysOnTop = true;
     [ObservableProperty] private bool _expandOnHover = true;
     [ObservableProperty] private bool _autoCollapse = true;
+    [ObservableProperty] private bool _reducedMotion = false;
+    [ObservableProperty] private bool _showMusicWidgetWhenIdle = false;
     [ObservableProperty] private AppThemeMode _themeMode = AppThemeMode.Dark;
-    [ObservableProperty] private string _accentColorHex = "#6366F1";
+    [ObservableProperty] private string _accentColorHex = "#8585FF";
+    [ObservableProperty] private string _quickAccessRoutesCsv = "System Monitor,Clipboard,File Shelf,GogoGaga Drop,Notes,Calendar,Music Player,Settings";
 
     // Compact widget toggles
     [ObservableProperty] private bool _showWidgetMascot = true;
@@ -454,6 +471,10 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         try
         {
             EditableProfile = profile.Clone();
+            CompactNotchMode = EditableProfile.CompactNotchMode;
+            VerticalNotchWidth = EditableProfile.VerticalNotchWidth;
+            VerticalNotchHeight = EditableProfile.VerticalNotchHeight;
+            VerticalNotchCornerRadius = EditableProfile.VerticalNotchCornerRadius;
             CompactWidth = EditableProfile.IslandCompactWidth;
             CompactHeight = EditableProfile.IslandCompactHeight;
             CornerRadius = EditableProfile.IslandCornerRadius;
@@ -476,18 +497,84 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
                 SelectedMonitor = null;
             }
 
+            ShowNotch = EditableProfile.ShowNotch;
             EyesEnabled = EditableProfile.EyesEnabled;
             AlwaysOnTop = EditableProfile.AlwaysOnTop;
             ExpandOnHover = EditableProfile.ExpandOnHover;
             AutoCollapse = EditableProfile.AutoCollapse;
+            ReducedMotion = EditableProfile.ReducedMotion;
+            ShowMusicWidgetWhenIdle = EditableProfile.ShowMusicWidgetWhenIdle;
             ThemeMode = EditableProfile.ThemeMode;
             AccentColorHex = EditableProfile.AccentColorHex;
+            QuickAccessRoutesCsv = EditableProfile.QuickAccessRoutesCsv;
             SyncWidgetFlagsFromCsv(EditableProfile.CompactWidgetsCsv);
         }
         finally
         {
             _suppressLivePreview = false;
         }
+    }
+
+    partial void OnCompactNotchModeChanged(CompactNotchMode value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.CompactNotchMode = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnVerticalNotchWidthChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.VerticalNotchWidth = Math.Clamp(value, 110, 220);
+        TriggerLivePreview();
+    }
+
+    partial void OnVerticalNotchHeightChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.VerticalNotchHeight = Math.Clamp(value, 180, 420);
+        TriggerLivePreview();
+    }
+
+    partial void OnVerticalNotchCornerRadiusChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.VerticalNotchCornerRadius = Math.Clamp(value, 12, 48);
+        TriggerLivePreview();
+    }
+
+    partial void OnShowNotchChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.ShowNotch = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnReducedMotionChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.ReducedMotion = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnShowMusicWidgetWhenIdleChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.ShowMusicWidgetWhenIdle = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnQuickAccessRoutesCsvChanged(string value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.QuickAccessRoutesCsv = value ?? string.Empty;
+        TriggerLivePreview();
+    }
+
+    [RelayCommand]
+    public void SelectAccentSwatch(string hex)
+    {
+        AccentColorHex = hex;
     }
 
     partial void OnCompactWidthChanged(double value)

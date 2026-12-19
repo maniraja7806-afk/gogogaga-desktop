@@ -85,6 +85,9 @@
                                 <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Mini Widgets" ToolTip="Mini Widget Studio">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="⊞" Width="24" FontSize="14" /><TextBlock Text="Mini Widgets" /></StackPanel>
                                 </Button>
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Additional Modules" ToolTip="All Additional Modules &amp; Tools">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="☷" Width="24" FontSize="14" /><TextBlock Text="Additional Modules" /></StackPanel>
+                                </Button>
                             </StackPanel>
                         </Expander>
 

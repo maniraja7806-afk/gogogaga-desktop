@@ -52,12 +52,18 @@ public partial class NotchStudioView : System.Windows.Controls.UserControl
 
     private void SyncPreviewBox(CustomizationProfile p)
     {
-        double previewW = Math.Clamp(p.IslandCompactWidth * 0.65, 48, 360);
-        double previewH = Math.Clamp(p.IslandCompactHeight, 12, 60);
+        bool isVertical = p.CompactNotchMode == CompactNotchMode.VerticalMascot && p.NotchStyle != NotchVisualStyle.Line;
+        double previewW = isVertical
+            ? Math.Clamp(p.VerticalNotchWidth * 0.55, 62, 120)
+            : Math.Clamp(p.IslandCompactWidth * 0.65, 48, 360);
+        double previewH = isVertical
+            ? Math.Clamp(p.VerticalNotchHeight * 0.28, 64, 96)
+            : Math.Clamp(p.IslandCompactHeight, 12, 60);
         PreviewNotchPill.Width = previewW;
         PreviewNotchPill.Height = previewH;
 
-        double clampedRadius = Math.Min(p.IslandCornerRadius, previewH * 0.5);
+        double rawRadius = isVertical ? p.VerticalNotchCornerRadius * 0.65 : p.IslandCornerRadius;
+        double clampedRadius = Math.Min(rawRadius, previewH * 0.5);
         CornerRadius cr = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line
             ? new CornerRadius(0, 0, clampedRadius, clampedRadius)
             : new CornerRadius(clampedRadius);

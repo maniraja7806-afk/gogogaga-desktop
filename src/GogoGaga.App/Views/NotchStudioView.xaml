@@ -72,6 +72,48 @@
                 </StackPanel>
             </Border>
 
+            <!-- 0. COMPACT RESTING PRESENTATION: VERTICAL MASCOT NOTCH vs SLIM STATUS NOTCH -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16" xmlns:enums="clr-namespace:GogoGaga.Domain.Enums;assembly=GogoGaga.Domain">
+                <StackPanel>
+                    <TextBlock Text="Compact Resting Mode" FontSize="17" FontWeight="Bold" Margin="0,0,0,4" />
+                    <TextBlock Text="Choose between the vertical portrait Mascot Notch or the slim horizontal top Status Notch." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12" />
+                    <UniformGrid Columns="2" Margin="0,0,0,12">
+                        <Button Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Padding="12" Command="{Binding SelectCompactModeCommand}" CommandParameter="{x:Static enums:CompactNotchMode.VerticalMascot}">
+                            <StackPanel>
+                                <Border Background="#07090E" CornerRadius="10" Height="64" Margin="0,0,0,8" BorderBrush="#253044" BorderThickness="1">
+                                    <Border Width="26" Height="46" CornerRadius="8" Background="#10151F" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="1. Mascot Notch (Vertical)" FontWeight="Bold" />
+                                <TextBlock Text="Tall dark portrait notch (~146×340 px) with expressive eyes centered cleanly." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButtonStyle}" Padding="12" Command="{Binding SelectCompactModeCommand}" CommandParameter="{x:Static enums:CompactNotchMode.HorizontalStatus}">
+                            <StackPanel>
+                                <Border Background="#07090E" CornerRadius="10" Height="64" Margin="0,0,0,8" BorderBrush="#253044" BorderThickness="1">
+                                    <Border Width="96" Height="16" CornerRadius="8" Background="#10151F" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5" VerticalAlignment="Top" Margin="0,10,0,0" />
+                                </Border>
+                                <TextBlock Text="2. Status Notch (Slim Horizontal)" FontWeight="Bold" />
+                                <TextBlock Text="Slim horizontal translucent bar showing time, battery, and 1–2 essential indicators." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+                    <UniformGrid Columns="3">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Draft.VerticalNotchWidth, StringFormat=Vertical Width: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="110" Maximum="220" Value="{Binding Draft.VerticalNotchWidth}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Draft.VerticalNotchHeight, StringFormat=Vertical Height: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="180" Maximum="420" Value="{Binding Draft.VerticalNotchHeight}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Draft.VerticalNotchCornerRadius, StringFormat=Vertical Radius: {0:0} px}" FontSize="12" />
+                            <Slider Minimum="12" Maximum="48" Value="{Binding Draft.VerticalNotchCornerRadius}" ValueChanged="OnSliderChanged" />
+                        </StackPanel>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
             <!-- 1. NOTCH SHAPE (6 OPTIONS) & NOTCH SIZE -->
             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
                 <StackPanel>

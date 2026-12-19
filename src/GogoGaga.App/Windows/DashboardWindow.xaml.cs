@@ -46,7 +46,15 @@ public partial class DashboardWindow : Window
         {
             view = name switch
             {
-                "Overview" => new OverviewView(_sp.GetRequiredService<INotificationService>(), _sp.GetRequiredService<IStorageRepository>()),
+                "Overview" => new OverviewView(
+                    _sp.GetRequiredService<INotificationService>(),
+                    _sp.GetRequiredService<IStorageRepository>(),
+                    _sp.GetService<SystemMonitorDashboardViewModel>(),
+                    _sp.GetService<MusicPlayerViewModel>(),
+                    _sp.GetService<TimerProductivityViewModel>(),
+                    _sp.GetService<FocusRadarViewModel>(),
+                    _sp.GetService<ISettingsService>()),
+                "Additional Modules" => new ModulesHubView(),
                 "Notch Studio" => new NotchStudioView(_sp.GetRequiredService<NotchStudioViewModel>(), _sp.GetRequiredService<MascotStudioViewModel>()),
                 "Mascot Studio" or "Mascot Creator" => new MascotStudioView(_sp.GetRequiredService<MascotStudioViewModel>(), _sp.GetRequiredService<MascotEngineController>()),
                 "Mini Widgets" => new MiniWidgetsView(_sp.GetRequiredService<MiniWidgetsViewModel>()),
@@ -77,8 +85,17 @@ public partial class DashboardWindow : Window
                     _sp.GetRequiredService<AppLauncherViewModel>(),
                     _sp.GetRequiredService<WorldClockViewModel>(),
                     _sp.GetRequiredService<ExtraUtilitiesViewModel>()),
-                "Settings" => new CustomizationStudioView(_sp.GetRequiredService<CustomizationStudioViewModel>()),
-                _ => new OverviewView(_sp.GetRequiredService<INotificationService>(), _sp.GetRequiredService<IStorageRepository>())
+                "Settings" => new CustomizationStudioView(
+                    _sp.GetRequiredService<CustomizationStudioViewModel>(),
+                    _sp.GetService<MascotStudioViewModel>()),
+                _ => new OverviewView(
+                    _sp.GetRequiredService<INotificationService>(),
+                    _sp.GetRequiredService<IStorageRepository>(),
+                    _sp.GetService<SystemMonitorDashboardViewModel>(),
+                    _sp.GetService<MusicPlayerViewModel>(),
+                    _sp.GetService<TimerProductivityViewModel>(),
+                    _sp.GetService<FocusRadarViewModel>(),
+                    _sp.GetService<ISettingsService>())
             };
             _views[name] = view;
         }

@@ -96,8 +96,16 @@ public sealed class FloatingIslandAnimationController
         UIElement minimalBarView,
         bool expand,
         bool isMinimalCollapsed,
-        int? overrideDurationMs = null)
+        int? overrideDurationMs = null,
+        bool reducedMotion = false)
     {
+        if (reducedMotion)
+        {
+            SnapToState(window, cornerRadiusProperty, targetWidth, targetHeight, targetLeft, targetTop, targetCornerRadius,
+                compactView, expandedView, minimalBarView, expand, isMinimalCollapsed);
+            return;
+        }
+
         int version = ++_transitionVersion;
         State = expand ? IslandTransitionState.Expanding : IslandTransitionState.Collapsing;
 

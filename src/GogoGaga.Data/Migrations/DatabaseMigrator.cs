@@ -52,6 +52,10 @@ public static class DatabaseMigrator
         {
             await ApplyMigrationV5Async(connection);
         }
+        if (currentVersion < 6)
+        {
+            await ApplyMigrationV6Async(connection);
+        }
     }
 
     private static async Task ApplyMigrationV1Async(SqliteConnection connection)
@@ -433,6 +437,33 @@ public static class DatabaseMigrator
         {
             mark.Transaction = (SqliteTransaction)tx;
             mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (5, @now);";
+            mark.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
+            await mark.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV6Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+
+        // Update built-in default profile accent to refined minimalist #8585FF while preserving custom profiles & positions
+        await using (var updateDefault = connection.CreateCommand())
+        {
+            updateDefault.Transaction = (SqliteTransaction)tx;
+            updateDefault.CommandText = """
+                UPDATE customization_profiles
+                SET json_data = REPLACE(json_data, '"accentColorHex":"#6366F1"', '"accentColorHex":"#8585FF"')
+                WHERE id = 'default';
+                """;
+            await updateDefault.ExecuteNonQueryAsync();
+        }
+
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = (SqliteTransaction)tx;
+            mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (6, @now);";
             mark.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
             await mark.ExecuteNonQueryAsync();
         }

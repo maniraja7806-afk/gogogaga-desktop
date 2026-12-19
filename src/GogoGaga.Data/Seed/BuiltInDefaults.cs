@@ -211,7 +211,8 @@ public static class BuiltInDefaults
     [
         new()
         {
-            Id = "default", Name = "Default", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#6366F1",
+            Id = "default", Name = "Default", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#8585FF",
+            CompactNotchMode = CompactNotchMode.VerticalMascot,
             NotchShape = NotchShapePreset.Default, NotchStyle = NotchVisualStyle.Notch, VisibilityMode = NotchVisibilityMode.Always,
             RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-vayli",
             IslandOffsetY = 0, IslandExpandedWidth = 760, IslandExpandedHeight = 384

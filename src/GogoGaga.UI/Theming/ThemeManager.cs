@@ -7,7 +7,7 @@ namespace GogoGaga.UI.Theming;
 public static class ThemeManager
 {
     public static AppThemeMode CurrentMode { get; private set; } = AppThemeMode.Dark;
-    public static string CurrentAccentHex { get; private set; } = "#6366F1";
+    public static string CurrentAccentHex { get; private set; } = "#8585FF";
     public static double CurrentTransparency { get; private set; } = 0.92;
 
     public static event EventHandler<AppThemeMode>? ThemeApplied;
@@ -48,50 +48,56 @@ public static class ThemeManager
 
     public static ThemePalette BuildPalette(AppThemeMode mode, string accentHex, double islandTransparency = 0.92)
     {
-        Color accent = ParseColor(accentHex, Color.FromRgb(99, 102, 241));
+        Color defaultAccent = mode == AppThemeMode.Dark
+            ? Color.FromRgb(133, 133, 255) // #8585FF
+            : Color.FromRgb(104, 101, 232); // #6865E8
+        Color accent = string.IsNullOrWhiteSpace(accentHex) ||
+                       string.Equals(accentHex.Trim(), "#8585FF", StringComparison.OrdinalIgnoreCase) && mode == AppThemeMode.Light
+            ? defaultAccent
+            : ParseColor(accentHex, defaultAccent);
         Color accentLight = Color.FromRgb(
-            (byte)Math.Min(255, accent.R + 42),
-            (byte)Math.Min(255, accent.G + 42),
-            (byte)Math.Min(255, accent.B + 42));
-        Color accentSoft = Color.FromArgb(mode == AppThemeMode.Dark ? (byte)48 : (byte)32, accent.R, accent.G, accent.B);
+            (byte)Math.Min(255, accent.R + 36),
+            (byte)Math.Min(255, accent.G + 36),
+            (byte)Math.Min(255, accent.B + 36));
+        Color accentSoft = Color.FromArgb(mode == AppThemeMode.Dark ? (byte)42 : (byte)28, accent.R, accent.G, accent.B);
 
         byte glassAlpha = (byte)Math.Clamp(Math.Round(islandTransparency * 255), 110, 252);
 
         if (mode == AppThemeMode.Dark)
         {
             return new ThemePalette(
-                IslandBg: Color.FromArgb(glassAlpha, 11, 16, 32),
-                NotchBlackPill: Color.FromArgb(glassAlpha, 5, 6, 10),
-                WindowBg: Color.FromRgb(11, 16, 32),          // #0B1020
-                SidebarBg: Color.FromRgb(14, 21, 40),         // #0E1528
-                CardBg: Color.FromRgb(20, 28, 46),            // #141C2E
-                Surface: Color.FromRgb(20, 28, 46),           // #141C2E
-                SurfaceAlt: Color.FromRgb(28, 38, 58),        // #1C263A
-                SurfaceHover: Color.FromRgb(37, 50, 76),      // #25324C
-                InputBg: Color.FromRgb(28, 38, 58),           // #1C263A
-                InputHoverBg: Color.FromRgb(34, 46, 70),      // #222E46
-                InputFocusedBg: Color.FromRgb(31, 42, 66),    // #1F2A42
-                InputDisabledBg: Color.FromRgb(19, 27, 44),   // #131B2C
-                InputBorder: Color.FromRgb(48, 59, 83),       // #303B53
-                InputHoverBorder: Color.FromRgb(75, 91, 124), // #4B5B7C
-                InputDisabledBorder: Color.FromRgb(35, 44, 64),
-                GlassBorder: Color.FromRgb(48, 59, 83),       // #303B53
-                TextPrimary: Color.FromRgb(244, 246, 255),    // #F4F6FF
-                TextSecondary: Color.FromRgb(170, 181, 204),  // #AAB5CC
-                TextDisabled: Color.FromRgb(100, 116, 139),   // #64748B
-                PlaceholderText: Color.FromRgb(124, 139, 166),
-                PopupBg: Color.FromRgb(24, 34, 54),           // #182236
-                PopupBorder: Color.FromRgb(58, 72, 102),      // #3A4866
-                PopupItemHover: Color.FromRgb(38, 52, 80),    // #263450
+                IslandBg: Color.FromArgb(glassAlpha, 12, 16, 26),
+                NotchBlackPill: Color.FromArgb(glassAlpha, 7, 9, 14),
+                WindowBg: Color.FromRgb(8, 11, 18),           // #080B12
+                SidebarBg: Color.FromRgb(12, 16, 26),         // #0C101A
+                CardBg: Color.FromRgb(16, 21, 31),            // #10151F
+                Surface: Color.FromRgb(16, 21, 31),           // #10151F
+                SurfaceAlt: Color.FromRgb(23, 30, 43),        // #171E2B
+                SurfaceHover: Color.FromRgb(32, 41, 56),      // #202938
+                InputBg: Color.FromRgb(23, 30, 43),           // #171E2B
+                InputHoverBg: Color.FromRgb(32, 41, 56),      // #202938
+                InputFocusedBg: Color.FromRgb(27, 35, 50),    // #1B2332
+                InputDisabledBg: Color.FromRgb(15, 20, 30),   // #0F141E
+                InputBorder: Color.FromRgb(41, 52, 71),       // #293447
+                InputHoverBorder: Color.FromRgb(68, 84, 112), // #445470
+                InputDisabledBorder: Color.FromRgb(31, 40, 56),
+                GlassBorder: Color.FromRgb(41, 52, 71),       // #293447
+                TextPrimary: Color.FromRgb(245, 247, 252),    // #F5F7FC
+                TextSecondary: Color.FromRgb(164, 175, 192),  // #A4AFC0
+                TextDisabled: Color.FromRgb(98, 111, 134),    // #626F86
+                PlaceholderText: Color.FromRgb(122, 135, 158),
+                PopupBg: Color.FromRgb(20, 27, 40),           // #141B28
+                PopupBorder: Color.FromRgb(49, 62, 85),       // #313E55
+                PopupItemHover: Color.FromRgb(32, 41, 56),    // #202938
                 PopupItemSelected: Color.FromRgb(
-                    (byte)Math.Clamp(24 + accent.R / 4, 36, 96),
-                    (byte)Math.Clamp(34 + accent.G / 4, 44, 110),
-                    (byte)Math.Clamp(54 + accent.B / 3, 72, 155)),
-                SelectionHighlight: Color.FromArgb(95, accent.R, accent.G, accent.B),
-                ScrollThumb: Color.FromRgb(58, 72, 102),
-                ScrollThumbHover: Color.FromRgb(82, 100, 138),
+                    (byte)Math.Clamp(22 + accent.R / 4, 34, 96),
+                    (byte)Math.Clamp(28 + accent.G / 4, 40, 108),
+                    (byte)Math.Clamp(44 + accent.B / 3, 68, 155)),
+                SelectionHighlight: Color.FromArgb(90, accent.R, accent.G, accent.B),
+                ScrollThumb: Color.FromRgb(49, 62, 85),
+                ScrollThumbHover: Color.FromRgb(74, 92, 122),
                 Error: Color.FromRgb(248, 113, 113),
-                ErrorBg: Color.FromRgb(42, 21, 27),
+                ErrorBg: Color.FromRgb(40, 20, 26),
                 Accent: accent,
                 AccentLight: accentLight,
                 AccentSoft: accentSoft);
@@ -99,30 +105,30 @@ public static class ThemeManager
 
         return new ThemePalette(
             IslandBg: Color.FromArgb(glassAlpha, 255, 255, 255),
-            NotchBlackPill: Color.FromArgb(glassAlpha, 12, 15, 24),
-            WindowBg: Color.FromRgb(245, 247, 252),           // #F5F7FC
+            NotchBlackPill: Color.FromArgb(glassAlpha, 11, 14, 22),
+            WindowBg: Color.FromRgb(245, 247, 250),           // #F5F7FA
             SidebarBg: Color.FromRgb(255, 255, 255),          // #FFFFFF
             CardBg: Color.FromRgb(255, 255, 255),             // #FFFFFF
             Surface: Color.FromRgb(255, 255, 255),            // #FFFFFF
-            SurfaceAlt: Color.FromRgb(239, 243, 250),         // #EFF3FA
-            SurfaceHover: Color.FromRgb(226, 232, 244),       // #E2E8F4
+            SurfaceAlt: Color.FromRgb(240, 242, 247),         // #F0F2F7
+            SurfaceHover: Color.FromRgb(230, 234, 242),       // #E6EAF2
             InputBg: Color.FromRgb(255, 255, 255),            // #FFFFFF
-            InputHoverBg: Color.FromRgb(248, 250, 255),       // #F8FAFF
+            InputHoverBg: Color.FromRgb(248, 249, 252),       // #F8F9FC
             InputFocusedBg: Color.FromRgb(255, 255, 255),     // #FFFFFF
-            InputDisabledBg: Color.FromRgb(241, 244, 249),    // #F1F4F9
-            InputBorder: Color.FromRgb(216, 222, 234),        // #D8DEEA
-            InputHoverBorder: Color.FromRgb(148, 163, 184),   // #94A3B8
-            InputDisabledBorder: Color.FromRgb(226, 232, 240),
-            GlassBorder: Color.FromRgb(216, 222, 234),        // #D8DEEA
+            InputDisabledBg: Color.FromRgb(242, 244, 248),    // #F2F4F8
+            InputBorder: Color.FromRgb(223, 228, 236),        // #DFE4EC
+            InputHoverBorder: Color.FromRgb(155, 168, 189),   // #9BA8BD
+            InputDisabledBorder: Color.FromRgb(230, 234, 240),
+            GlassBorder: Color.FromRgb(223, 228, 236),        // #DFE4EC
             TextPrimary: Color.FromRgb(23, 32, 51),           // #172033
-            TextSecondary: Color.FromRgb(89, 101, 121),       // #596579
+            TextSecondary: Color.FromRgb(101, 112, 132),      // #657084
             TextDisabled: Color.FromRgb(148, 163, 184),       // #94A3B8
             PlaceholderText: Color.FromRgb(138, 150, 168),
             PopupBg: Color.FromRgb(255, 255, 255),            // #FFFFFF
-            PopupBorder: Color.FromRgb(203, 213, 225),        // #CBD5E1
-            PopupItemHover: Color.FromRgb(238, 242, 255),     // #EEF2FF
-            PopupItemSelected: Color.FromRgb(224, 231, 255),  // #E0E7FF
-            SelectionHighlight: Color.FromArgb(64, accent.R, accent.G, accent.B),
+            PopupBorder: Color.FromRgb(212, 219, 230),        // #D4DBE6
+            PopupItemHover: Color.FromRgb(240, 242, 247),     // #F0F2F7
+            PopupItemSelected: Color.FromRgb(228, 232, 252),  // #E4E8FC
+            SelectionHighlight: Color.FromArgb(60, accent.R, accent.G, accent.B),
             ScrollThumb: Color.FromRgb(203, 213, 225),
             ScrollThumbHover: Color.FromRgb(148, 163, 184),
             Error: Color.FromRgb(220, 38, 38),
@@ -135,7 +141,7 @@ public static class ThemeManager
     public static void ApplyTheme(AppThemeMode mode, string accentHex, double islandTransparency = 0.92)
     {
         CurrentMode = mode;
-        CurrentAccentHex = string.IsNullOrWhiteSpace(accentHex) ? "#6366F1" : accentHex;
+        CurrentAccentHex = string.IsNullOrWhiteSpace(accentHex) ? "#8585FF" : accentHex;
         CurrentTransparency = islandTransparency;
 
         var res = Application.Current?.Resources;

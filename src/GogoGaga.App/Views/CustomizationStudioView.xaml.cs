@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using GogoGaga.Domain.Models;
 using GogoGaga.Modules.ViewModels;
 
 namespace GogoGaga.App.Views;
@@ -8,13 +9,97 @@ namespace GogoGaga.App.Views;
 public partial class CustomizationStudioView : System.Windows.Controls.UserControl
 {
     private readonly CustomizationStudioViewModel _vm;
+    private readonly MascotStudioViewModel? _mascotVm;
+    private bool _initializing;
 
     public CustomizationStudioView(CustomizationStudioViewModel vm)
+        : this(vm, null)
+    {
+    }
+
+    public CustomizationStudioView(CustomizationStudioViewModel vm, MascotStudioViewModel? mascotVm)
     {
         InitializeComponent();
         _vm = vm;
+        _mascotVm = mascotVm;
         DataContext = vm;
-        Loaded += async (_, _) => await vm.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            _initializing = true;
+            try
+            {
+                await vm.LoadAsync();
+                if (_mascotVm != null)
+                {
+                    await _mascotVm.LoadAsync();
+                    QuickEyePresetCombo.ItemsSource = _mascotVm.EyePresets;
+                    QuickEyePresetCombo.SelectedItem = _mascotVm.EyePresets.FirstOrDefault(x => x.Id == _mascotVm.ActiveEyePreset.Id)
+                        ?? _mascotVm.ActiveEyePreset;
+                }
+                ShowCategory("Appearance");
+            }
+            finally
+            {
+                _initializing = false;
+            }
+        };
+    }
+
+    private void OnSelectCategory(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button btn && btn.Tag is string category)
+            ShowCategory(category);
+    }
+
+    private void ShowCategory(string category)
+    {
+        PanelAppearance.Visibility = category == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
+        PanelFloatingNotch.Visibility = category == "Floating Notch" ? Visibility.Visible : Visibility.Collapsed;
+        PanelMascotAndEyes.Visibility = category == "Mascot & Eyes" ? Visibility.Visible : Visibility.Collapsed;
+        PanelAnimations.Visibility = category == "Animations" ? Visibility.Visible : Visibility.Collapsed;
+        PanelEdgeLighting.Visibility = category == "Edge Lighting" ? Visibility.Visible : Visibility.Collapsed;
+        PanelDashboard.Visibility = category == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
+        PanelModules.Visibility = category == "Modules" ? Visibility.Visible : Visibility.Collapsed;
+        PanelBehaviour.Visibility = category == "Behaviour" ? Visibility.Visible : Visibility.Collapsed;
+        PanelPrivacy.Visibility = category == "Privacy" ? Visibility.Visible : Visibility.Collapsed;
+        PanelAbout.Visibility = category == "About" ? Visibility.Visible : Visibility.Collapsed;
+
+        foreach (var child in CategoryNavStack.Children.OfType<System.Windows.Controls.Button>())
+        {
+            bool active = string.Equals(child.Tag?.ToString(), category, StringComparison.OrdinalIgnoreCase);
+            child.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            child.SetResourceReference(BorderBrushProperty, active ? "AccentBrush" : "GlassBorderBrush");
+            child.SetResourceReference(BackgroundProperty, active ? "AccentSoftBrush" : "SurfaceAltBrush");
+        }
+    }
+
+    private void OnFieldChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing || !IsLoaded) return;
+        _vm.MarkDirty();
+    }
+
+    private void OnTextFieldChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_initializing || !IsLoaded) return;
+        _vm.MarkDirty();
+    }
+
+    private void OnSliderFieldChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_initializing || !IsLoaded) return;
+        _vm.MarkDirty();
+    }
+
+    private async void OnQuickEyePresetSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing || !IsLoaded || _mascotVm == null) return;
+        if (QuickEyePresetCombo.SelectedItem is EyePreset preset)
+        {
+            await _mascotVm.SelectEyePresetAsync(preset);
+            _vm.EditableProfile.EyePresetId = preset.Id;
+            _vm.MarkDirty();
+        }
     }
 
     private void OnOpenSubStudio(object sender, RoutedEventArgs e)

@@ -189,6 +189,13 @@ public sealed partial class NotchStudioViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void SelectCompactMode(CompactNotchMode mode)
+    {
+        Draft.CompactNotchMode = mode;
+        MarkChangedAndApplyLive();
+    }
+
+    [RelayCommand]
     public void SelectShape(NotchShapePreset shape)
     {
         Draft.NotchShape = shape;

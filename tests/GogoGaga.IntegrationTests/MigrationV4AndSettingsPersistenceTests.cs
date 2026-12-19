@@ -119,6 +119,52 @@ public sealed class MigrationV4AndSettingsPersistenceTests : IDisposable
         Assert.Equal(384, settings.Current.IslandExpandedHeight);
     }
 
+    [Fact]
+    public async Task MigrationV6_Updates_Default_Accent_And_Persists_CompactNotchMode_And_ReducedMotion()
+    {
+        var v6DbPath = Path.Combine(_tempDir, "legacy_v5.db");
+        var seedRepo = new SqliteStorageRepository(v6DbPath);
+        await seedRepo.InitializeAsync();
+        SqliteConnection.ClearAllPools();
+
+        await using (var conn = new SqliteConnection($"Data Source={v6DbPath}"))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                DELETE FROM schema_migrations WHERE version >= 6;
+                UPDATE customization_profiles
+                SET json_data = '{"id":"default","name":"Default","accentColorHex":"#6366F1","notchStyle":1}',
+                    is_active = 1
+                WHERE id = 'default';
+                """;
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var repo = new SqliteStorageRepository(v6DbPath);
+        await repo.InitializeAsync();
+        var settings = new SettingsService(repo);
+        await settings.LoadAsync();
+
+        Assert.Equal("#8585FF", settings.Current.AccentColorHex);
+        Assert.Equal(CompactNotchMode.VerticalMascot, settings.Current.CompactNotchMode);
+
+        var modified = settings.Current.Clone();
+        modified.CompactNotchMode = CompactNotchMode.HorizontalStatus;
+        modified.ReducedMotion = true;
+        modified.VerticalNotchWidth = 150;
+        await settings.SaveAsync(modified);
+
+        var repo2 = new SqliteStorageRepository(v6DbPath);
+        await repo2.InitializeAsync();
+        var settings2 = new SettingsService(repo2);
+        await settings2.LoadAsync();
+
+        Assert.Equal(CompactNotchMode.HorizontalStatus, settings2.Current.CompactNotchMode);
+        Assert.True(settings2.Current.ReducedMotion);
+        Assert.Equal(150, settings2.Current.VerticalNotchWidth);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

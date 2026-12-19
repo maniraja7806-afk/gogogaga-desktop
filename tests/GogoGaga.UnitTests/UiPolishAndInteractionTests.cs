@@ -47,23 +47,76 @@ public sealed class UiPolishAndInteractionTests : IDisposable
     [Fact]
     public void ThemePalette_DarkAndLight_Have_HighContrast_Input_And_Popup_Colors()
     {
-        var dark = ThemeManager.BuildPalette(AppThemeMode.Dark, "#6366F1");
-        Assert.Equal(Color.FromRgb(11, 16, 32), dark.WindowBg);
-        Assert.Equal(Color.FromRgb(20, 28, 46), dark.CardBg);
-        Assert.Equal(Color.FromRgb(28, 38, 58), dark.InputBg);
-        Assert.Equal(Color.FromRgb(244, 246, 255), dark.TextPrimary);
+        var dark = ThemeManager.BuildPalette(AppThemeMode.Dark, "#8585FF");
+        Assert.Equal(Color.FromRgb(8, 11, 18), dark.WindowBg);
+        Assert.Equal(Color.FromRgb(16, 21, 31), dark.CardBg);
+        Assert.Equal(Color.FromRgb(23, 30, 43), dark.InputBg);
+        Assert.Equal(Color.FromRgb(245, 247, 252), dark.TextPrimary);
+        Assert.Equal(Color.FromRgb(164, 175, 192), dark.TextSecondary);
+        Assert.Equal(Color.FromRgb(133, 133, 255), dark.Accent);
         Assert.True(ComputeContrastRatio(dark.TextPrimary, dark.InputBg) > 10.0, "Dark mode input text contrast too low");
         Assert.True(ComputeContrastRatio(dark.TextPrimary, dark.PopupBg) > 10.0, "Dark mode popup text contrast too low");
         Assert.True(ComputeContrastRatio(dark.TextPrimary, dark.PopupItemSelected) > 7.0, "Dark mode selected item contrast too low");
         Assert.True(ComputeContrastRatio(dark.TextSecondary, dark.CardBg) > 4.5, "Dark mode secondary text contrast too low");
 
-        var light = ThemeManager.BuildPalette(AppThemeMode.Light, "#6366F1");
-        Assert.Equal(Color.FromRgb(245, 247, 252), light.WindowBg);
+        var light = ThemeManager.BuildPalette(AppThemeMode.Light, "#6865E8");
+        Assert.Equal(Color.FromRgb(245, 247, 250), light.WindowBg);
         Assert.Equal(Color.FromRgb(255, 255, 255), light.InputBg);
         Assert.Equal(Color.FromRgb(23, 32, 51), light.TextPrimary);
+        Assert.Equal(Color.FromRgb(101, 112, 132), light.TextSecondary);
+        Assert.Equal(Color.FromRgb(104, 101, 232), light.Accent);
         Assert.True(ComputeContrastRatio(light.TextPrimary, light.InputBg) > 12.0, "Light mode input text contrast too low");
         Assert.True(ComputeContrastRatio(light.TextPrimary, light.PopupBg) > 12.0, "Light mode popup text contrast too low");
         Assert.True(ComputeContrastRatio(light.TextPrimary, light.PopupItemSelected) > 9.0, "Light mode selected item contrast too low");
+    }
+
+    [Fact]
+    public void CompactNotch_Defaults_To_VerticalMascot_And_ReducedMotion_Snaps_Immediately()
+    {
+        var def = new CustomizationProfile();
+        Assert.Equal(CompactNotchMode.VerticalMascot, def.CompactNotchMode);
+        Assert.Equal(146, def.VerticalNotchWidth);
+        Assert.Equal(340, def.VerticalNotchHeight);
+        Assert.Equal(28, def.VerticalNotchCornerRadius);
+        Assert.False(def.ShowMusicWidgetWhenIdle);
+
+        RunInSta(() =>
+        {
+            var win = new Window { Width = 174, Height = 368 };
+            var compact = new Grid();
+            var expanded = new Grid();
+            var minimal = new Border();
+            var ctrl = new FloatingIslandAnimationController();
+
+            ctrl.AnimateTransition(win, null, 788, 398, 200, 14, 24, compact, expanded, minimal, expand: true, isMinimalCollapsed: false, reducedMotion: true);
+            Assert.Equal(IslandTransitionState.Expanded, ctrl.State);
+            Assert.Equal(788, win.Width);
+            Assert.Equal(398, win.Height);
+            Assert.Equal(Visibility.Visible, expanded.Visibility);
+            Assert.Equal(Visibility.Collapsed, compact.Visibility);
+        });
+    }
+
+    [Fact]
+    public void Minimalist_Views_ModulesHub_And_10_Settings_Categories_Instantiate_Cleanly()
+    {
+        RunInSta(() =>
+        {
+            var appAsm = typeof(FloatingIslandInteractionController).Assembly.GetName();
+            var gogoAsm = Assembly.Load("GogoGaga");
+
+            var hubType = gogoAsm.GetType("GogoGaga.App.Views.ModulesHubView")!;
+            var hub = (UserControl)Activator.CreateInstance(hubType)!;
+            var modulesIc = (ItemsControl)hub.FindName("ModulesItemsControl");
+            Assert.True(modulesIc.Items.Count >= 24);
+
+            var studioVm = new CustomizationStudioViewModel(
+                _settings, _repo, new GlobalHotkeyService(), new FloatingIslandSettingsService(_settings));
+            var studioType = gogoAsm.GetType("GogoGaga.App.Views.CustomizationStudioView")!;
+            var studio = (UserControl)Activator.CreateInstance(studioType, studioVm, null)!;
+            var navStack = (StackPanel)studio.FindName("CategoryNavStack");
+            Assert.Equal(10, navStack.Children.Count);
+        });
     }
 
     [Fact]
@@ -94,12 +147,12 @@ public sealed class UiPolishAndInteractionTests : IDisposable
 
             var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             int initialMergedCount = app.Resources.MergedDictionaries.Count;
-            ThemeManager.ApplyTheme(AppThemeMode.Dark, "#6366F1");
+            ThemeManager.ApplyTheme(AppThemeMode.Dark, "#8585FF");
             Assert.Equal(initialMergedCount, app.Resources.MergedDictionaries.Count);
-            Assert.Equal(Color.FromRgb(28, 38, 58), ((SolidColorBrush)app.Resources["InputBgBrush"]).Color);
-            Assert.Equal(Color.FromRgb(244, 246, 255), ((SolidColorBrush)app.Resources[SystemColors.WindowTextBrushKey]).Color);
+            Assert.Equal(Color.FromRgb(23, 30, 43), ((SolidColorBrush)app.Resources["InputBgBrush"]).Color);
+            Assert.Equal(Color.FromRgb(245, 247, 252), ((SolidColorBrush)app.Resources[SystemColors.WindowTextBrushKey]).Color);
 
-            ThemeManager.ApplyTheme(AppThemeMode.Light, "#6366F1");
+            ThemeManager.ApplyTheme(AppThemeMode.Light, "#6865E8");
             Assert.Equal(initialMergedCount, app.Resources.MergedDictionaries.Count);
             Assert.Equal(Color.FromRgb(255, 255, 255), ((SolidColorBrush)app.Resources["InputBgBrush"]).Color);
             Assert.Equal(Color.FromRgb(23, 32, 51), ((SolidColorBrush)app.Resources[SystemColors.WindowTextBrushKey]).Color);

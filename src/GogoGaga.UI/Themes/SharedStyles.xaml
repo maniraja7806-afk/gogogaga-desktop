@@ -9,38 +9,38 @@
     <conv:EnumDisplayNameConverter x:Key="EnumDisplay" />
 
     <!-- Default Dynamic Brushes (updated live by ThemeManager without duplicating dictionaries) -->
-    <SolidColorBrush x:Key="IslandBgBrush" Color="#EB0B1020" />
-    <SolidColorBrush x:Key="NotchBlackPillBrush" Color="#F205060A" />
-    <SolidColorBrush x:Key="WindowBgBrush" Color="#0B1020" />
-    <SolidColorBrush x:Key="SidebarBgBrush" Color="#0E1528" />
-    <SolidColorBrush x:Key="CardBgBrush" Color="#141C2E" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#141C2E" />
-    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#1C263A" />
-    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#25324C" />
-    <SolidColorBrush x:Key="InputBgBrush" Color="#1C263A" />
-    <SolidColorBrush x:Key="InputHoverBgBrush" Color="#222E46" />
-    <SolidColorBrush x:Key="InputFocusedBgBrush" Color="#1F2A42" />
-    <SolidColorBrush x:Key="InputDisabledBgBrush" Color="#131B2C" />
-    <SolidColorBrush x:Key="InputBorderBrush" Color="#303B53" />
-    <SolidColorBrush x:Key="InputHoverBorderBrush" Color="#4B5B7C" />
-    <SolidColorBrush x:Key="InputDisabledBorderBrush" Color="#232C40" />
-    <SolidColorBrush x:Key="GlassBorderBrush" Color="#303B53" />
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F4F6FF" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#AAB5CC" />
-    <SolidColorBrush x:Key="TextDisabledBrush" Color="#64748B" />
-    <SolidColorBrush x:Key="PlaceholderTextBrush" Color="#7C8BA6" />
-    <SolidColorBrush x:Key="PopupBgBrush" Color="#182236" />
-    <SolidColorBrush x:Key="PopupBorderBrush" Color="#3A4866" />
-    <SolidColorBrush x:Key="PopupItemHoverBrush" Color="#263450" />
-    <SolidColorBrush x:Key="PopupItemSelectedBrush" Color="#2B3563" />
-    <SolidColorBrush x:Key="SelectionHighlightBrush" Color="#5F6366F1" />
-    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#3A4866" />
-    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#52648A" />
+    <SolidColorBrush x:Key="IslandBgBrush" Color="#EB0C101A" />
+    <SolidColorBrush x:Key="NotchBlackPillBrush" Color="#F207090E" />
+    <SolidColorBrush x:Key="WindowBgBrush" Color="#080B12" />
+    <SolidColorBrush x:Key="SidebarBgBrush" Color="#0C101A" />
+    <SolidColorBrush x:Key="CardBgBrush" Color="#10151F" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#10151F" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#171E2B" />
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#202938" />
+    <SolidColorBrush x:Key="InputBgBrush" Color="#171E2B" />
+    <SolidColorBrush x:Key="InputHoverBgBrush" Color="#202938" />
+    <SolidColorBrush x:Key="InputFocusedBgBrush" Color="#1B2332" />
+    <SolidColorBrush x:Key="InputDisabledBgBrush" Color="#0F141E" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#293447" />
+    <SolidColorBrush x:Key="InputHoverBorderBrush" Color="#445470" />
+    <SolidColorBrush x:Key="InputDisabledBorderBrush" Color="#1F2838" />
+    <SolidColorBrush x:Key="GlassBorderBrush" Color="#293447" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F5F7FC" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A4AFC0" />
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="#626F86" />
+    <SolidColorBrush x:Key="PlaceholderTextBrush" Color="#7A879E" />
+    <SolidColorBrush x:Key="PopupBgBrush" Color="#141B28" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#313E55" />
+    <SolidColorBrush x:Key="PopupItemHoverBrush" Color="#202938" />
+    <SolidColorBrush x:Key="PopupItemSelectedBrush" Color="#2F3B68" />
+    <SolidColorBrush x:Key="SelectionHighlightBrush" Color="#5A8585FF" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#313E55" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#4A5C7A" />
     <SolidColorBrush x:Key="ErrorBrush" Color="#F87171" />
-    <SolidColorBrush x:Key="ErrorBgBrush" Color="#2A151B" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#6366F1" />
-    <SolidColorBrush x:Key="AccentGradientBrush" Color="#6366F1" />
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#306366F1" />
+    <SolidColorBrush x:Key="ErrorBgBrush" Color="#28141A" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#8585FF" />
+    <SolidColorBrush x:Key="AccentGradientBrush" Color="#8585FF" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#2A8585FF" />
 
     <Style TargetType="TextBlock">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
