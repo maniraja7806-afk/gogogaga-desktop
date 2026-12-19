@@ -1,0 +1,97 @@
+<UserControl x:Class="GogoGaga.App.Views.AnalyticsAndRevenueView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel MaxWidth="920">
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Website Analytics &amp; Revenue Dashboard" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding SourceStatusText}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Sync Connector" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding FetchFromConfiguredConnectorCommand}" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <UniformGrid Columns="4" Margin="0,0,0,16">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Website Visitors" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding TotalWebsiteVisitors, StringFormat={}{0:N0}}" FontSize="22" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Page Views" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding TotalWebsiteViews, StringFormat={}{0:N0}}" FontSize="22" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Recorded Revenue" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding TotalRevenue, StringFormat={}{0:N2}}" FontSize="22" FontWeight="Bold" Foreground="#10B981" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Transactions" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding TotalTransactions, StringFormat={}{0:N0}}" FontSize="22" FontWeight="Bold" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Configure JSON API Connector or Log Manual Entry" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="2" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Analytics JSON Endpoint (expects visitors / pageViews)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding AnalyticsEndpointUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,6" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding AnalyticsApiKey, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional Bearer Token" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Revenue JSON Endpoint (expects revenue / transactions)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding RevenueEndpointUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,3,0,6" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding RevenueApiKey, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional Bearer Token" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <UniformGrid Columns="5">
+                        <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" Margin="0,0,8,0" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding ManualSourceName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" ToolTip="Source Name" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding ManualNumericValue, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" ToolTip="Visitors or Revenue" />
+                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding ManualSecondaryValue, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" ToolTip="Page Views or Transactions" />
+                        <Button Content="Add Entry" Style="{StaticResource GhostButtonStyle}" Command="{Binding AddManualEntryCommand}" />
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Recorded Sources &amp; Ledger History" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+                    <ListBox ItemsSource="{Binding Entries}" MaxHeight="240" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="9" Padding="10" Margin="0,0,0,6">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Delete" Style="{StaticResource GhostButtonStyle}" Padding="8,3"
+                                                Command="{Binding DataContext.DeleteEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <StackPanel>
+                                            <TextBlock FontWeight="SemiBold">
+                                                <Run Text="[" /><Run Text="{Binding Kind}" /><Run Text="] " /><Run Text="{Binding SourceName}" /><Run Text=" — " /><Run Text="{Binding RecordedDateLocal}" />
+                                            </TextBlock>
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                                                <Run Text="{Binding MetricLabel}" /><Run Text=": " /><Run Text="{Binding NumericValue, StringFormat={}{0:N2}}" />
+                                                <Run Text="  |  Secondary: " /><Run Text="{Binding SecondaryValue, StringFormat={}{0:N0}}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

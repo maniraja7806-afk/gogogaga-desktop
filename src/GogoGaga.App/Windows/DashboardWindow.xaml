@@ -151,6 +151,9 @@
                                 <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Desktop Integrations" ToolTip="Desktop Integrations">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="⚡" Width="24" FontSize="14" /><TextBlock Text="Desktop Integrations" /></StackPanel>
                                 </Button>
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Game Mode" ToolTip="Game Mode HUD">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="🎮" Width="24" FontSize="14" /><TextBlock Text="Game Mode" /></StackPanel>
+                                </Button>
                             </StackPanel>
                         </Expander>
 
@@ -159,6 +162,12 @@
                             <StackPanel Margin="0,4,0,0">
                                 <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notch Studio" ToolTip="Notch &amp; Edge Light Studio">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="▭" Width="24" FontSize="14" /><TextBlock Text="Notch Studio" /></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Custom Banners" ToolTip="Custom Message Banners">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⚑" Width="24" FontSize="14" /><TextBlock Text="Custom Banners" /></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Module Manager" ToolTip="Module Manager">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="◩" Width="24" FontSize="14" /><TextBlock Text="Module Manager" /></StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Profiles" ToolTip="Personalization Profiles">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="◫" Width="24" FontSize="14" /><TextBlock Text="Profiles" /></StackPanel>
@@ -175,8 +184,11 @@
                         <!-- UTILITIES -->
                         <Expander Header="UTILITIES" Style="{StaticResource NavGroupExpanderStyle}">
                             <StackPanel Margin="0,4,0,0">
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Music Player" ToolTip="Local Music Player">
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Music Player" ToolTip="Media &amp; Music Player">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="♫" Width="24" FontSize="14" /><TextBlock Text="Music Player" /></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="File Converter" ToolTip="Image File Converter">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⇄" Width="24" FontSize="14" /><TextBlock Text="File Converter" /></StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Weather &amp; Converter" ToolTip="Weather &amp; Converter">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="☀" Width="24" FontSize="14" /><TextBlock Text="Weather &amp; Converter" /></StackPanel>
@@ -186,6 +198,12 @@
                                 </Button>
                                 <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Developer Utilities" ToolTip="Developer Utilities">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="⌨" Width="24" FontSize="14" /><TextBlock Text="Developer Utilities" /></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="AI Coding Monitor" ToolTip="AI Coding Activity Monitor">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="✦" Width="24" FontSize="14" /><TextBlock Text="AI Coding Monitor" /></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Analytics &amp; Revenue" ToolTip="Website Analytics &amp; Revenue">
+                                    <StackPanel Orientation="Horizontal"><TextBlock Text="📈" Width="24" FontSize="14" /><TextBlock Text="Analytics &amp; Revenue" /></StackPanel>
                                 </Button>
                                 <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Capture &amp; System" ToolTip="Capture &amp; System Controls">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="📷" Width="24" FontSize="14" /><TextBlock Text="Capture &amp; System" /></StackPanel>

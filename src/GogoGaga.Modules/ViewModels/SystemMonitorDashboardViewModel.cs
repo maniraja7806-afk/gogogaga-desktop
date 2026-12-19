@@ -107,6 +107,14 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
     [ObservableProperty] private bool _isCharging;
     [ObservableProperty] private string _batterySummary = "Checking...";
 
+    // Optional GPU & Thermal Telemetry (only displayed when hardware/OS exposes counters)
+    [ObservableProperty] private bool _hasGpu;
+    [ObservableProperty] private double _gpuPercent;
+    [ObservableProperty] private string _gpuDisplay = "Not exposed by hardware";
+    [ObservableProperty] private bool _hasTemperature;
+    [ObservableProperty] private double _temperatureCelsius;
+    [ObservableProperty] private string _temperatureDisplay = "Unavailable";
+
     // Volume
     [ObservableProperty] private int _masterVolumePercent;
     [ObservableProperty] private bool _isOutputMuted;
@@ -255,6 +263,9 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
 
         var snap = await Task.Run(() => _monitor.CaptureSnapshot());
         var audio = await Task.Run(() => _audio.GetSnapshot());
+        var (hasGpu, gpuPct, hasTemp, tempC) = (_procTickCounter % 2 == 0)
+            ? await Task.Run(SystemMonitorService.SampleOptionalGpuAndThermal)
+            : (HasGpu, GpuPercent, HasTemperature, TemperatureCelsius);
         var now = DateTime.Now;
 
         EnqueueBounded(_cpuBuffer, new HistoryGraphPoint(now, snap.CpuPercent, "CPU"));
@@ -296,6 +307,13 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
             BatteryPercent = snap.BatteryPercent;
             IsCharging = snap.IsCharging;
             BatterySummary = snap.BatteryStatusText;
+
+            HasGpu = hasGpu;
+            GpuPercent = gpuPct;
+            GpuDisplay = hasGpu ? $"{gpuPct:0.0}%" : "Unavailable on this adapter";
+            HasTemperature = hasTemp;
+            TemperatureCelsius = tempC;
+            TemperatureDisplay = hasTemp ? $"{tempC:0.0} °C" : "Unavailable on this hardware";
 
             _suppressVolumeWrite = true;
             MasterVolumePercent = audio.MasterVolumePercent;

@@ -56,11 +56,14 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
         PanelAppearance.Visibility = category == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
         PanelFloatingNotch.Visibility = category == "Floating Notch" ? Visibility.Visible : Visibility.Collapsed;
         PanelMascotAndEyes.Visibility = category == "Mascot & Eyes" ? Visibility.Visible : Visibility.Collapsed;
-        PanelAnimations.Visibility = category == "Animations" ? Visibility.Visible : Visibility.Collapsed;
-        PanelEdgeLighting.Visibility = category == "Edge Lighting" ? Visibility.Visible : Visibility.Collapsed;
-        PanelDashboard.Visibility = category == "Dashboard" ? Visibility.Visible : Visibility.Collapsed;
+        PanelMusicAndMedia.Visibility = category == "Music & Media" ? Visibility.Visible : Visibility.Collapsed;
+        PanelClipboard.Visibility = category == "Clipboard" ? Visibility.Visible : Visibility.Collapsed;
+        PanelNotifications.Visibility = category == "Notifications" ? Visibility.Visible : Visibility.Collapsed;
+        PanelSystemMonitor.Visibility = category == "System Monitor" ? Visibility.Visible : Visibility.Collapsed;
+        PanelScreenTime.Visibility = category == "Screen Time" ? Visibility.Visible : Visibility.Collapsed;
         PanelModules.Visibility = category == "Modules" ? Visibility.Visible : Visibility.Collapsed;
-        PanelBehaviour.Visibility = category == "Behaviour" ? Visibility.Visible : Visibility.Collapsed;
+        PanelAnimations.Visibility = category == "Animations" ? Visibility.Visible : Visibility.Collapsed;
+        PanelEdgeLight.Visibility = category == "Edge Light" ? Visibility.Visible : Visibility.Collapsed;
         PanelPrivacy.Visibility = category == "Privacy" ? Visibility.Visible : Visibility.Collapsed;
         PanelAbout.Visibility = category == "About" ? Visibility.Visible : Visibility.Collapsed;
 

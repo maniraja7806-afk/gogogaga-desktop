@@ -117,6 +117,20 @@
                 </Border>
             </UniformGrid>
 
+            <!-- OPTIONAL GPU & THERMAL SENSORS -->
+            <Border Style="{StaticResource CardBorderStyle}" Padding="14,10" Margin="0,0,0,16">
+                <UniformGrid Columns="2">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="GPU Utilization: " FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding GpuDisplay}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Hardware Temperature: " FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding TemperatureDisplay}" FontSize="12.5" FontWeight="SemiBold" />
+                    </StackPanel>
+                </UniformGrid>
+            </Border>
+
             <!-- LAST 60-SECOND SCROLLING HISTORY GRAPH -->
             <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
                 <StackPanel>

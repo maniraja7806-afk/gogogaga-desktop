@@ -217,7 +217,78 @@ public sealed class CustomizationProfile
     public bool ShowMusicWidgetWhenIdle { get; set; } = false;
     public string QuickAccessRoutesCsv { get; set; } = "System Monitor,Clipboard,File Shelf,GogoGaga Drop,Notes,Calendar,Music Player,Settings";
 
+    // System-Wide Media, Smart Clipboard & Notification Centre Preferences
+    public MediaControlMode MediaMode { get; set; } = MediaControlMode.ExternalSystemMedia;
+    public bool NotifyClipboardEnabled { get; set; } = true;
+    public bool NotifyClipboardShowTextPreview { get; set; } = true;
+    public bool NotifyClipboardShowImageThumbnail { get; set; } = true;
+    public bool NotifyMusicStarted { get; set; } = true;
+    public bool NotifyMusicPaused { get; set; } = false;
+    public bool NotifyMusicTrackChanged { get; set; } = true;
+    public bool NotifyFileTransferEnabled { get; set; } = true;
+    public bool NotifyProductivityEnabled { get; set; } = true;
+    public bool NotifyDesktopBatteryEnabled { get; set; } = true;
+    public int NotificationToastDurationSeconds { get; set; } = 4;
+    public bool QuietHoursEnabled { get; set; } = false;
+    public int QuietHoursStartHour { get; set; } = 22;
+    public int QuietHoursEndHour { get; set; } = 7;
+
+    // Screen Time Idle Detection, Game Mode, AI Coding Monitor & Analytics Connectors
+    public bool ScreenTimeIncludeIdleDetection { get; set; } = true;
+    public int ScreenTimeIdleThresholdSeconds { get; set; } = 120;
+    public bool GameModeEnabled { get; set; } = false;
+    public bool GameModeClickThrough { get; set; } = true;
+    public bool AiCodingMonitorEnabled { get; set; } = false;
+    public string AnalyticsEndpointUrl { get; set; } = string.Empty;
+    public string AnalyticsApiKey { get; set; } = string.Empty;
+    public string RevenueEndpointUrl { get; set; } = string.Empty;
+    public string RevenueApiKey { get; set; } = string.Empty;
+
     public CustomizationProfile Clone() => (CustomizationProfile)MemberwiseClone();
+}
+
+public sealed class CustomBannerItem
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Title { get; set; } = "Focus Mode";
+    public string Message { get; set; } = "Focus mode is active.";
+    public MessageBannerPosition Position { get; set; } = MessageBannerPosition.BelowNotch;
+    public int DurationSeconds { get; set; } = 5;
+    public string AccentColorHex { get; set; } = "#8585FF";
+    public MessageBannerStyle Style { get; set; } = MessageBannerStyle.Accent;
+    public bool IsPinned { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class ModuleConfigItem
+{
+    public string Id { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public string Category { get; set; } = "Productivity";
+    public bool IsEnabled { get; set; } = true;
+    public bool ShowInNotch { get; set; } = false;
+    public bool IsPinnedFavorite { get; set; } = false;
+    public int SortOrder { get; set; }
+}
+
+public sealed class ScreenTimeDailySummary
+{
+    public string DateKey { get; set; } = DateTime.Today.ToString("yyyy-MM-dd");
+    public int ActiveSeconds { get; set; }
+    public int IdleSeconds { get; set; }
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class AnalyticsLedgerEntry
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Kind { get; set; } = "Website"; // Website or Revenue
+    public string SourceName { get; set; } = "Manual";
+    public string MetricLabel { get; set; } = string.Empty;
+    public double NumericValue { get; set; }
+    public double SecondaryValue { get; set; }
+    public string RecordedDateLocal { get; set; } = DateTime.Today.ToString("yyyy-MM-dd");
+    public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
 public sealed class MonitorPositionRecord

@@ -19,21 +19,25 @@ public sealed class ClipboardMonitorService : IDisposable
     private readonly IStorageRepository _repository;
     private readonly ISettingsService _settings;
     private readonly IActivityBus _activityBus;
+    private readonly INotificationService? _notifications;
     private HwndSource? _source;
     private string _lastHash = string.Empty;
     private bool _suppressNext;
     private bool _isListening;
 
+    public string? LastCapturedEntryId { get; private set; }
     public event EventHandler<ClipboardEntry>? EntryCaptured;
 
     public ClipboardMonitorService(
         IStorageRepository repository,
         ISettingsService settings,
-        IActivityBus activityBus)
+        IActivityBus activityBus,
+        INotificationService? notifications = null)
     {
         _repository = repository;
         _settings = settings;
         _activityBus = activityBus;
+        _notifications = notifications;
     }
 
     public void Start()
@@ -74,7 +78,8 @@ public sealed class ClipboardMonitorService : IDisposable
 
     private async Task HandleClipboardChangedAsync()
     {
-        if (!_settings.Current.ClipboardMonitoringEnabled) return;
+        var p = _settings.Current;
+        if (!p.ClipboardMonitoringEnabled) return;
         if (_suppressNext)
         {
             _suppressNext = false;
@@ -84,31 +89,79 @@ public sealed class ClipboardMonitorService : IDisposable
         try
         {
             ClipboardEntry? entry = null;
+            string notifTitle = string.Empty;
+            string notifBody = string.Empty;
 
-            if (System.Windows.Clipboard.ContainsText())
+            if (System.Windows.Clipboard.ContainsFileDropList())
+            {
+                var files = System.Windows.Clipboard.GetFileDropList();
+                var paths = files.Cast<string>().Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+                if (paths.Count == 0) return;
+
+                var joined = string.Join(Environment.NewLine, paths);
+                var hash = ComputeSha256(joined);
+                if (hash == _lastHash) return;
+                _lastHash = hash;
+
+                string firstName = Path.GetFileName(paths[0]);
+                string summary = paths.Count == 1
+                    ? firstName
+                    : $"{paths.Count} files ({firstName} + {paths.Count - 1} more)";
+
+                entry = new ClipboardEntry
+                {
+                    EntryType = ClipboardEntryType.Files,
+                    Content = joined,
+                    PreviewText = summary,
+                    Category = "Files",
+                    ContentHash = hash,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+
+                notifTitle = paths.Count == 1 ? "File copied" : $"{paths.Count} files copied";
+                notifBody = summary;
+            }
+            else if (System.Windows.Clipboard.ContainsText())
             {
                 var text = System.Windows.Clipboard.GetText();
                 if (string.IsNullOrWhiteSpace(text)) return;
 
-                if (_settings.Current.ExcludeSensitiveClipboard && SensitiveContentFilter.IsLikelySensitive(text))
+                if (p.ExcludeSensitiveClipboard && SensitiveContentFilter.IsLikelySensitive(text))
                     return;
 
                 var hash = ComputeSha256(text);
                 if (hash == _lastHash) return;
                 _lastHash = hash;
 
-                var isLink = Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) &&
+                bool isRtf = System.Windows.Clipboard.ContainsData(System.Windows.DataFormats.Rtf);
+                bool isLink = Uri.TryCreate(text.Trim(), UriKind.Absolute, out var uri) &&
                              (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+                string category = isLink ? "Links" : (isRtf ? "Rich Text" : (text.Contains('\n') ? "Snippet" : "Text"));
+                string preview = text.Trim().Length > 180 ? text.Trim()[..180] + "..." : text.Trim();
 
                 entry = new ClipboardEntry
                 {
-                    EntryType = isLink ? ClipboardEntryType.Link : ClipboardEntryType.Text,
+                    EntryType = isLink ? ClipboardEntryType.Link : (isRtf ? ClipboardEntryType.RichText : ClipboardEntryType.Text),
                     Content = text,
-                    PreviewText = text.Trim().Length > 180 ? text.Trim()[..180] + "..." : text.Trim(),
-                    Category = isLink ? "Links" : (text.Contains('\n') ? "Snippet" : "Text"),
+                    PreviewText = preview,
+                    Category = category,
                     ContentHash = hash,
                     CreatedAtUtc = DateTime.UtcNow
                 };
+
+                if (isLink && uri != null)
+                {
+                    notifTitle = "Link copied";
+                    notifBody = uri.Host;
+                }
+                else
+                {
+                    notifTitle = isRtf ? "Rich text copied" : "Text copied";
+                    notifBody = p.NotifyClipboardShowTextPreview
+                        ? (text.Trim().Length > 64 ? text.Trim()[..64] + "..." : text.Trim())
+                        : $"{text.Length} characters";
+                }
             }
             else if (System.Windows.Clipboard.ContainsImage())
             {
@@ -132,19 +185,28 @@ public sealed class ClipboardMonitorService : IDisposable
                 {
                     EntryType = ClipboardEntryType.Image,
                     Content = path,
-                    PreviewText = $"Image ({img.PixelWidth}x{img.PixelHeight})",
+                    PreviewText = $"Image ({img.PixelWidth}×{img.PixelHeight})",
                     ImagePath = path,
                     Category = "Images",
                     ContentHash = hash,
                     CreatedAtUtc = DateTime.UtcNow
                 };
+
+                notifTitle = "Image copied";
+                notifBody = $"{img.PixelWidth}×{img.PixelHeight} px";
             }
 
             if (entry != null)
             {
+                LastCapturedEntryId = entry.Id;
                 await _repository.UpsertClipboardEntryAsync(entry);
                 EntryCaptured?.Invoke(this, entry);
-                _activityBus.Publish(new AppActivityEvent("Clipboard", $"Captured {entry.Category}", MascotExpression.Curious, 1600));
+                _activityBus.Publish(new AppActivityEvent("Clipboard", notifTitle, MascotExpression.Curious, 1600));
+
+                if (_notifications != null && p.NotifyClipboardEnabled)
+                {
+                    await _notifications.PushAsync(notifTitle, notifBody, NotificationCategory.Clipboard);
+                }
             }
         }
         catch

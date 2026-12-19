@@ -1,0 +1,53 @@
+<UserControl x:Class="GogoGaga.App.Views.GameModeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel MaxWidth="920">
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Game Mode HUD" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="Non-intrusive, anti-cheat-safe click-through overlay monitoring CPU, RAM, GPU, Network &amp; Thermal state."
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <CheckBox Content="Game Mode Overlay ON" IsChecked="{Binding IsGameModeEnabled}" Margin="0,0,12,0" />
+                    <CheckBox Content="Click-Through" IsChecked="{Binding IsClickThroughEnabled}" Margin="0,0,12,0" />
+                    <Button Content="Disable Now" Style="{StaticResource GhostButtonStyle}" Command="{Binding DisableImmediatelyCommand}" />
+                </StackPanel>
+            </DockPanel>
+
+            <UniformGrid Columns="4" Margin="0,0,0,16">
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="CPU" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Telemetry.CpuPercent, StringFormat={}{0:0.0}%}" FontSize="22" FontWeight="Bold" Foreground="#38BDF8" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="RAM" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Telemetry.RamPercent, StringFormat={}{0:0}%}" FontSize="22" FontWeight="Bold" Foreground="#A855F7" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="GPU (OS Counter)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Telemetry.GpuDisplay}" FontSize="14" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Thermal &amp; Network" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Telemetry.TemperatureDisplay}" FontSize="14" FontWeight="SemiBold" Margin="0,4,0,2" />
+                        <TextBlock Text="{Binding Telemetry.NetworkDownKbps, StringFormat=↓ {0:0.0} KB/s}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <Border Style="{StaticResource CardBorderStyle}">
+                <TextBlock Text="Safety Guarantee: Game Mode uses a lightweight click-through WPF overlay (`WS_EX_TRANSPARENT`) without injecting DLLs, hooking DirectX/Vulkan, or interfering with anti-cheat engines. Per-frame game FPS is intentionally omitted rather than invented without an external RTSS hook."
+                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

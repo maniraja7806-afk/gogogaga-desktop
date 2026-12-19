@@ -158,4 +158,23 @@ public interface IStorageRepository
     // Per-Monitor Positioning Persistence
     Task<IReadOnlyList<MonitorPositionRecord>> GetMonitorPositionsAsync();
     Task UpsertMonitorPositionAsync(MonitorPositionRecord position);
+
+    // Custom Message Banners
+    Task<IReadOnlyList<CustomBannerItem>> GetCustomBannersAsync();
+    Task UpsertCustomBannerAsync(CustomBannerItem banner);
+    Task DeleteCustomBannerAsync(string id);
+
+    // Module Manager Configurations
+    Task<IReadOnlyList<ModuleConfigItem>> GetModuleConfigsAsync();
+    Task SaveModuleConfigsAsync(IEnumerable<ModuleConfigItem> modules);
+
+    // Screen Time Daily Totals (Active vs Idle)
+    Task<ScreenTimeDailySummary?> GetScreenTimeDailyAsync(string dateKey);
+    Task<IReadOnlyList<ScreenTimeDailySummary>> GetScreenTimeRangeAsync(string fromDateKey, string toDateKey);
+    Task IncrementScreenTimeDailyAsync(string dateKey, int activeDeltaSeconds, int idleDeltaSeconds);
+
+    // Website Analytics & Revenue Ledger
+    Task<IReadOnlyList<AnalyticsLedgerEntry>> GetAnalyticsEntriesAsync(string? kind = null, int limit = 100);
+    Task UpsertAnalyticsEntryAsync(AnalyticsLedgerEntry entry);
+    Task DeleteAnalyticsEntryAsync(string id);
 }

@@ -48,6 +48,34 @@ public sealed class SqliteStorageRepository : IStorageRepository
         await _gate.WaitAsync();
         try
         {
+            // Safe pre-migration snapshot if existing DB needs schema upgrade
+            if (File.Exists(_databasePath) && new FileInfo(_databasePath).Length > 0)
+            {
+                try
+                {
+                    await using var preConn = await OpenAsync();
+                    await using var checkCmd = preConn.CreateCommand();
+                    checkCmd.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations';";
+                    var exists = await checkCmd.ExecuteScalarAsync();
+                    if (exists != null)
+                    {
+                        checkCmd.CommandText = "SELECT COALESCE(MAX(version), 0) FROM schema_migrations;";
+                        int ver = Convert.ToInt32(await checkCmd.ExecuteScalarAsync() ?? 0);
+                        if (ver > 0 && ver < 7)
+                        {
+                            string bakPath = $"{_databasePath}.pre_v7.bak";
+                            if (!File.Exists(bakPath))
+                            {
+                                await using var dst = new SqliteConnection($"Data Source={bakPath}");
+                                await dst.OpenAsync();
+                                preConn.BackupDatabase(dst);
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
             await using var conn = await OpenAsync();
             await DatabaseMigrator.MigrateAsync(conn);
             await SeedDefaultsAsync(conn);
@@ -1520,6 +1548,231 @@ public sealed class SqliteStorageRepository : IStorageRepository
                 ("@id", w.Id), ("@wt", (int)w.WidgetType), ("@t", w.Title),
                 ("@en", w.IsEnabled ? 1 : 0), ("@so", idx++), ("@sm", w.SizeMode));
         }
+    }
+
+    // Custom Message Banners
+    public async Task<IReadOnlyList<CustomBannerItem>> GetCustomBannersAsync()
+    {
+        var list = new List<CustomBannerItem>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, title, message, position, duration_seconds, accent_color_hex, style, is_pinned, updated_at_utc FROM custom_banners ORDER BY is_pinned DESC, updated_at_utc DESC;";
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new CustomBannerItem
+            {
+                Id = r.GetString(0),
+                Title = r.GetString(1),
+                Message = r.GetString(2),
+                Position = (MessageBannerPosition)r.GetInt32(3),
+                DurationSeconds = r.GetInt32(4),
+                AccentColorHex = r.GetString(5),
+                Style = (MessageBannerStyle)r.GetInt32(6),
+                IsPinned = r.GetInt32(7) == 1,
+                UpdatedAtUtc = DateTime.Parse(r.GetString(8)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task UpsertCustomBannerAsync(CustomBannerItem banner)
+    {
+        banner.UpdatedAtUtc = DateTime.UtcNow;
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO custom_banners(id, title, message, position, duration_seconds, accent_color_hex, style, is_pinned, updated_at_utc)
+            VALUES (@id, @t, @m, @pos, @dur, @acc, @st, @pin, @dt)
+            ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                message = excluded.message,
+                position = excluded.position,
+                duration_seconds = excluded.duration_seconds,
+                accent_color_hex = excluded.accent_color_hex,
+                style = excluded.style,
+                is_pinned = excluded.is_pinned,
+                updated_at_utc = excluded.updated_at_utc;
+            """,
+            ("@id", banner.Id), ("@t", banner.Title), ("@m", banner.Message),
+            ("@pos", (int)banner.Position), ("@dur", Math.Clamp(banner.DurationSeconds, 1, 60)),
+            ("@acc", banner.AccentColorHex), ("@st", (int)banner.Style),
+            ("@pin", banner.IsPinned ? 1 : 0), ("@dt", banner.UpdatedAtUtc.ToString("O")));
+    }
+
+    public async Task DeleteCustomBannerAsync(string id)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM custom_banners WHERE id = @id;", ("@id", id));
+    }
+
+    // Module Manager Configurations
+    public async Task<IReadOnlyList<ModuleConfigItem>> GetModuleConfigsAsync()
+    {
+        var list = new List<ModuleConfigItem>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT id, display_name, category, is_enabled, show_in_notch, is_pinned_favorite, sort_order FROM module_configs ORDER BY sort_order ASC, display_name ASC;";
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new ModuleConfigItem
+            {
+                Id = r.GetString(0),
+                DisplayName = r.GetString(1),
+                Category = r.GetString(2),
+                IsEnabled = r.GetInt32(3) == 1,
+                ShowInNotch = r.GetInt32(4) == 1,
+                IsPinnedFavorite = r.GetInt32(5) == 1,
+                SortOrder = r.GetInt32(6)
+            });
+        }
+        return list;
+    }
+
+    public async Task SaveModuleConfigsAsync(IEnumerable<ModuleConfigItem> modules)
+    {
+        await using var conn = await OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        await using (var del = conn.CreateCommand())
+        {
+            del.Transaction = (SqliteTransaction)tx;
+            del.CommandText = "DELETE FROM module_configs;";
+            await del.ExecuteNonQueryAsync();
+        }
+        int idx = 0;
+        foreach (var m in modules)
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.Transaction = (SqliteTransaction)tx;
+            cmd.CommandText = """
+                INSERT INTO module_configs(id, display_name, category, is_enabled, show_in_notch, is_pinned_favorite, sort_order)
+                VALUES (@id, @dn, @cat, @en, @sn, @pin, @so);
+                """;
+            cmd.Parameters.AddWithValue("@id", m.Id);
+            cmd.Parameters.AddWithValue("@dn", m.DisplayName);
+            cmd.Parameters.AddWithValue("@cat", m.Category);
+            cmd.Parameters.AddWithValue("@en", m.IsEnabled ? 1 : 0);
+            cmd.Parameters.AddWithValue("@sn", m.ShowInNotch ? 1 : 0);
+            cmd.Parameters.AddWithValue("@pin", m.IsPinnedFavorite ? 1 : 0);
+            cmd.Parameters.AddWithValue("@so", idx++);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        await tx.CommitAsync();
+    }
+
+    // Screen Time Daily Totals
+    public async Task<ScreenTimeDailySummary?> GetScreenTimeDailyAsync(string dateKey)
+    {
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT date_key, active_seconds, idle_seconds, updated_at_utc FROM screen_time_daily WHERE date_key = @dk LIMIT 1;";
+        cmd.Parameters.AddWithValue("@dk", dateKey);
+        await using var r = await cmd.ExecuteReaderAsync();
+        if (!await r.ReadAsync()) return null;
+        return new ScreenTimeDailySummary
+        {
+            DateKey = r.GetString(0),
+            ActiveSeconds = r.GetInt32(1),
+            IdleSeconds = r.GetInt32(2),
+            UpdatedAtUtc = DateTime.Parse(r.GetString(3)).ToUniversalTime()
+        };
+    }
+
+    public async Task<IReadOnlyList<ScreenTimeDailySummary>> GetScreenTimeRangeAsync(string fromDateKey, string toDateKey)
+    {
+        var list = new List<ScreenTimeDailySummary>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT date_key, active_seconds, idle_seconds, updated_at_utc FROM screen_time_daily WHERE date_key >= @from AND date_key <= @to ORDER BY date_key ASC;";
+        cmd.Parameters.AddWithValue("@from", fromDateKey);
+        cmd.Parameters.AddWithValue("@to", toDateKey);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new ScreenTimeDailySummary
+            {
+                DateKey = r.GetString(0),
+                ActiveSeconds = r.GetInt32(1),
+                IdleSeconds = r.GetInt32(2),
+                UpdatedAtUtc = DateTime.Parse(r.GetString(3)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task IncrementScreenTimeDailyAsync(string dateKey, int activeDeltaSeconds, int idleDeltaSeconds)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO screen_time_daily(date_key, active_seconds, idle_seconds, updated_at_utc)
+            VALUES (@dk, @act, @idl, @dt)
+            ON CONFLICT(date_key) DO UPDATE SET
+                active_seconds = active_seconds + excluded.active_seconds,
+                idle_seconds = idle_seconds + excluded.idle_seconds,
+                updated_at_utc = excluded.updated_at_utc;
+            """,
+            ("@dk", dateKey), ("@act", Math.Max(0, activeDeltaSeconds)),
+            ("@idl", Math.Max(0, idleDeltaSeconds)), ("@dt", DateTime.UtcNow.ToString("O")));
+    }
+
+    // Website Analytics & Revenue Ledger
+    public async Task<IReadOnlyList<AnalyticsLedgerEntry>> GetAnalyticsEntriesAsync(string? kind = null, int limit = 100)
+    {
+        var list = new List<AnalyticsLedgerEntry>();
+        await using var conn = await OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = string.IsNullOrWhiteSpace(kind)
+            ? "SELECT id, kind, source_name, metric_label, numeric_value, secondary_value, recorded_date_local, updated_at_utc FROM analytics_entries ORDER BY recorded_date_local DESC, updated_at_utc DESC LIMIT @lim;"
+            : "SELECT id, kind, source_name, metric_label, numeric_value, secondary_value, recorded_date_local, updated_at_utc FROM analytics_entries WHERE kind = @k ORDER BY recorded_date_local DESC, updated_at_utc DESC LIMIT @lim;";
+        if (!string.IsNullOrWhiteSpace(kind)) cmd.Parameters.AddWithValue("@k", kind);
+        cmd.Parameters.AddWithValue("@lim", limit);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+        {
+            list.Add(new AnalyticsLedgerEntry
+            {
+                Id = r.GetString(0),
+                Kind = r.GetString(1),
+                SourceName = r.GetString(2),
+                MetricLabel = r.GetString(3),
+                NumericValue = r.GetDouble(4),
+                SecondaryValue = r.GetDouble(5),
+                RecordedDateLocal = r.GetString(6),
+                UpdatedAtUtc = DateTime.Parse(r.GetString(7)).ToUniversalTime()
+            });
+        }
+        return list;
+    }
+
+    public async Task UpsertAnalyticsEntryAsync(AnalyticsLedgerEntry entry)
+    {
+        entry.UpdatedAtUtc = DateTime.UtcNow;
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn,
+            """
+            INSERT INTO analytics_entries(id, kind, source_name, metric_label, numeric_value, secondary_value, recorded_date_local, updated_at_utc)
+            VALUES (@id, @k, @src, @lbl, @v1, @v2, @rd, @dt)
+            ON CONFLICT(id) DO UPDATE SET
+                kind = excluded.kind,
+                source_name = excluded.source_name,
+                metric_label = excluded.metric_label,
+                numeric_value = excluded.numeric_value,
+                secondary_value = excluded.secondary_value,
+                recorded_date_local = excluded.recorded_date_local,
+                updated_at_utc = excluded.updated_at_utc;
+            """,
+            ("@id", entry.Id), ("@k", entry.Kind), ("@src", entry.SourceName),
+            ("@lbl", entry.MetricLabel), ("@v1", entry.NumericValue),
+            ("@v2", entry.SecondaryValue), ("@rd", entry.RecordedDateLocal),
+            ("@dt", entry.UpdatedAtUtc.ToString("O")));
+    }
+
+    public async Task DeleteAnalyticsEntryAsync(string id)
+    {
+        await using var conn = await OpenAsync();
+        await ExecuteNonQueryAsync(conn, "DELETE FROM analytics_entries WHERE id = @id;", ("@id", id));
     }
 
     private static async Task ExecuteNonQueryAsync(SqliteConnection conn, string sql, params (string Name, object Value)[] parameters)

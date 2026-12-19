@@ -397,6 +397,7 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     public IReadOnlyList<EdgeLightTrigger> EdgeTriggers { get; } = Enum.GetValues<EdgeLightTrigger>();
     public IReadOnlyList<IslandMonitorLayout> MonitorLayouts { get; } = Enum.GetValues<IslandMonitorLayout>();
     public IReadOnlyList<MascotPersonality> Personalities { get; } = Enum.GetValues<MascotPersonality>();
+    public IReadOnlyList<MediaControlMode> MediaModes { get; } = Enum.GetValues<MediaControlMode>();
     public IReadOnlyList<MonitorDescriptor> Monitors { get; private set; } = DesktopWindowHelper.GetMonitors();
 
     [ObservableProperty] private CustomizationProfile _editableProfile = new();

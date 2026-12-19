@@ -9,8 +9,12 @@
         </Grid.RowDefinitions>
 
         <DockPanel Margin="0,0,0,12">
-            <TextBlock Text="Clipboard History Manager" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <StackPanel>
+                <TextBlock Text="Clipboard History Manager" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding ClipboardStatusMessage}" FontSize="11.5" Foreground="{DynamicResource AccentBrush}"
+                           Visibility="{Binding ClipboardStatusMessage, Converter={StaticResource NullOrEmptyToVis}}" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <CheckBox Content="Monitor Clipboard" IsChecked="{Binding MonitoringEnabled}" Command="{Binding SavePrivacyOptionsCommand}" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <CheckBox Content="Exclude Sensitive" IsChecked="{Binding ExcludeSensitive}" Command="{Binding SavePrivacyOptionsCommand}" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <Button Content="Clear Unpinned" Style="{StaticResource GhostButtonStyle}" Command="{Binding ClearUnpinnedCommand}" />
@@ -26,16 +30,25 @@
             <ComboBox Grid.Column="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" Margin="10,0,0,0" />
         </Grid>
 
-        <ListBox Grid.Row="2" ItemsSource="{Binding Entries}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
+        <ListBox Grid.Row="2" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,8" Padding="12">
                         <Grid>
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel>
+
+                            <!-- Image Thumbnail when ImagePath is present -->
+                            <Border Grid.Column="0" Width="56" Height="56" CornerRadius="8" Background="{DynamicResource SurfaceAltBrush}"
+                                    ClipToBounds="True" Margin="0,0,12,0"
+                                    Visibility="{Binding ImagePath, Converter={StaticResource NullOrEmptyToVis}}">
+                                <Image Source="{Binding ImagePath}" Stretch="UniformToFill" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                     <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="6,2" Margin="0,0,8,0">
                                         <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
@@ -45,13 +58,17 @@
                                 </StackPanel>
                                 <TextBlock Text="{Binding PreviewText}" TextWrapping="Wrap" MaxHeight="60" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                                 <Button Content="Copy" Style="{StaticResource PrimaryButtonStyle}"
                                         Command="{Binding DataContext.CopyEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}" Margin="0,0,6,0" />
-                                <Button Content="Pin" Style="{StaticResource GhostButtonStyle}"
-                                        Command="{Binding DataContext.TogglePinAsync, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        Visibility="Collapsed" />
+                                <Button Content="Save Image" Style="{StaticResource GhostButtonStyle}"
+                                        Click="OnSaveImageClick" Tag="{Binding}" Margin="0,0,6,0"
+                                        Visibility="{Binding ImagePath, Converter={StaticResource NullOrEmptyToVis}}" />
+                                <Button Content="Folder" Style="{StaticResource GhostButtonStyle}"
+                                        Command="{Binding DataContext.OpenContainingFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" Margin="0,0,6,0" ToolTip="Open containing folder" />
                                 <Button Content="Pin" Style="{StaticResource GhostButtonStyle}"
                                         Command="{Binding DataContext.TogglePinCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}" Margin="0,0,6,0" />

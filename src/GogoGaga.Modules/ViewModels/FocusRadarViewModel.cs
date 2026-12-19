@@ -36,10 +36,13 @@ public sealed partial class FocusRadarViewModel : ObservableObject
     public IReadOnlyList<AppUsageCategory> Categories { get; } = Enum.GetValues<AppUsageCategory>();
 
     [ObservableProperty] private bool _trackingConsentGranted;
+    [ObservableProperty] private bool _isTrackingPaused;
     [ObservableProperty] private int _dailyGoalMinutes = 120;
     [ObservableProperty] private bool _suppressNotificationsDuringFocus;
     [ObservableProperty] private string _currentActiveApp = "Desktop";
     [ObservableProperty] private string _totalUsageText = "0h 00m";
+    [ObservableProperty] private string _activeTimeTodayText = "0h 00m";
+    [ObservableProperty] private string _idleTimeTodayText = "0h 00m";
     [ObservableProperty] private string _productiveTimeText = "0h 00m";
     [ObservableProperty] private string _distractingTimeText = "0h 00m";
     [ObservableProperty] private int _completedFocusSessions;
@@ -93,11 +96,13 @@ public sealed partial class FocusRadarViewModel : ObservableObject
     public async Task LoadAsync()
     {
         TrackingConsentGranted = _settings.Current.FocusTrackingConsentGranted;
+        IsTrackingPaused = _tracker.IsPaused;
         DailyGoalMinutes = _settings.Current.FocusDailyGoalMinutes;
         SuppressNotificationsDuringFocus = _settings.Current.FocusSuppressNotifications;
-        CurrentActiveApp = _tracker.CurrentActiveApp;
+        CurrentActiveApp = _tracker.IsUserCurrentlyIdle ? "Idle" : _tracker.CurrentActiveApp;
 
         var todayKey = DateTime.Today.ToString("yyyy-MM-dd");
+        var dailySummary = await _repository.GetScreenTimeDailyAsync(todayKey);
         var todayList = await _repository.GetFocusAppUsageAsync(todayKey);
 
         DailyApps.Clear();
@@ -116,6 +121,10 @@ public sealed partial class FocusRadarViewModel : ObservableObject
             });
         }
 
+        int activeSecs = dailySummary != null && dailySummary.ActiveSeconds > 0 ? dailySummary.ActiveSeconds : totalSec;
+        int idleSecs = dailySummary?.IdleSeconds ?? 0;
+        ActiveTimeTodayText = FormatDuration(activeSecs);
+        IdleTimeTodayText = FormatDuration(idleSecs);
         TotalUsageText = FormatDuration(totalSec);
         ProductiveTimeText = FormatDuration(prodSec);
         DistractingTimeText = FormatDuration(distSec);
@@ -161,6 +170,14 @@ public sealed partial class FocusRadarViewModel : ObservableObject
     {
         await _repository.SetFocusAppCategoryAsync(args.AppName, args.Category);
         await LoadAsync();
+    }
+
+    [RelayCommand]
+    public void TogglePauseTracking()
+    {
+        if (_tracker.IsPaused) _tracker.Resume();
+        else _tracker.Pause();
+        IsTrackingPaused = _tracker.IsPaused;
     }
 
     public async Task ChangeCategoryAsync(string appName, AppUsageCategory category)

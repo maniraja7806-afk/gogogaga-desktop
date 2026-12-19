@@ -2,6 +2,15 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.4.0] - 2026-12-19
+
+### Added & Upgraded (Ultimate Premium Desktop Companion Release)
+- **Windows System-Wide Media Detection (`WindowsSystemMediaService` + Unified `MusicPlayerViewModel`)**: Native WinRT SMTC (`GlobalSystemMediaTransportControlsSessionManager`) automatically detects Spotify, Windows Media Player, Microsoft Edge, Chrome, and any SMTC-compatible media app, displaying live album artwork, title, artist, album, source app badge, extrapolated timeline progress, and real external Play/Pause/Next/Previous/Seek controls with multi-session selection. Preserves the internal `NAudio` player through `MediaControlMode` without playback interference.
+- **Native Clipboard Format Upgrades & Notifications (`ClipboardMonitorService`)**: Upgraded `WM_CLIPBOARDUPDATE` listener with File Drop list detection (`File copied` / `N files copied`), Rich Text (`RTF`) capture, shortened domain previews for URLs, inline thumbnails + `Save Image` + `Open Folder` in `ClipboardView`, and privacy-safe notifications that highlight the captured item when clicked.
+- **Smart Notification Centre Upgrades**: Added Quiet Hours schedule enforcement (`QuietHoursEnabled`), per-category notification filtering, rapid duplicate coalescing, and configurable display durations (`NotificationToastDurationSeconds`).
+- **Screen Time Idle Detection & Sensor Extensions**: Added `GetLastInputInfo` user idle tracking (`ScreenTimeIncludeIdleDetection`) persisted daily in SQLite (`screen_time_daily`) with Pause/Resume controls, plus honest optional Windows GPU Engine & Thermal Zone telemetry in `SystemMonitorService` (`Unavailable` when not exposed by hardware).
+- **Custom Message Banner, Image File Converter, AI Coding Monitor, Game Mode HUD, Analytics/Revenue Dashboard & Module Manager**: Added floating non-focus-stealing `CustomBannerWindow`, atomic WIC `ImageConverterService` (PNG ↔ JPG, WebP → PNG/JPG, BMP → PNG), local `AiCodingMonitorService`, anti-cheat-safe click-through `GameModeOverlayWindow`, JSON API + manual SQLite `AnalyticsAndRevenueView`, `ModuleManagerView`, SQLite Schema Migration V7 (with automatic `.pre_v7.bak` snapshot), and all 13 Settings categories in `CustomizationStudioView`.
+
 ## [2.3.0] - 2026-12-19
 
 ### Redesigned (Premium Minimalist UI/UX Redesign)

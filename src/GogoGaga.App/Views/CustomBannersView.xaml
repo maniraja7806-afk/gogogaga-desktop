@@ -1,0 +1,84 @@
+<UserControl x:Class="GogoGaga.App.Views.CustomBannersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel MaxWidth="920">
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Custom Message Banner" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="Create and display sleek, non-intrusive floating desktop message banners." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Content="Dismiss Active" Style="{StaticResource GhostButtonStyle}" Command="{Binding DismissActiveCommand}" Margin="0,0,8,0" />
+                    <Button Content="Live Preview" Style="{StaticResource GhostButtonStyle}" Command="{Binding PreviewCurrentCommand}" Margin="0,0,8,0" />
+                    <Button Content="Save Banner" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveBannerCommand}" />
+                </StackPanel>
+            </DockPanel>
+
+            <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" Margin="0,0,0,10"
+                       Visibility="{Binding StatusMessage, Converter={StaticResource NullOrEmptyToVis}}" />
+
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <UniformGrid Columns="2" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Banner Title" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Accent Colour (Hex)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding AccentColorHex, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <TextBlock Text="Message Text" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,12" />
+
+                    <UniformGrid Columns="3">
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Screen Position" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding Positions}" SelectedItem="{Binding SelectedPosition}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Banner Style" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding Styles}" SelectedItem="{Binding SelectedStyle}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding DurationSeconds, StringFormat=Duration: {0} s}" FontSize="12" />
+                            <Slider Minimum="1" Maximum="30" Value="{Binding DurationSeconds}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <CheckBox Content="Pin banner until clicked" IsChecked="{Binding IsPinned}" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <TextBlock Text="Saved Banners" FontSize="15.5" FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <ListBox ItemsSource="{Binding SavedBanners}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                            <Button Content="Show" Style="{StaticResource PrimaryButtonStyle}" Padding="10,5" Margin="0,0,6,0"
+                                                    Command="{Binding DataContext.ShowSavedBannerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Delete" Style="{StaticResource GhostButtonStyle}" Padding="10,5"
+                                                    Command="{Binding DataContext.DeleteBannerCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13.5" />
+                                            <TextBlock Text="{Binding Message}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

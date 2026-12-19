@@ -33,32 +33,33 @@
             </DockPanel>
         </Border>
 
-        <!-- 10-Category Left Rail + Focused Right Content Pane -->
+        <!-- 13-Category Left Rail + Focused Right Content Pane (Section 23) -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="216" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- 10 Settings Categories -->
             <Border Grid.Column="0" Background="{DynamicResource SidebarBgBrush}" BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="0,0,1,0" Padding="12,14">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="CategoryNavStack">
                         <Button Style="{StaticResource GhostButtonStyle}" Content="Appearance" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Appearance" />
                         <Button Style="{StaticResource GhostButtonStyle}" Content="Floating Notch" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Floating Notch" />
                         <Button Style="{StaticResource GhostButtonStyle}" Content="Mascot &amp; Eyes" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Mascot &amp; Eyes" />
-                        <Button Style="{StaticResource GhostButtonStyle}" Content="Animations" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Animations" />
-                        <Button Style="{StaticResource GhostButtonStyle}" Content="Edge Lighting" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Edge Lighting" />
-                        <Button Style="{StaticResource GhostButtonStyle}" Content="Dashboard" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Dashboard" />
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Music &amp; Media" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Music &amp; Media" />
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Clipboard" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Clipboard" />
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Notifications" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Notifications" />
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="System Monitor" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="System Monitor" />
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Screen Time" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Screen Time" />
                         <Button Style="{StaticResource GhostButtonStyle}" Content="Modules" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Modules" />
-                        <Button Style="{StaticResource GhostButtonStyle}" Content="Behaviour" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Behaviour" />
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Animations" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Animations" />
+                        <Button Style="{StaticResource GhostButtonStyle}" Content="Edge Light" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Edge Light" />
                         <Button Style="{StaticResource GhostButtonStyle}" Content="Privacy" Margin="0,0,0,5" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="Privacy" />
                         <Button Style="{StaticResource GhostButtonStyle}" Content="About" HorizontalContentAlignment="Left" Click="OnSelectCategory" Tag="About" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
 
-            <!-- Selected Category Content -->
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="22">
                 <StackPanel MaxWidth="820">
                     <!-- 1. APPEARANCE -->
@@ -129,14 +130,19 @@
                         <DockPanel Margin="0,0,0,14">
                             <StackPanel>
                                 <TextBlock Text="Floating Notch" FontSize="19" FontWeight="SemiBold" />
-                                <TextBlock Text="Configure dimensions, notch style, screen placement, and multi-monitor target." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="Dimensions, notch style, screen placement, drag locking, and multi-monitor target." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                             <Button DockPanel.Dock="Right" Content="Open Full Notch Studio →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Notch Studio" />
                         </DockPanel>
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <CheckBox Content="Show Floating Notch on Desktop" IsChecked="{Binding ShowNotch}" Margin="0,0,0,12" />
+                                <WrapPanel Margin="0,0,0,12">
+                                    <CheckBox Content="Show Floating Notch on Desktop" IsChecked="{Binding ShowNotch}" Margin="0,0,14,6" />
+                                    <CheckBox Content="Drag-to-Position" IsChecked="{Binding EditableProfile.DragToPositionEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Lock Position" IsChecked="{Binding EditableProfile.IsPositionLocked}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Smart Edge Snapping" IsChecked="{Binding EditableProfile.SnapToPositionEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
                                 <UniformGrid Columns="3" Margin="0,0,0,10">
                                     <StackPanel Margin="0,0,10,0">
                                         <TextBlock Text="Notch Style" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
@@ -193,8 +199,8 @@
                                         <Slider Minimum="0" Maximum="120" Value="{Binding OffsetY}" />
                                     </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="Monitor Index" FontSize="12" />
-                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding MonitorIndex, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Global Shortcut" FontSize="12" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.GlobalHotkey, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextFieldChanged" />
                                     </StackPanel>
                                 </UniformGrid>
                             </StackPanel>
@@ -206,7 +212,7 @@
                         <DockPanel Margin="0,0,0,14">
                             <StackPanel>
                                 <TextBlock Text="Mascot &amp; Eyes" FontSize="19" FontWeight="SemiBold" />
-                                <TextBlock Text="Customize Gogo's eyes, personality, and real-time cursor tracking." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="14 eye styles including Lumi, mascot personality, and mouse-only cursor tracking." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                             <Button DockPanel.Dock="Right" Content="Open Eye &amp; Mascot Studio →" Style="{StaticResource PrimaryButtonStyle}" Click="OnOpenSubStudio" Tag="Mascot Studio" />
                         </DockPanel>
@@ -238,17 +244,221 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- 4. ANIMATIONS -->
-                    <StackPanel x:Name="PanelAnimations" Visibility="Collapsed">
-                        <TextBlock Text="Animations" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <TextBlock Text="Fluid expansion, 500 ms collapse timing, hover delays, and reduced motion preferences." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
+                    <!-- 4. MUSIC & MEDIA -->
+                    <StackPanel x:Name="PanelMusicAndMedia" Visibility="Collapsed">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Music &amp; Media" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Automatic Windows system-wide media detection (SMTC) and internal GogoGaga player options." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <Button DockPanel.Dock="Right" Content="Open Media Player →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Music Player" />
+                        </DockPanel>
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <CheckBox Content="Reduced Motion (snap transitions instantly)" IsChecked="{Binding ReducedMotion}" Margin="0,0,0,10" />
-                                <CheckBox Content="Expand on Hover" IsChecked="{Binding ExpandOnHover}" Margin="0,0,0,10" />
-                                <CheckBox Content="Auto-Collapse When Pointer Moves Away" IsChecked="{Binding AutoCollapse}" Margin="0,0,0,10" />
-                                <CheckBox Content="Always On Top" IsChecked="{Binding AlwaysOnTop}" Margin="0,0,0,14" />
+                                <TextBlock Text="Default Media Control Mode" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding MediaModes}" SelectedItem="{Binding EditableProfile.MediaMode}" SelectionChanged="OnFieldChanged" Width="280" HorizontalAlignment="Left" Margin="0,0,0,12" />
+
+                                <CheckBox Content="Enable Live Music Notch Integration" IsChecked="{Binding EditableProfile.IntegrationMusicEnabled}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Show Music Controls in Expanded Island When Idle" IsChecked="{Binding ShowMusicWidgetWhenIdle}" Margin="0,0,0,8" />
+                                <CheckBox Content="Notify When Music Starts" IsChecked="{Binding EditableProfile.NotifyMusicStarted}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Notify When Track Changes" IsChecked="{Binding EditableProfile.NotifyMusicTrackChanged}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Notify When Music Pauses" IsChecked="{Binding EditableProfile.NotifyMusicPaused}" Click="OnFieldChanged" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 5. CLIPBOARD -->
+                    <StackPanel x:Name="PanelClipboard" Visibility="Collapsed">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Clipboard" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Native WM_CLIPBOARDUPDATE monitoring, privacy filters, and contextual copy notifications." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <Button DockPanel.Dock="Right" Content="Open Clipboard History →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Clipboard" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <CheckBox Content="Enable Native Clipboard Monitoring" IsChecked="{Binding EditableProfile.ClipboardMonitoringEnabled}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Exclude Sensitive Credentials / Passwords / Tokens" IsChecked="{Binding EditableProfile.ExcludeSensitiveClipboard}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Show Clipboard Copy Notifications" IsChecked="{Binding EditableProfile.NotifyClipboardEnabled}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Include Short Text Preview in Clipboard Alerts" IsChecked="{Binding EditableProfile.NotifyClipboardShowTextPreview}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Cross-Device Clipboard Sync Consent" IsChecked="{Binding EditableProfile.CrossDeviceClipboardConsent}" Click="OnFieldChanged" Margin="0,0,0,12" />
+                                <TextBlock Text="{Binding EditableProfile.ClipboardHistoryLimit, StringFormat=Clipboard History Limit: {0} entries}" FontSize="12" />
+                                <Slider Minimum="20" Maximum="500" Value="{Binding EditableProfile.ClipboardHistoryLimit}" ValueChanged="OnSliderFieldChanged" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 6. NOTIFICATIONS -->
+                    <StackPanel x:Name="PanelNotifications" Visibility="Collapsed">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Notifications" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Quiet hours, category toggles, display duration, and unified Notification Center." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <Button DockPanel.Dock="Right" Content="Open Notification Center →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Notifications" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <WrapPanel Margin="0,0,0,10">
+                                    <CheckBox Content="Notifications Master ON" IsChecked="{Binding EditableProfile.NotificationsEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Do Not Disturb" IsChecked="{Binding EditableProfile.DoNotDisturb}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Quiet Hours ON" IsChecked="{Binding EditableProfile.QuietHoursEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
+                                <UniformGrid Columns="3" Margin="0,0,0,10">
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding EditableProfile.NotificationToastDurationSeconds, StringFormat=Toast Duration: {0} s}" FontSize="12" />
+                                        <Slider Minimum="2" Maximum="15" Value="{Binding EditableProfile.NotificationToastDurationSeconds}" ValueChanged="OnSliderFieldChanged" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding EditableProfile.QuietHoursStartHour, StringFormat=Quiet Start Hour: {0}:00}" FontSize="12" />
+                                        <Slider Minimum="0" Maximum="23" Value="{Binding EditableProfile.QuietHoursStartHour}" ValueChanged="OnSliderFieldChanged" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding EditableProfile.QuietHoursEndHour, StringFormat=Quiet End Hour: {0}:00}" FontSize="12" />
+                                        <Slider Minimum="0" Maximum="23" Value="{Binding EditableProfile.QuietHoursEndHour}" ValueChanged="OnSliderFieldChanged" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <TextBlock Text="Enabled Notification Categories" FontWeight="SemiBold" Margin="0,4,0,6" />
+                                <WrapPanel>
+                                    <CheckBox Content="Clipboard" IsChecked="{Binding EditableProfile.NotifyClipboardEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="File Transfers &amp; Downloads" IsChecked="{Binding EditableProfile.NotifyFileTransferEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Timers &amp; Productivity" IsChecked="{Binding EditableProfile.NotifyProductivityEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Battery &amp; Desktop" IsChecked="{Binding EditableProfile.NotifyDesktopBatteryEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 7. SYSTEM MONITOR -->
+                    <StackPanel x:Name="PanelSystemMonitor" Visibility="Collapsed">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="System Monitor" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Sampling interval, island telemetry layout, Game Mode HUD, and hardware warning alerts." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <Button DockPanel.Dock="Right" Content="Open System Monitor →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="System Monitor" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <WrapPanel Margin="0,0,0,10">
+                                    <CheckBox Content="System Monitor Polling ON" IsChecked="{Binding EditableProfile.SystemMonitorEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Game Mode Overlay" IsChecked="{Binding EditableProfile.GameModeEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Click-Through Overlay" IsChecked="{Binding EditableProfile.GameModeClickThrough}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
+                                <UniformGrid Columns="2" Margin="0,0,0,10">
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="Island System Monitor Layout" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding MonitorLayouts}" SelectedItem="{Binding EditableProfile.IslandMonitorLayout}" SelectionChanged="OnFieldChanged" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding EditableProfile.SystemMonitorIntervalMs, StringFormat=Polling Interval: {0} ms}" FontSize="12" />
+                                        <Slider Minimum="500" Maximum="5000" Value="{Binding EditableProfile.SystemMonitorIntervalMs}" ValueChanged="OnSliderFieldChanged" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <WrapPanel>
+                                    <CheckBox Content="High CPU Alert" IsChecked="{Binding EditableProfile.AlertHighCpuEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="High RAM Alert" IsChecked="{Binding EditableProfile.AlertHighRamEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Low Battery Alert" IsChecked="{Binding EditableProfile.AlertBatteryLowEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 8. SCREEN TIME -->
+                    <StackPanel x:Name="PanelScreenTime" Visibility="Collapsed">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Screen Time" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Local active-window usage tracking with OS idle detection and focus session goals." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <Button DockPanel.Dock="Right" Content="Open Screen Time &amp; Focus →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Focus Radar" />
+                        </DockPanel>
+
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <CheckBox Content="Enable Local Screen Time Tracking (No Keystrokes Captured)" IsChecked="{Binding EditableProfile.FocusTrackingConsentGranted}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Detect User Idle Time (GetLastInputInfo)" IsChecked="{Binding EditableProfile.ScreenTimeIncludeIdleDetection}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Suppress Non-Priority Alerts During Focus" IsChecked="{Binding EditableProfile.FocusSuppressNotifications}" Click="OnFieldChanged" Margin="0,0,0,12" />
+                                <UniformGrid Columns="2">
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding EditableProfile.FocusDailyGoalMinutes, StringFormat=Daily Focus Goal: {0} min}" FontSize="12" />
+                                        <Slider Minimum="15" Maximum="480" Value="{Binding EditableProfile.FocusDailyGoalMinutes}" ValueChanged="OnSliderFieldChanged" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding EditableProfile.ScreenTimeIdleThresholdSeconds, StringFormat=Idle Threshold: {0} s}" FontSize="12" />
+                                        <Slider Minimum="30" Maximum="900" Value="{Binding EditableProfile.ScreenTimeIdleThresholdSeconds}" ValueChanged="OnSliderFieldChanged" />
+                                    </StackPanel>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 9. MODULES -->
+                    <StackPanel x:Name="PanelModules" Visibility="Collapsed">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Modules &amp; Shortcuts" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Manage modules, dashboard Quick Access tiles, weather provider, and live integrations." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <Button Content="Module Manager →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Module Manager" Margin="0,0,8,0" />
+                                <Button Content="All Modules →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Additional Modules" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <TextBlock Text="Dashboard Quick Access Routes (comma-separated)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding QuickAccessRoutesCsv, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+
+                                <TextBlock Text="Active Live Island Integrations" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                <WrapPanel Margin="0,0,0,12">
+                                    <CheckBox Content="Music" IsChecked="{Binding EditableProfile.IntegrationMusicEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Downloads" IsChecked="{Binding EditableProfile.IntegrationDownloadsEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="File Transfer" IsChecked="{Binding EditableProfile.IntegrationFileTransferEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Timer" IsChecked="{Binding EditableProfile.IntegrationTimerEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Battery" IsChecked="{Binding EditableProfile.IntegrationBatteryEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Notifications" IsChecked="{Binding EditableProfile.IntegrationNotificationsEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Screen Capture" IsChecked="{Binding EditableProfile.IntegrationScreenCaptureEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
+
+                                <UniformGrid Columns="2" Margin="0,0,0,10">
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Weather City / Location" FontSize="12" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.WeatherLocation, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextFieldChanged" />
+                                    </StackPanel>
+                                    <StackPanel>
+                                        <TextBlock Text="Weather API Provider URL" FontSize="12" />
+                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.WeatherProviderUrl, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextFieldChanged" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <WrapPanel>
+                                    <CheckBox Content="Use Celsius (°C)" IsChecked="{Binding EditableProfile.UseCelsius}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="24-Hour Clock" IsChecked="{Binding EditableProfile.Use24HourClock}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="AI Coding Activity Monitor" IsChecked="{Binding EditableProfile.AiCodingMonitorEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 10. ANIMATIONS -->
+                    <StackPanel x:Name="PanelAnimations" Visibility="Collapsed">
+                        <TextBlock Text="Animations &amp; Gestures" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBlock Text="Smooth expansion, 500 ms collapse timing, hover delays, gestures, and reduced motion." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
+
+                        <Border Style="{StaticResource CardBorderStyle}">
+                            <StackPanel>
+                                <CheckBox Content="Reduced Motion (snap transitions instantly)" IsChecked="{Binding ReducedMotion}" Margin="0,0,0,8" />
+                                <CheckBox Content="Expand on Hover" IsChecked="{Binding ExpandOnHover}" Margin="0,0,0,8" />
+                                <CheckBox Content="Auto-Collapse When Pointer Moves Away (500 ms)" IsChecked="{Binding AutoCollapse}" Margin="0,0,0,8" />
+                                <CheckBox Content="Always On Top" IsChecked="{Binding AlwaysOnTop}" Margin="0,0,0,8" />
+                                <CheckBox Content="Scroll Over Notch Changes Master Volume" IsChecked="{Binding EditableProfile.GestureVolumeScrollEnabled}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Start with Windows" IsChecked="{Binding EditableProfile.StartWithWindows}" Click="OnFieldChanged" Margin="0,0,0,12" />
 
                                 <UniformGrid Columns="2">
                                     <StackPanel Margin="0,0,12,0">
@@ -264,12 +474,12 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- 5. EDGE LIGHTING -->
-                    <StackPanel x:Name="PanelEdgeLighting" Visibility="Collapsed">
+                    <!-- 11. EDGE LIGHT -->
+                    <StackPanel x:Name="PanelEdgeLight" Visibility="Collapsed">
                         <DockPanel Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="Edge Lighting" FontSize="19" FontWeight="SemiBold" />
-                                <TextBlock Text="Perimeter animated lighting around the floating notch." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="Edge Light" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Animated border lighting around the floating notch (14 effects across 4 speeds and 5 triggers)." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                             <Button DockPanel.Dock="Right" Content="Full Edge Light Studio →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Notch Studio" />
                         </DockPanel>
@@ -305,143 +515,25 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- 6. DASHBOARD -->
-                    <StackPanel x:Name="PanelDashboard" Visibility="Collapsed">
-                        <TextBlock Text="Dashboard" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <TextBlock Text="Configure Quick Access routes, compact widgets, and contextual island display." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
-
-                        <Border Style="{StaticResource CardBorderStyle}">
-                            <StackPanel>
-                                <CheckBox Content="Show Music Controls in Expanded Island When Idle" IsChecked="{Binding ShowMusicWidgetWhenIdle}" Margin="0,0,0,12" />
-
-                                <TextBlock Text="Quick Access Dashboard Modules (comma-separated routes)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding QuickAccessRoutesCsv, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
-
-                                <TextBlock Text="Island System Monitor Layout" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                <ComboBox ItemsSource="{Binding MonitorLayouts}" SelectedItem="{Binding EditableProfile.IslandMonitorLayout}" SelectionChanged="OnFieldChanged" Margin="0,0,0,12" />
-
-                                <TextBlock Text="Status Notch Widgets (when using Slim Status / Custom Layout)" FontWeight="SemiBold" Margin="0,2,0,6" />
-                                <WrapPanel>
-                                    <CheckBox Content="Mascot" IsChecked="{Binding ShowWidgetMascot}" Margin="0,0,12,6" />
-                                    <CheckBox Content="Time" IsChecked="{Binding ShowWidgetTime}" Margin="0,0,12,6" />
-                                    <CheckBox Content="Weather" IsChecked="{Binding ShowWidgetWeather}" Margin="0,0,12,6" />
-                                    <CheckBox Content="Music" IsChecked="{Binding ShowWidgetMusic}" Margin="0,0,12,6" />
-                                    <CheckBox Content="Timer" IsChecked="{Binding ShowWidgetTimer}" Margin="0,0,12,6" />
-                                    <CheckBox Content="Transfer" IsChecked="{Binding ShowWidgetTransfer}" Margin="0,0,12,6" />
-                                    <CheckBox Content="CPU" IsChecked="{Binding ShowWidgetSystem}" Margin="0,0,0,6" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- 7. MODULES -->
-                    <StackPanel x:Name="PanelModules" Visibility="Collapsed">
-                        <DockPanel Margin="0,0,0,14">
-                            <StackPanel>
-                                <TextBlock Text="Modules &amp; Integrations" FontSize="19" FontWeight="SemiBold" />
-                                <TextBlock Text="Control live island integrations, clock, and weather data providers." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            </StackPanel>
-                            <Button DockPanel.Dock="Right" Content="Open All Modules →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Additional Modules" />
-                        </DockPanel>
-
-                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
-                            <StackPanel>
-                                <TextBlock Text="Active Live Island Integrations" FontWeight="SemiBold" Margin="0,0,0,8" />
-                                <WrapPanel Margin="0,0,0,12">
-                                    <CheckBox Content="Music" IsChecked="{Binding EditableProfile.IntegrationMusicEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Downloads" IsChecked="{Binding EditableProfile.IntegrationDownloadsEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="File Transfer" IsChecked="{Binding EditableProfile.IntegrationFileTransferEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Timer" IsChecked="{Binding EditableProfile.IntegrationTimerEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Battery" IsChecked="{Binding EditableProfile.IntegrationBatteryEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Notifications" IsChecked="{Binding EditableProfile.IntegrationNotificationsEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Screen Capture" IsChecked="{Binding EditableProfile.IntegrationScreenCaptureEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
-                                </WrapPanel>
-
-                                <UniformGrid Columns="2" Margin="0,0,0,10">
-                                    <StackPanel Margin="0,0,10,0">
-                                        <TextBlock Text="Weather City / Location" FontSize="12" />
-                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.WeatherLocation, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextFieldChanged" />
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="Weather API Provider URL" FontSize="12" />
-                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.WeatherProviderUrl, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextFieldChanged" />
-                                    </StackPanel>
-                                </UniformGrid>
-                                <WrapPanel>
-                                    <CheckBox Content="Use Celsius (°C)" IsChecked="{Binding EditableProfile.UseCelsius}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="24-Hour Clock" IsChecked="{Binding EditableProfile.Use24HourClock}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="System Monitor Polling" IsChecked="{Binding EditableProfile.SystemMonitorEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Notifications Enabled" IsChecked="{Binding EditableProfile.NotificationsEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- 8. BEHAVIOUR -->
-                    <StackPanel x:Name="PanelBehaviour" Visibility="Collapsed">
-                        <TextBlock Text="Behaviour" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <TextBlock Text="Hotkeys, startup preference, drag-to-position, edge snapping, and desktop gestures." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
-
-                        <Border Style="{StaticResource CardBorderStyle}">
-                            <StackPanel>
-                                <UniformGrid Columns="2" Margin="0,0,0,12">
-                                    <StackPanel Margin="0,0,10,0">
-                                        <TextBlock Text="Global Island Shortcut" FontSize="12" />
-                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.GlobalHotkey, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextFieldChanged" />
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="Command Palette Shortcut" FontSize="12" />
-                                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.CommandPaletteHotkey, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextFieldChanged" />
-                                    </StackPanel>
-                                </UniformGrid>
-
-                                <WrapPanel Margin="0,0,0,8">
-                                    <CheckBox Content="Start with Windows" IsChecked="{Binding EditableProfile.StartWithWindows}" Click="OnFieldChanged" Margin="0,0,14,8" />
-                                    <CheckBox Content="Drag-to-Position Enabled" IsChecked="{Binding EditableProfile.DragToPositionEnabled}" Click="OnFieldChanged" Margin="0,0,14,8" />
-                                    <CheckBox Content="Lock Position" IsChecked="{Binding EditableProfile.IsPositionLocked}" Click="OnFieldChanged" Margin="0,0,14,8" />
-                                    <CheckBox Content="Smart Edge Snapping" IsChecked="{Binding EditableProfile.SnapToPositionEnabled}" Click="OnFieldChanged" Margin="0,0,0,8" />
-                                </WrapPanel>
-
-                                <TextBlock Text="Desktop Gestures" FontWeight="SemiBold" Margin="0,4,0,6" />
-                                <WrapPanel>
-                                    <CheckBox Content="Top-Center Reveal" IsChecked="{Binding EditableProfile.GestureTopEdgeRevealEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Require Double-Click to Expand (OFF = Single-Click)" IsChecked="{Binding EditableProfile.GestureDoubleClickExpandEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Scroll Volume Control" IsChecked="{Binding EditableProfile.GestureVolumeScrollEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Hold Quick Actions" IsChecked="{Binding EditableProfile.GestureHoldQuickActionsEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Move Away to Collapse" IsChecked="{Binding EditableProfile.GestureMoveAwayCollapseEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- 9. PRIVACY -->
+                    <!-- 12. PRIVACY -->
                     <StackPanel x:Name="PanelPrivacy" Visibility="Collapsed">
-                        <TextBlock Text="Privacy &amp; Data" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
-                        <TextBlock Text="All data stays local in SQLite. Manage consents, clipboard filtering, and backups." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
+                        <TextBlock Text="Privacy &amp; Data Safety" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBlock Text="100% local SQLite storage, privacy protections, retention controls, and verified backups." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
 
                         <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,14">
                             <StackPanel>
-                                <CheckBox Content="Clipboard Monitoring Enabled" IsChecked="{Binding EditableProfile.ClipboardMonitoringEnabled}" Click="OnFieldChanged" Margin="0,0,0,8" />
-                                <CheckBox Content="Exclude Sensitive Clipboard Entries (Passwords/Tokens)" IsChecked="{Binding EditableProfile.ExcludeSensitiveClipboard}" Click="OnFieldChanged" Margin="0,0,0,8" />
-                                <CheckBox Content="Local App Focus Tracking Consent" IsChecked="{Binding EditableProfile.FocusTrackingConsentGranted}" Click="OnFieldChanged" Margin="0,0,0,8" />
-                                <CheckBox Content="Cross-Device Clipboard Sync Consent" IsChecked="{Binding EditableProfile.CrossDeviceClipboardConsent}" Click="OnFieldChanged" Margin="0,0,0,12" />
-
-                                <UniformGrid Columns="2">
-                                    <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="{Binding EditableProfile.ClipboardHistoryLimit, StringFormat=Clipboard History Limit: {0}}" FontSize="12" />
-                                        <Slider Minimum="20" Maximum="500" Value="{Binding EditableProfile.ClipboardHistoryLimit}" ValueChanged="OnSliderFieldChanged" />
-                                    </StackPanel>
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding EditableProfile.DataRetentionDays, StringFormat=Data Retention: {0} days}" FontSize="12" />
-                                        <Slider Minimum="7" Maximum="365" Value="{Binding EditableProfile.DataRetentionDays}" ValueChanged="OnSliderFieldChanged" />
-                                    </StackPanel>
-                                </UniformGrid>
+                                <CheckBox Content="Exclude Sensitive Clipboard Entries" IsChecked="{Binding EditableProfile.ExcludeSensitiveClipboard}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Local Screen Time Consent (Zero Keystroke Capture)" IsChecked="{Binding EditableProfile.FocusTrackingConsentGranted}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Cross-Device LAN Clipboard Sync Consent" IsChecked="{Binding EditableProfile.CrossDeviceClipboardConsent}" Click="OnFieldChanged" Margin="0,0,0,8" />
+                                <CheckBox Content="Voice Typing Permission Consent" IsChecked="{Binding EditableProfile.VoiceTypingConsentGranted}" Click="OnFieldChanged" Margin="0,0,0,12" />
+                                <TextBlock Text="{Binding EditableProfile.DataRetentionDays, StringFormat=Local Data Retention: {0} days}" FontSize="12" />
+                                <Slider Minimum="7" Maximum="365" Value="{Binding EditableProfile.DataRetentionDays}" ValueChanged="OnSliderFieldChanged" />
                             </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="Export, Import &amp; Database Backup" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                <TextBlock Text="Configuration Export &amp; SQLite Backup" FontWeight="SemiBold" Margin="0,0,0,10" />
                                 <WrapPanel>
                                     <Button Content="Export Profile JSON" Style="{StaticResource GhostButtonStyle}" Click="OnExportConfigClick" Margin="0,0,8,0" />
                                     <Button Content="Import Profile JSON" Style="{StaticResource GhostButtonStyle}" Click="OnImportConfigClick" Margin="0,0,8,0" />
@@ -452,16 +544,16 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- 10. ABOUT -->
+                    <!-- 13. ABOUT -->
                     <StackPanel x:Name="PanelAbout" Visibility="Collapsed">
                         <TextBlock Text="About GogoGaga" FontSize="19" FontWeight="SemiBold" Margin="0,0,0,4" />
                         <TextBlock Text="Your Desktop, Your Companion." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,14" />
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="GogoGaga Desktop Companion — v2.3.0" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, MVVM, and local SQLite." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
-                                <TextBlock Text="Privacy Commitment: Cursor tracking uses mouse screen coordinates only — never camera, webcam, or biometric access." FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <TextBlock Text="GogoGaga Desktop Companion — v2.4.0" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V7)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
+                                <TextBlock Text="Privacy Commitment: Cursor tracking uses mouse screen coordinates only — never camera, webcam, keystrokes, or biometrics." FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <TextBlock Text="Repository: https://github.com/maniraja7806-afk/gogogaga-desktop" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 <TextBlock Text="License: MIT License • Copyright (c) 2026 maniraja7806-afk" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,12" />
                                 <Button Content="Explore Additional Modules" Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Left" Click="OnOpenSubStudio" Tag="Additional Modules" />

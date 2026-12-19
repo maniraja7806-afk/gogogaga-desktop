@@ -56,6 +56,10 @@ public static class DatabaseMigrator
         {
             await ApplyMigrationV6Async(connection);
         }
+        if (currentVersion < 7)
+        {
+            await ApplyMigrationV7Async(connection);
+        }
     }
 
     private static async Task ApplyMigrationV1Async(SqliteConnection connection)
@@ -466,6 +470,65 @@ public static class DatabaseMigrator
             mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (6, @now);";
             mark.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
             await mark.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV7Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+
+        var sql = """
+            CREATE TABLE IF NOT EXISTS custom_banners (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                position INTEGER NOT NULL DEFAULT 1,
+                duration_seconds INTEGER NOT NULL DEFAULT 5,
+                accent_color_hex TEXT NOT NULL DEFAULT '#8585FF',
+                style INTEGER NOT NULL DEFAULT 1,
+                is_pinned INTEGER NOT NULL DEFAULT 0,
+                updated_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS module_configs (
+                id TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL DEFAULT 1,
+                show_in_notch INTEGER NOT NULL DEFAULT 0,
+                is_pinned_favorite INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS screen_time_daily (
+                date_key TEXT PRIMARY KEY,
+                active_seconds INTEGER NOT NULL DEFAULT 0,
+                idle_seconds INTEGER NOT NULL DEFAULT 0,
+                updated_at_utc TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS analytics_entries (
+                id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                source_name TEXT NOT NULL,
+                metric_label TEXT NOT NULL,
+                numeric_value REAL NOT NULL DEFAULT 0,
+                secondary_value REAL NOT NULL DEFAULT 0,
+                recorded_date_local TEXT NOT NULL,
+                updated_at_utc TEXT NOT NULL
+            );
+
+            INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (7, @now);
+            """;
+
+        await using (var cmd = connection.CreateCommand())
+        {
+            cmd.Transaction = (SqliteTransaction)tx;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
+            await cmd.ExecuteNonQueryAsync();
         }
 
         await tx.CommitAsync();

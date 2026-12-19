@@ -266,5 +266,16 @@ public sealed class PositioningAndNaturalEyeTests
         public Task AddBackupHistoryAsync(BackupHistoryItem item) => Task.CompletedTask;
         public Task<IReadOnlyList<MiniWidgetConfig>> GetMiniWidgetsAsync() => Task.FromResult<IReadOnlyList<MiniWidgetConfig>>([]);
         public Task SaveMiniWidgetsAsync(IEnumerable<MiniWidgetConfig> widgets) => Task.CompletedTask;
+        public Task<IReadOnlyList<CustomBannerItem>> GetCustomBannersAsync() => Task.FromResult<IReadOnlyList<CustomBannerItem>>([]);
+        public Task UpsertCustomBannerAsync(CustomBannerItem banner) => Task.CompletedTask;
+        public Task DeleteCustomBannerAsync(string id) => Task.CompletedTask;
+        public Task<IReadOnlyList<ModuleConfigItem>> GetModuleConfigsAsync() => Task.FromResult<IReadOnlyList<ModuleConfigItem>>([]);
+        public Task SaveModuleConfigsAsync(IEnumerable<ModuleConfigItem> modules) => Task.CompletedTask;
+        public Task<ScreenTimeDailySummary?> GetScreenTimeDailyAsync(string dateKey) => Task.FromResult<ScreenTimeDailySummary?>(null);
+        public Task<IReadOnlyList<ScreenTimeDailySummary>> GetScreenTimeRangeAsync(string fromDateKey, string toDateKey) => Task.FromResult<IReadOnlyList<ScreenTimeDailySummary>>([]);
+        public Task IncrementScreenTimeDailyAsync(string dateKey, int activeDeltaSeconds, int idleDeltaSeconds) => Task.CompletedTask;
+        public Task<IReadOnlyList<AnalyticsLedgerEntry>> GetAnalyticsEntriesAsync(string? kind = null, int limit = 100) => Task.FromResult<IReadOnlyList<AnalyticsLedgerEntry>>([]);
+        public Task UpsertAnalyticsEntryAsync(AnalyticsLedgerEntry entry) => Task.CompletedTask;
+        public Task DeleteAnalyticsEntryAsync(string id) => Task.CompletedTask;
     }
 }

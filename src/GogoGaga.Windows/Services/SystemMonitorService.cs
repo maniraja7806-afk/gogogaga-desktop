@@ -470,6 +470,67 @@ public sealed class SystemMonitorService
         return new WifiStatusSnapshot(anyNetUp ? "Wired / Virtual" : "Not Connected", status, anyNetUp ? 100 : 0, activeAdapter, downKbps, upKbps);
     }
 
+    public static (bool HasGpu, double GpuPercent, bool HasTemperature, double TempCelsius) SampleOptionalGpuAndThermal()
+    {
+        bool hasGpu = false;
+        double gpuPct = 0;
+        try
+        {
+            if (PerformanceCounterCategory.Exists("GPU Engine"))
+            {
+                var cat = new PerformanceCounterCategory("GPU Engine");
+                string[] instances = cat.GetInstanceNames();
+                double total = 0;
+                int matched = 0;
+                foreach (var inst in instances)
+                {
+                    if (!inst.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase) &&
+                        !inst.Contains("engtype_Compute", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    try
+                    {
+                        using var pc = new PerformanceCounter("GPU Engine", "Utilization Percentage", inst, true);
+                        total += pc.NextValue();
+                        matched++;
+                        hasGpu = true;
+                        if (matched >= 16) break;
+                    }
+                    catch { }
+                }
+                gpuPct = Math.Clamp(Math.Round(total, 1), 0, 100);
+            }
+        }
+        catch { }
+
+        bool hasTemp = false;
+        double tempC = 0;
+        try
+        {
+            if (PerformanceCounterCategory.Exists("Thermal Zone Information"))
+            {
+                var cat = new PerformanceCounterCategory("Thermal Zone Information");
+                foreach (var inst in cat.GetInstanceNames())
+                {
+                    try
+                    {
+                        using var pc = new PerformanceCounter("Thermal Zone Information", "Temperature", inst, true);
+                        float raw = pc.NextValue();
+                        if (raw > 200.0f && raw < 450.0f)
+                        {
+                            tempC = Math.Round(raw - 273.15, 1);
+                            hasTemp = true;
+                            break;
+                        }
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
+
+        return (hasGpu, gpuPct, hasTemp, tempC);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct IO_COUNTERS
     {

@@ -37,7 +37,13 @@ public partial class ModulesHubView : System.Windows.Controls.UserControl
         new("Edge Gestures", "Desktop Edge Gestures", "✋", "System", "Customize top-edge reveal, hold quick actions, and scroll-to-volume."),
         new("Capture & System", "Capture & System Controls", "📷", "Utilities", "Screenshots, screen recording, and quick Windows settings links."),
         new("Developer Utilities", "Developer Utilities", "⌨", "Utilities", "JSON formatter, Base64/UUID/Hash tools, Regex tester, and color picker."),
-        new("Files, Apps & Extras", "Files, Apps & Extras", "✦", "Utilities", "App shortcuts, world clock cities, batch rename, and extra utilities.")
+        new("Files, Apps & Extras", "Files, Apps & Extras", "✦", "Utilities", "App shortcuts, world clock cities, batch rename, and extra utilities."),
+        new("File Converter", "Image File Converter", "⇄", "Files", "Lossless & quality local conversion between PNG, JPG, WebP, and BMP."),
+        new("Custom Banners", "Custom Message Banner", "⚑", "Companion", "Create non-intrusive floating desktop banners with position and accent styling."),
+        new("Module Manager", "Advanced Module Manager", "◩", "Companion", "Enable/disable modules, reorder navigation shortcuts, and toggle notch items."),
+        new("AI Coding Monitor", "AI Coding Activity Monitor", "⚡", "Developer", "Opt-in local IDE and CLI coding activity detection (VS Code, VS, Claude, Codex)."),
+        new("Game Mode", "Game Mode HUD", "🎮", "System", "Lightweight click-through overlay monitoring CPU, RAM, GPU, Network & Thermal."),
+        new("Analytics & Revenue", "Website Analytics & Revenue", "📈", "Business", "Track website traffic and revenue via configured JSON connectors or manual ledger.")
     ];
 
     public ModulesHubView()

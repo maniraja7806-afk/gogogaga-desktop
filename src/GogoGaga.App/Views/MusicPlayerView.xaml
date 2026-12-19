@@ -10,23 +10,39 @@
 
         <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
             <StackPanel>
-                <TextBlock Text="Local Music Player" FontSize="20" FontWeight="Bold" Margin="0,0,0,12" />
-                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="14" Height="220" Margin="0,0,0,12">
+                <DockPanel Margin="0,0,0,10">
+                    <TextBlock Text="Media &amp; Music" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoftBrush}" CornerRadius="7" Padding="8,3" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SourceAppName}" FontSize="11" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                    </Border>
+                </DockPanel>
+
+                <UniformGrid Columns="2" Margin="0,0,0,10">
+                    <ComboBox ItemsSource="{Binding MediaModes}" SelectedItem="{Binding SelectedMediaMode}" Margin="0,0,6,0" ToolTip="Switch between External Windows Media (SMTC) and Internal Player" />
+                    <ComboBox ItemsSource="{Binding ExternalSessions}" SelectedItem="{Binding SelectedExternalSession}" DisplayMemberPath="FriendlyAppName" ToolTip="Active external media sessions" />
+                </UniformGrid>
+
+                <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="14" Height="195" Margin="0,0,0,10" ClipToBounds="True">
                     <Image Source="{Binding AlbumArt}" Stretch="Uniform" />
                 </Border>
                 <TextBlock Text="{Binding TrackTitle}" FontSize="17" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{Binding TrackArtist}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,10" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding TrackArtist}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,2" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding AlbumTitle}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8"
+                           Visibility="{Binding AlbumTitle, Converter={StaticResource NullOrEmptyToVis}}" TextTrimming="CharacterEllipsis" />
 
                 <Slider x:Name="SeekSlider" Minimum="0" Maximum="{Binding DurationSeconds}" Value="{Binding PositionSeconds, Mode=OneWay}"
-                        PreviewMouseLeftButtonUp="OnSeekMouseUp" Margin="0,0,0,4" />
-                <TextBlock Text="{Binding TimeDisplay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" Margin="0,0,0,10" />
+                        IsEnabled="{Binding CanSeek}" PreviewMouseLeftButtonUp="OnSeekMouseUp" Margin="0,0,0,4" />
+                <TextBlock Text="{Binding TimeDisplay}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" Margin="0,0,0,8" />
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,12">
-                    <Button Content="⏮" Style="{StaticResource GhostButtonStyle}" Command="{Binding PreviousCommand}" Margin="0,0,8,0" />
-                    <Button Content="▶ / ⏸" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PlayPauseCommand}" Margin="0,0,8,0" Padding="18,8" />
-                    <Button Content="⏭" Style="{StaticResource GhostButtonStyle}" Command="{Binding NextCommand}" Margin="0,0,8,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10">
+                    <Button Content="⏮" Style="{StaticResource GhostButtonStyle}" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}" Margin="0,0,8,0" />
+                    <Button Content="▶ / ⏸" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PlayPauseCommand}" IsEnabled="{Binding CanPlayPause}" Margin="0,0,8,0" Padding="18,8" />
+                    <Button Content="⏭" Style="{StaticResource GhostButtonStyle}" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" Margin="0,0,8,0" />
                     <Button Content="⏹" Style="{StaticResource GhostButtonStyle}" Command="{Binding StopCommand}" />
                 </StackPanel>
+
+                <TextBlock Text="{Binding MediaStatusNote}" FontSize="11" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,0,6"
+                           Visibility="{Binding MediaStatusNote, Converter={StaticResource NullOrEmptyToVis}}" />
 
                 <DockPanel Margin="0,0,0,10">
                     <TextBlock Text="Vol" VerticalAlignment="Center" Margin="0,0,8,0" />

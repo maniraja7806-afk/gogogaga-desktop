@@ -9,17 +9,22 @@
                     <TextBlock Text="Local-only foreground application tracking with user-assigned categories and focus sessions"
                                FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
-                <CheckBox Content="Allow Active App Tracking (Local Only)" IsChecked="{Binding TrackingConsentGranted}"
-                          HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="Pause / Resume Tracker" Style="{StaticResource GhostButtonStyle}" Command="{Binding TogglePauseTrackingCommand}" Margin="0,0,12,0" />
+                    <CheckBox Content="Allow Active App Tracking (Local Only)" IsChecked="{Binding TrackingConsentGranted}" VerticalAlignment="Center" />
+                </StackPanel>
             </DockPanel>
 
             <!-- Summary Cards -->
             <UniformGrid Columns="4" Margin="0,0,0,16">
                 <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">
                     <StackPanel>
-                        <TextBlock Text="Total Tracked Today" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <TextBlock Text="{Binding TotalUsageText}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0" />
-                        <TextBlock Text="{Binding CurrentActiveApp, StringFormat=Active: {0}}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="Screen Time Today" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding ActiveTimeTodayText}" FontSize="22" FontWeight="Bold" Margin="0,4,0,0" />
+                        <TextBlock FontSize="11" Foreground="{DynamicResource AccentBrush}">
+                            <Run Text="{Binding CurrentActiveApp, StringFormat=Active: {0}}" />
+                            <Run Text="{Binding IdleTimeTodayText, StringFormat= • Idle: {0}}" />
+                        </TextBlock>
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,10,0">

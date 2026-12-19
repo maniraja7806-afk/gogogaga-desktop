@@ -25,8 +25,10 @@ public sealed partial class ClipboardViewModel : ObservableObject
     [ObservableProperty] private string _selectedCategory = "All";
     [ObservableProperty] private bool _monitoringEnabled = true;
     [ObservableProperty] private bool _excludeSensitive = true;
+    [ObservableProperty] private ClipboardEntry? _selectedEntry;
+    [ObservableProperty] private string _clipboardStatusMessage = string.Empty;
 
-    public IReadOnlyList<string> Categories { get; } = ["All", "Text", "Links", "Snippet", "Images"];
+    public IReadOnlyList<string> Categories { get; } = ["All", "Text", "Rich Text", "Links", "Snippet", "Images", "Files"];
 
     public ClipboardViewModel(IStorageRepository repository, ISettingsService settings, ClipboardMonitorService monitor)
     {
@@ -45,6 +47,17 @@ public sealed partial class ClipboardViewModel : ObservableObject
         ExcludeSensitive = _settings.Current.ExcludeSensitiveClipboard;
         _all = (await _repository.GetClipboardEntriesAsync(_settings.Current.ClipboardHistoryLimit)).ToList();
         ApplyFilter();
+    }
+
+    public async Task HighlightLatestAsync()
+    {
+        SelectedCategory = "All";
+        SearchQuery = string.Empty;
+        await LoadAsync();
+        if (!string.IsNullOrEmpty(_monitor.LastCapturedEntryId))
+            SelectedEntry = Entries.FirstOrDefault(e => e.Id == _monitor.LastCapturedEntryId) ?? Entries.FirstOrDefault();
+        else
+            SelectedEntry = Entries.FirstOrDefault();
     }
 
     private void ApplyFilter()
@@ -69,11 +82,44 @@ public sealed partial class ClipboardViewModel : ObservableObject
             var img = new System.Windows.Media.Imaging.BitmapImage(new Uri(entry.ImagePath));
             System.Windows.Clipboard.SetImage(img);
         }
+        else if (entry.EntryType == ClipboardEntryType.Files)
+        {
+            var sc = new System.Collections.Specialized.StringCollection();
+            foreach (var path in entry.Content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (File.Exists(path) || Directory.Exists(path))
+                    sc.Add(path);
+            }
+            if (sc.Count > 0)
+                System.Windows.Clipboard.SetFileDropList(sc);
+            else
+                System.Windows.Clipboard.SetText(entry.Content);
+        }
         else
         {
             System.Windows.Clipboard.SetText(entry.Content);
         }
+        ClipboardStatusMessage = "Copied to clipboard.";
         await Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    public void OpenContainingFolder(ClipboardEntry? entry)
+    {
+        if (entry == null) return;
+        string? target = entry.EntryType == ClipboardEntryType.Image
+            ? entry.ImagePath
+            : entry.Content.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+
+        if (string.IsNullOrWhiteSpace(target)) return;
+        try
+        {
+            if (File.Exists(target))
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{target}\"");
+            else if (Directory.Exists(target))
+                System.Diagnostics.Process.Start("explorer.exe", $"\"{target}\"");
+        }
+        catch { }
     }
 
     [RelayCommand]

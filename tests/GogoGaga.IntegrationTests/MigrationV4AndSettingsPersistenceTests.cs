@@ -165,6 +165,64 @@ public sealed class MigrationV4AndSettingsPersistenceTests : IDisposable
         Assert.Equal(150, settings2.Current.VerticalNotchWidth);
     }
 
+    [Fact]
+    public async Task MigrationV7_Creates_Companion_Tables_Backup_And_Persists_All_New_Modules()
+    {
+        var v7DbPath = Path.Combine(_tempDir, "legacy_v6.db");
+        var seedRepo = new SqliteStorageRepository(v7DbPath);
+        await seedRepo.InitializeAsync();
+        SqliteConnection.ClearAllPools();
+
+        await using (var conn = new SqliteConnection($"Data Source={v7DbPath}"))
+        {
+            await conn.OpenAsync();
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM schema_migrations WHERE version >= 7;";
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        var repo = new SqliteStorageRepository(v7DbPath);
+        await repo.InitializeAsync();
+
+        Assert.True(File.Exists(v7DbPath + ".pre_v7.bak"));
+
+        var banner = new GogoGaga.Domain.Models.CustomBannerItem
+        {
+            Title = "Deep Focus",
+            Message = "Focus mode is active.",
+            DurationSeconds = 7,
+            Position = MessageBannerPosition.TopRight,
+            Style = MessageBannerStyle.SubtleGlow
+        };
+        await repo.UpsertCustomBannerAsync(banner);
+        var banners = await repo.GetCustomBannersAsync();
+        Assert.Contains(banners, b => b.Title == "Deep Focus" && b.Position == MessageBannerPosition.TopRight);
+
+        await repo.SaveModuleConfigsAsync([
+            new GogoGaga.Domain.Models.ModuleConfigItem { Id = "System Monitor", DisplayName = "System Monitor", Category = "System", IsEnabled = true, ShowInNotch = true, IsPinnedFavorite = true }
+        ]);
+        var mods = await repo.GetModuleConfigsAsync();
+        Assert.Single(mods);
+        Assert.True(mods[0].ShowInNotch);
+
+        await repo.IncrementScreenTimeDailyAsync("2026-12-19", activeDeltaSeconds: 120, idleDeltaSeconds: 30);
+        var daily = await repo.GetScreenTimeDailyAsync("2026-12-19");
+        Assert.NotNull(daily);
+        Assert.Equal(120, daily!.ActiveSeconds);
+        Assert.Equal(30, daily.IdleSeconds);
+
+        await repo.UpsertAnalyticsEntryAsync(new GogoGaga.Domain.Models.AnalyticsLedgerEntry
+        {
+            Kind = "Revenue",
+            SourceName = "Manual Ledger",
+            MetricLabel = "Sales",
+            NumericValue = 199.50,
+            SecondaryValue = 4
+        });
+        var analytics = await repo.GetAnalyticsEntriesAsync("Revenue");
+        Assert.Contains(analytics, a => Math.Abs(a.NumericValue - 199.50) < 0.01 && a.SecondaryValue == 4);
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -97,13 +97,25 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         });
     }
 
+    private static Assembly LoadBuiltAppAssembly()
+    {
+        string[] candidates =
+        [
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "GogoGaga.App", "bin", "Release", "net8.0-windows10.0.19041.0", "GogoGaga.dll")),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "GogoGaga.App", "bin", "Debug", "net8.0-windows10.0.19041.0", "GogoGaga.dll")),
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "GogoGaga.App", "bin", "Release", "net8.0-windows", "GogoGaga.dll"))
+        ];
+        var found = candidates.FirstOrDefault(File.Exists);
+        Assert.True(found != null, $"Expected built GogoGaga.dll in {candidates[0]}");
+        return Assembly.LoadFrom(found!);
+    }
+
     [Fact]
-    public void Minimalist_Views_ModulesHub_And_10_Settings_Categories_Instantiate_Cleanly()
+    public void Minimalist_Views_ModulesHub_And_13_Settings_Categories_Instantiate_Cleanly()
     {
         RunInSta(() =>
         {
-            var appAsm = typeof(FloatingIslandInteractionController).Assembly.GetName();
-            var gogoAsm = Assembly.Load("GogoGaga");
+            var gogoAsm = LoadBuiltAppAssembly();
 
             var hubType = gogoAsm.GetType("GogoGaga.App.Views.ModulesHubView")!;
             var hub = (UserControl)Activator.CreateInstance(hubType)!;
@@ -115,7 +127,59 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             var studioType = gogoAsm.GetType("GogoGaga.App.Views.CustomizationStudioView")!;
             var studio = (UserControl)Activator.CreateInstance(studioType, studioVm, null)!;
             var navStack = (StackPanel)studio.FindName("CategoryNavStack");
-            Assert.Equal(10, navStack.Children.Count);
+            Assert.Equal(13, navStack.Children.Count);
+
+            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.FileConverterView"));
+            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.CustomBannersView"));
+            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.ModuleManagerView"));
+            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.AiCodingMonitorView"));
+            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.GameModeView"));
+            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.AnalyticsAndRevenueView"));
+        });
+    }
+
+    [Fact]
+    public void SystemMedia_ImageConverter_And_Notification_QuietHours_Work_Reliably()
+    {
+        Assert.Equal("Spotify", WindowsSystemMediaService.ResolveFriendlyAppName("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
+        Assert.Equal("Windows Media Player", WindowsSystemMediaService.ResolveFriendlyAppName("wmplayer.exe"));
+        Assert.Equal("Microsoft Edge", WindowsSystemMediaService.ResolveFriendlyAppName("msedge.exe"));
+
+        var now = DateTimeOffset.UtcNow;
+        var snap = new SystemMediaSnapshot
+        {
+            HasSession = true,
+            IsPlaying = true,
+            Position = TimeSpan.FromSeconds(30),
+            Duration = TimeSpan.FromSeconds(120),
+            LastUpdatedUtc = now - TimeSpan.FromSeconds(10)
+        };
+        var extrapolated = snap.GetExtrapolatedPosition(now);
+        Assert.InRange(extrapolated.TotalSeconds, 39.0, 41.0);
+
+        // Quiet hours spanning midnight (22 -> 07)
+        var qProf = new CustomizationProfile { QuietHoursEnabled = true, QuietHoursStartHour = 22, QuietHoursEndHour = 7 };
+        Assert.True(SmartNotificationService.IsWithinQuietHours(qProf, new DateTime(2026, 12, 19, 23, 30, 0)));
+        Assert.False(SmartNotificationService.IsWithinQuietHours(qProf, new DateTime(2026, 12, 19, 14, 0, 0)));
+
+        // Image conversion PNG -> JPG -> PNG roundtrip
+        RunInSta(() =>
+        {
+            string srcPng = Path.Combine(_tempDir, "sample.png");
+            var wb = new WriteableBitmap(16, 16, 96, 96, PixelFormats.Bgra32, null);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(wb));
+            using (var fs = File.Create(srcPng)) enc.Save(fs);
+
+            var jpgRes = ImageConverterService.ConvertImageFile(srcPng, "jpg", _tempDir);
+            Assert.True(jpgRes.Success);
+            Assert.NotNull(jpgRes.OutputPath);
+            Assert.True(File.Exists(jpgRes.OutputPath));
+
+            var pngRes = ImageConverterService.ConvertImageFile(jpgRes.OutputPath!, "png", _tempDir);
+            Assert.True(pngRes.Success);
+            Assert.NotNull(pngRes.OutputPath);
+            Assert.True(File.Exists(pngRes.OutputPath));
         });
     }
 
@@ -428,24 +492,11 @@ public sealed class UiPolishAndInteractionTests : IDisposable
     [Fact]
     public void RealViews_Render_Cleanly_In_Dark_And_Light_Modes_And_Capture_Optional_Screenshots()
     {
-        var appDllPath = Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-            "src", "GogoGaga.App", "bin", "Release", "net8.0-windows", "GogoGaga.dll"));
-
-        if (!File.Exists(appDllPath))
-        {
-            appDllPath = Path.GetFullPath(Path.Combine(
-                AppContext.BaseDirectory, "..", "..", "..", "..", "..",
-                "src", "GogoGaga.App", "bin", "Debug", "net8.0-windows", "GogoGaga.dll"));
-        }
-
-        Assert.True(File.Exists(appDllPath), $"Expected built GogoGaga.dll at {appDllPath}");
-
         var screenshotDir = Environment.GetEnvironmentVariable("GOGOGAGA_SCREENSHOT_DIR");
 
         RunInSta(() =>
         {
-            var appAsm = Assembly.LoadFrom(appDllPath);
+            var appAsm = LoadBuiltAppAssembly();
             var app = Application.Current;
             if (app == null)
             {

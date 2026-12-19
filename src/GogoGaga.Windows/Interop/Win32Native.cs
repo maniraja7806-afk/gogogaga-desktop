@@ -70,6 +70,16 @@ public static class Win32Native
 
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LASTINPUTINFO
+    {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
     [DllImport("user32.dll")]
     public static extern bool GetCursorPos(out POINT lpPoint);
 
@@ -160,6 +170,21 @@ public static class Win32Native
 
 public static class DesktopWindowHelper
 {
+    public static int GetUserIdleSeconds()
+    {
+        try
+        {
+            var lii = new Win32Native.LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<Win32Native.LASTINPUTINFO>() };
+            if (!Win32Native.GetLastInputInfo(ref lii)) return 0;
+            uint elapsedMs = unchecked((uint)Environment.TickCount - lii.dwTime);
+            return (int)(elapsedMs / 1000u);
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
     public static System.Windows.Point GetCursorScreenPosition()
     {
         Win32Native.GetCursorPos(out var pt);

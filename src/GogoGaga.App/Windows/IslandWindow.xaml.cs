@@ -71,6 +71,7 @@ public partial class IslandWindow : Window
     private bool _isQuickNoteFocused;
     private bool _hasUnreadNotification;
     private bool _isTempNotificationActive;
+    private NotificationCategory _lastNotifCategory = NotificationCategory.System;
     private bool _holdActionTriggered;
     private bool _lastCompactVisualState;
     private ClipboardEntry? _latestClipboardEntry;
@@ -206,8 +207,12 @@ public partial class IslandWindow : Window
         _notifications.NotificationAdded += (_, rec) => Dispatcher.InvokeAsync(() =>
         {
             _hasUnreadNotification = true;
+            _lastNotifCategory = rec.Category;
             NotificationDot.Visibility = Visibility.Visible;
-            ShowTemporaryBanner(rec.Title);
+            string banner = rec.Category == NotificationCategory.Clipboard && !string.IsNullOrWhiteSpace(rec.Message)
+                ? $"{rec.Title}: {rec.Message}"
+                : rec.Title;
+            ShowTemporaryBanner(banner);
         });
         _sysMonitorVm.LiveSystemAlert += (_, alertText) => Dispatcher.InvokeAsync(() =>
         {
@@ -320,6 +325,7 @@ public partial class IslandWindow : Window
     {
         _tempNotificationText = text;
         _isTempNotificationActive = true;
+        _notifBannerTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.Current.NotificationToastDurationSeconds, 2, 15));
         _notifBannerTimer.Stop();
         _notifBannerTimer.Start();
         RefreshHud();
@@ -905,11 +911,26 @@ public partial class IslandWindow : Window
             $"CPU {_sysMonitorVm.CpuPercent:0}%  •  RAM {_sysMonitorVm.RamPercent:0}%  •  Disk {_sysMonitorVm.SelectedDrivePercent:0}%  •  Net {_sysMonitorVm.NetworkDownKbps:0} KB/s  •  Vol {_sysMonitorVm.MasterVolumePercent}%";
 
         ExpandedMusicTitle.Text = _musicVm.TrackTitle;
-        ExpandedMusicArtist.Text = _musicVm.TrackArtist;
+        ExpandedMusicArtist.Text = string.IsNullOrWhiteSpace(_musicVm.AlbumTitle)
+            ? _musicVm.TrackArtist
+            : $"{_musicVm.TrackArtist} • {_musicVm.AlbumTitle}";
+        ExpandedMusicSourceApp.Text = _musicVm.SourceAppName;
         ExpandedMusicArt.Source = _musicVm.AlbumArt;
         ExpandedMusicArtBorder.Visibility = _musicVm.AlbumArt != null ? Visibility.Visible : Visibility.Collapsed;
         ExpandedPlayBtn.Content = _musicVm.IsPlaying ? "⏸" : "▶";
-        ExpandedMusicCard.Visibility = (_musicVm.IsPlaying || p.ShowMusicWidgetWhenIdle) ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedPlayBtn.IsEnabled = _musicVm.CanPlayPause;
+        ExpandedMusicPrevBtn.IsEnabled = _musicVm.CanPrevious;
+        ExpandedMusicNextBtn.IsEnabled = _musicVm.CanNext;
+        ExpandedMusicSeekSlider.IsEnabled = _musicVm.CanSeek;
+        ExpandedMusicSeekSlider.Maximum = Math.Max(1, _musicVm.DurationSeconds);
+        if (!ExpandedMusicSeekSlider.IsMouseCaptureWithin)
+            ExpandedMusicSeekSlider.Value = Math.Clamp(_musicVm.PositionSeconds, 0, Math.Max(1, _musicVm.DurationSeconds));
+        ExpandedMusicElapsedText.Text = _musicVm.ElapsedText;
+        ExpandedMusicDurationText.Text = _musicVm.DurationText;
+
+        ExpandedMusicCard.Visibility = (_musicVm.IsPlaying || _musicVm.IsExternalSessionActive || p.ShowMusicWidgetWhenIdle)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         CompactMusicText.Text = _musicVm.IsPlaying ? $"♫ {_musicVm.TrackTitle}" : "♫ Music";
         CompactMusicPill.Visibility = p.IntegrationMusicEnabled && set.Contains("Music") && (_musicVm.IsPlaying || isCustomLayout)
             ? Visibility.Visible
@@ -1395,6 +1416,19 @@ public partial class IslandWindow : Window
     private void OnMusicPrevClick(object sender, RoutedEventArgs e) => _musicVm.Previous();
     private void OnMusicPlayPauseClick(object sender, RoutedEventArgs e) => _musicVm.PlayPause();
     private void OnMusicNextClick(object sender, RoutedEventArgs e) => _musicVm.Next();
+    private void OnMusicSeekMouseUp(object sender, MouseButtonEventArgs e) => _musicVm.SeekToSeconds(ExpandedMusicSeekSlider.Value);
+
+    private void OnNotifPillClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var app = (App)System.Windows.Application.Current;
+        if (_lastNotifCategory == NotificationCategory.Clipboard)
+            app.OpenClipboardEntryHighlight();
+        else if (_lastNotifCategory == NotificationCategory.Music)
+            SetExpanded(true);
+        else
+            app.OpenDashboardTab("Notifications");
+    }
 
     private void OnQuickNoteGotFocus(object sender, RoutedEventArgs e) => _isQuickNoteFocused = true;
     private void OnQuickNoteLostFocus(object sender, RoutedEventArgs e) => _isQuickNoteFocused = false;

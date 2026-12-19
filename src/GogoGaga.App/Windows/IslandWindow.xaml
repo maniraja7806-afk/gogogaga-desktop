@@ -229,7 +229,8 @@
                         <Border x:Name="CompactRecPill" Background="#33EF4444" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
                             <TextBlock x:Name="CompactRecText" Text="REC" FontSize="11" Foreground="#F87171" FontWeight="Bold" />
                         </Border>
-                        <Border x:Name="CompactNotifPill" Background="#2E8585FF" CornerRadius="9" Padding="7,2" Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed">
+                        <Border x:Name="CompactNotifPill" Background="#2E8585FF" CornerRadius="9" Padding="7,2" Margin="0,0,5,0"
+                                VerticalAlignment="Center" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonDown="OnNotifPillClick">
                             <TextBlock x:Name="CompactNotifText" Text="Alert" FontSize="11" Foreground="#F5F7FC" MaxWidth="145" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
                         </Border>
                     </StackPanel>
@@ -248,6 +249,7 @@
                             VerticalAlignment="Bottom" HorizontalAlignment="Center"
                             Margin="4,0,4,10" Padding="9,3" CornerRadius="10"
                             Background="#CC151C29" BorderBrush="#2A364B" BorderThickness="1"
+                            Cursor="Hand" MouseLeftButtonDown="OnNotifPillClick"
                             Visibility="Collapsed">
                         <TextBlock x:Name="VerticalLiveFooterText" Text="" FontSize="10.5" FontWeight="SemiBold"
                                    Foreground="#F5F7FC" MaxWidth="116" TextTrimming="CharacterEllipsis" />
@@ -350,27 +352,46 @@
                             </Grid>
                         </Button>
 
-                        <!-- Contextual Active Playback Card (Shown ONLY when playing or enabled by user) -->
+                        <!-- Contextual Active Playback Card (Section 8: SMTC External + Internal Unified Controls) -->
                         <Border x:Name="ExpandedMusicCard" Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,0,10" Visibility="Collapsed">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Border x:Name="ExpandedMusicArtBorder" Width="32" Height="32" CornerRadius="8" Background="#171E2B" Margin="0,0,10,0" ClipToBounds="True" Visibility="Collapsed">
-                                    <Image x:Name="ExpandedMusicArt" Stretch="UniformToFill" />
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock x:Name="ExpandedMusicTitle" Text="No Track Loaded" FontWeight="SemiBold" FontSize="12.5" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="ExpandedMusicArtist" Text="" FontSize="11" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button Content="⏮" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPrevClick" />
-                                    <Button x:Name="ExpandedPlayBtn" Content="▶" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPlayPauseClick" Margin="2,0" />
-                                    <Button Content="⏭" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicNextClick" />
-                                </StackPanel>
-                            </Grid>
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border x:Name="ExpandedMusicArtBorder" Width="40" Height="40" CornerRadius="8" Background="#171E2B" Margin="0,0,10,0" ClipToBounds="True" Visibility="Collapsed">
+                                        <Image x:Name="ExpandedMusicArt" Stretch="UniformToFill" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Background="#1B2334" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="ExpandedMusicSourceApp" Text="Media" FontSize="10" Foreground="#8585FF" FontWeight="SemiBold" />
+                                            </Border>
+                                            <TextBlock x:Name="ExpandedMusicTitle" Text="No Track Loaded" FontWeight="SemiBold" FontSize="12.5" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="ExpandedMusicArtist" Text="" FontSize="11" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Button x:Name="ExpandedMusicPrevBtn" Content="⏮" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPrevClick" />
+                                        <Button x:Name="ExpandedPlayBtn" Content="▶" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPlayPauseClick" Margin="2,0" />
+                                        <Button x:Name="ExpandedMusicNextBtn" Content="⏭" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicNextClick" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ExpandedMusicElapsedText" Grid.Column="0" Text="00:00" FontSize="10" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Slider x:Name="ExpandedMusicSeekSlider" Grid.Column="1" Minimum="0" Maximum="1" Value="0"
+                                            VerticalAlignment="Center" PreviewMouseLeftButtonUp="OnMusicSeekMouseUp" />
+                                    <TextBlock x:Name="ExpandedMusicDurationText" Grid.Column="2" Text="00:00" FontSize="10" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </Grid>
+                            </StackPanel>
                         </Border>
 
                         <!-- Contextual Active Timer / Drop / Recording / Alert Strip (Shown ONLY when active) -->

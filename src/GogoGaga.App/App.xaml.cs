@@ -23,6 +23,8 @@ public partial class App : System.Windows.Application
     private IslandWindow? _islandWindow;
     private DashboardWindow? _dashboardWindow;
     private CommandPaletteWindow? _paletteWindow;
+    private CustomBannerWindow? _bannerWindow;
+    private GameModeOverlayWindow? _gameOverlayWindow;
 
     public IServiceProvider Services => _services!;
 
@@ -70,9 +72,22 @@ public partial class App : System.Windows.Application
         await _services.GetRequiredService<WorldClockViewModel>().LoadAsync();
         await _services.GetRequiredService<CustomizationStudioViewModel>().LoadAsync();
         await _services.GetRequiredService<MiniWidgetsViewModel>().LoadAsync();
+        _ = _services.GetRequiredService<MusicPlayerViewModel>().LoadAsync();
         _ = _services.GetRequiredService<WeatherViewModel>().LoadAsync();
         _ = _services.GetRequiredService<ConverterViewModel>().LoadAsync();
         _ = _services.GetRequiredService<FocusRadarViewModel>().LoadAsync();
+        _ = _services.GetRequiredService<ModuleManagerViewModel>().LoadAsync();
+
+        // Wire Floating Custom Message Banner & Anti-Cheat-Safe Game Mode Overlay
+        _bannerWindow = _services.GetRequiredService<CustomBannerWindow>();
+        var bannerVm = _services.GetRequiredService<CustomBannerViewModel>();
+        bannerVm.PreviewBannerRequested += (_, item) => Dispatcher.Invoke(() => _bannerWindow.ShowBanner(item));
+        bannerVm.DismissBannerRequested += (_, _) => Dispatcher.Invoke(() => _bannerWindow.Hide());
+        _bannerWindow.BannerClicked += (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Custom Banners"));
+
+        _gameOverlayWindow = _services.GetRequiredService<GameModeOverlayWindow>();
+        if (settings.Current.GameModeEnabled)
+            _gameOverlayWindow.Show();
 
         // Start Windows hooks & background companion services
         _services.GetRequiredService<MascotReactionService>();
@@ -130,6 +145,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<WeatherService>();
         services.AddSingleton<CurrencyRateService>();
         services.AddSingleton<MusicPlayerService>();
+        services.AddSingleton<WindowsSystemMediaService>();
         services.AddSingleton<WindowsAudioService>();
         services.AddSingleton<MascotReactionService>();
         services.AddSingleton<FocusTrackingService>();
@@ -176,10 +192,25 @@ public partial class App : System.Windows.Application
         services.AddSingleton<WorldClockViewModel>();
         services.AddSingleton<ExtraUtilitiesViewModel>();
         services.AddSingleton<CustomizationStudioViewModel>();
+        services.AddSingleton<CustomBannerViewModel>();
+        services.AddSingleton<ModuleManagerViewModel>();
+        services.AddSingleton<FileConverterViewModel>();
+        services.AddSingleton<AiCodingMonitorViewModel>();
+        services.AddSingleton<GameModeViewModel>();
+        services.AddSingleton<AnalyticsAndRevenueViewModel>();
 
         services.AddSingleton<IslandWindow>();
         services.AddSingleton<DashboardWindow>();
         services.AddSingleton<CommandPaletteWindow>();
+        services.AddSingleton<CustomBannerWindow>();
+        services.AddSingleton<GameModeOverlayWindow>();
+    }
+
+    public async void OpenClipboardEntryHighlight()
+    {
+        OpenDashboardTab("Clipboard");
+        if (_services != null)
+            await _services.GetRequiredService<ClipboardViewModel>().HighlightLatestAsync();
     }
 
     public void OpenDashboardTab(string? tabName = null)
@@ -256,6 +287,7 @@ public partial class App : System.Windows.Application
             if (_services != null)
             {
                 await _services.GetRequiredService<GogoDropServer>().StopSessionAsync();
+                _services.GetRequiredService<WindowsSystemMediaService>().Dispose();
                 _services.GetRequiredService<MusicPlayerService>().Dispose();
                 _services.GetRequiredService<ScreenCaptureAndRecordingService>().Dispose();
                 _services.GetRequiredService<ClipboardMonitorService>().Dispose();

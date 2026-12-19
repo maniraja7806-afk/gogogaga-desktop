@@ -1,0 +1,74 @@
+<UserControl x:Class="GogoGaga.App.Views.FileConverterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20">
+        <StackPanel MaxWidth="920">
+            <DockPanel Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="File Converter" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="Safe local image conversion across PNG, JPG, WebP, and BMP without overwriting originals."
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <Button Content="Add Files" Style="{StaticResource GhostButtonStyle}" Click="OnPickFilesClick" Margin="0,0,8,0" />
+                    <Button Content="Clear" Style="{StaticResource GhostButtonStyle}" Command="{Binding ClearQueueCommand}" Margin="0,0,8,0" />
+                    <Button Content="Convert All" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ConvertAllCommand}" />
+                </StackPanel>
+            </DockPanel>
+
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <UniformGrid Columns="3" Margin="0,0,0,12">
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Target Format" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox ItemsSource="{Binding TargetFormats}" SelectedItem="{Binding SelectedTargetFormat}" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="{Binding JpegQuality, StringFormat=JPG Quality: {0}%}" FontSize="12" />
+                            <Slider Minimum="20" Maximum="100" Value="{Binding JpegQuality}" Margin="0,8,0,0" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Output Folder (blank = same folder)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding OutputDirectory, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="6" Margin="0,0,0,8" />
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Queued Source Files (Drag &amp; Drop Here)" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <ListBox ItemsSource="{Binding QueuedFiles}" MaxHeight="260" Background="Transparent" BorderThickness="0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
+                    <StackPanel>
+                        <TextBlock Text="Conversion Results" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <ListBox ItemsSource="{Binding Results}" MaxHeight="260" Background="Transparent" BorderThickness="0">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding Message}" FontWeight="SemiBold" FontSize="12.5" />
+                                        <TextBlock Text="{Binding OutputPath}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

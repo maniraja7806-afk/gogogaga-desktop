@@ -81,7 +81,9 @@ public enum ClipboardEntryType
 {
     Text = 0,
     Link = 1,
-    Image = 2
+    Image = 2,
+    RichText = 3,
+    Files = 4
 }
 
 public enum ReminderRecurrence
@@ -300,4 +302,25 @@ public enum CompactNotchMode
 {
     VerticalMascot = 0,
     HorizontalStatus = 1
+}
+
+public enum MediaControlMode
+{
+    ExternalSystemMedia = 0,
+    InternalPlayer = 1
+}
+
+public enum MessageBannerPosition
+{
+    TopCenter = 0,
+    BelowNotch = 1,
+    TopRight = 2,
+    BottomRight = 3
+}
+
+public enum MessageBannerStyle
+{
+    Minimal = 0,
+    Accent = 1,
+    SubtleGlow = 2
 }

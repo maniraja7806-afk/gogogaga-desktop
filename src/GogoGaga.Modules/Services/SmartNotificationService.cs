@@ -13,6 +13,7 @@ public sealed class SmartNotificationService : INotificationService
     private readonly IStorageRepository _repository;
     private readonly ISettingsService _settings;
     private readonly IActivityBus _activityBus;
+    private readonly Dictionary<string, DateTime> _recentKeys = new(StringComparer.OrdinalIgnoreCase);
 
     public event EventHandler<NotificationRecord>? NotificationAdded;
 
@@ -38,9 +39,20 @@ public sealed class SmartNotificationService : INotificationService
     {
         var p = _settings.Current;
         if (!p.NotificationsEnabled) return;
+        if (!IsCategoryEnabled(p, category) && !isPriority) return;
 
-        // Respect Do Not Disturb unless priority notification
-        if (p.DoNotDisturb && !isPriority) return;
+        // Respect Do Not Disturb and Quiet Hours unless priority
+        if ((p.DoNotDisturb || IsWithinQuietHours(p, DateTime.Now)) && !isPriority) return;
+
+        // Coalesce rapid identical events to prevent flickering / spam
+        string key = $"{category}:{title}:{message}";
+        lock (_recentKeys)
+        {
+            var now = DateTime.UtcNow;
+            if (_recentKeys.TryGetValue(key, out var last) && (now - last).TotalSeconds < 1.5)
+                return;
+            _recentKeys[key] = now;
+        }
 
         var record = new NotificationRecord
         {
@@ -67,6 +79,29 @@ public sealed class SmartNotificationService : INotificationService
             title,
             isPriority ? MascotExpression.Surprised : MascotExpression.NotificationReaction,
             2600));
+    }
+
+    public static bool IsCategoryEnabled(Domain.Models.CustomizationProfile p, NotificationCategory cat) => cat switch
+    {
+        NotificationCategory.Clipboard => p.NotifyClipboardEnabled,
+        NotificationCategory.Music => p.IntegrationMusicEnabled,
+        NotificationCategory.FileTransfer or NotificationCategory.Download => p.NotifyFileTransferEnabled,
+        NotificationCategory.Timer or NotificationCategory.Reminder or NotificationCategory.Calendar or NotificationCategory.Task => p.NotifyProductivityEnabled,
+        NotificationCategory.Battery => p.NotifyDesktopBatteryEnabled,
+        _ => true
+    };
+
+    public static bool IsWithinQuietHours(Domain.Models.CustomizationProfile p, DateTime localNow)
+    {
+        if (!p.QuietHoursEnabled) return false;
+        int start = Math.Clamp(p.QuietHoursStartHour, 0, 23);
+        int end = Math.Clamp(p.QuietHoursEndHour, 0, 23);
+        int h = localNow.Hour;
+        return start == end
+            ? false
+            : start < end
+                ? h >= start && h < end
+                : h >= start || h < end;
     }
 
     private static void PlaySound(string soundName)
@@ -97,7 +132,7 @@ public sealed partial class NotificationsCenterViewModel : ObservableObject
     private List<NotificationRecord> _all = new();
 
     public ObservableCollection<NotificationRecord> FilteredNotifications { get; } = new();
-    public IReadOnlyList<string> CategoryFilters { get; } = ["All", "Unread", "Priority", "System", "Applications", "Reminders", "Downloads", "FileTransfer", "Battery", "Performance", "Calendar", "Timer", "Task"];
+    public IReadOnlyList<string> CategoryFilters { get; } = ["All", "Unread", "Priority", "Clipboard", "Music", "FileTransfer", "Downloads", "Reminders", "Calendar", "Timer", "Battery", "Performance", "Applications", "System", "Task"];
     public IReadOnlyList<string> SoundOptions { get; } = ["SystemAsterisk", "Exclamation", "Beep", "None"];
 
     [ObservableProperty] private string _selectedFilter = "All";
