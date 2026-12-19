@@ -912,16 +912,35 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             var refreshMethod = islandType.GetMethod("RefreshHud", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var rootGrid = (FrameworkElement)islandWin.Content;
 
-            // Render collapsed fixed-size MacBook-style Notch over wallpaper strip (exact actual IslandWindow dimensions!)
+            // Render collapsed fixed-size rounded Notch over wallpaper strip (exact actual IslandWindow dimensions!)
             refreshMethod.Invoke(islandWin, null);
             double expectedCompactWinW = CustomizationProfile.FixedCompactWidth + 28.0; // 224
-            double expectedCompactWinH = CustomizationProfile.FixedCompactHeight + 14.0; // 52
+            double expectedCompactWinH = CustomizationProfile.FixedCompactHeight + 3.0 + 14.0; // 55
             Assert.Equal(expectedCompactWinW, islandWin.Width);
             Assert.Equal(expectedCompactWinH, islandWin.Height);
             Assert.Equal(expectedCompactWinW, islandWin.MinWidth);
             Assert.Equal(expectedCompactWinW, islandWin.MaxWidth);
             Assert.Equal(expectedCompactWinH, islandWin.MinHeight);
             Assert.Equal(expectedCompactWinH, islandWin.MaxHeight);
+
+            var shellBorder = (Border)islandWin.FindName("IslandShell");
+            Assert.Equal(new Thickness(1), shellBorder.BorderThickness);
+            Assert.Equal(19, shellBorder.CornerRadius.TopLeft);
+            Assert.Equal(19, shellBorder.CornerRadius.TopRight);
+            Assert.Equal(19, shellBorder.CornerRadius.BottomLeft);
+            Assert.Equal(19, shellBorder.CornerRadius.BottomRight);
+
+            // Verify switching eye designs updates the real live notch mascot immediately without restarting
+            var compactMascot = (GogoGaga.Mascot.Rendering.GogoMascotControl)islandWin.FindName("CompactMascot");
+            var neonPreset = mascotVm.EyePresets.First(e => e.Style == EyeStyle.Neon);
+            mascotVm.SelectEyePresetAsync(neonPreset).GetAwaiter().GetResult();
+            islandType.GetMethod("SyncMascotPresets", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, null);
+            Assert.Equal(EyeStyle.Neon, compactMascot.EyePreset.Style);
+
+            var lumiPreset = mascotVm.EyePresets.First(e => e.Style == EyeStyle.Vayli);
+            mascotVm.SelectEyePresetAsync(lumiPreset).GetAwaiter().GetResult();
+            islandType.GetMethod("SyncMascotPresets", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, null);
+            Assert.Equal(EyeStyle.Vayli, compactMascot.EyePreset.Style);
 
             // Verify live activities (music playing, temp notification) never alter compact fixed dimensions
             var musicVm = (MusicPlayerViewModel)ResolveForTest(typeof(MusicPlayerViewModel));
@@ -948,6 +967,16 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             rootGrid.Margin = new Thickness(0, 16, 0, 0);
             collapsedStage.Children.Add(rootGrid);
             RenderAndMaybeSave(collapsedStage, "notch_collapsed_preview.png", 620, 140);
+
+            // Also render with Edge Light StaticGlow active to verify smooth unbroken corners without cuts
+            var edgeOverlay = (NotchEdgeLightControl)islandWin.FindName("EdgeLightOverlay");
+            edgeOverlay.IsLightEnabled = true;
+            edgeOverlay.EffectMode = EdgeLightEffect.StaticGlow;
+            edgeOverlay.LightColorHex = "#38BDF8";
+            edgeOverlay.Intensity = 0.85;
+            edgeOverlay.CornerRadiusValue = shellBorder.CornerRadius;
+            RenderAndMaybeSave(collapsedStage, "notch_edge_light_smooth.png", 620, 140);
+            edgeOverlay.IsLightEnabled = false;
 
             // Switch IslandWindow to expanded Bento state, verify separate expanded size, and snap back to exact compact dimensions
             islandType.GetMethod("SetExpanded", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, new object[] { true });

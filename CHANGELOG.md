@@ -2,6 +2,13 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.8.0] - 2026-12-19
+
+### Fixed (Smooth Rounded Notch Corners & Instant 14-Style Eye Design Switching)
+- **Eliminated Notch Corner Cuts & Clipped Edge Borders (`IslandWindow` + `NotchEdgeLightControl`)**: Removed the protruding `NotchLeftEar`/`NotchRightEar` triangles and sharp `0,0` top corners, applied uniform continuous `CornerRadius(19)` with unbroken `1 px` `BorderThickness` and matched rounded `IslandShell.Clip`, and clipped `NotchEdgeLightControl` inside its exact rounded inset outline so all four corners render smoothly without gaps, sharp edges, or double-border cuts.
+- **Fixed Unchangeable Eye Designs (`GogoMascotControl` + `MascotStudioView` + `CustomizationStudioView`)**: Decoupled the reference oval/bubbles body frame from the interior eye style renderer so selecting any of the **14 animated eye designs** (`Lumi`, `Bubble`, `Honey`, `Jade`, `Galaxy`, `Neon`, `Anime`, `Pixel`, `Cyber`, `Crystal`, `Heart`, `Flame`, `Ocean`, `Shadow`), custom eye shapes, eye colours, glow intensity, or animation styles immediately updates all Studio previews AND the live floating notch without restarting.
+- **Clean Idle Compact Layout (`IslandWindow`)**: Stopped displaying idle inactive `Timer`/`Transfer`/`Music` pills simultaneously in Custom layout so the compact `196 × 38` notch never truncates overlapping labels.
+
 ## [2.7.0] - 2026-12-19
 
 ### Added (Microsoft Edge-Style Dashboard Window Controls)

@@ -286,6 +286,27 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task SelectEyeStyleAsync(EyeStyle style)
+    {
+        var match = EyePresets.FirstOrDefault(e => e.Style == style && e.IsBuiltIn)
+            ?? EyePresets.FirstOrDefault(e => e.Style == style);
+        if (match != null)
+        {
+            await SelectEyePresetAsync(match);
+            return;
+        }
+        ActiveEyePreset.Style = style;
+        NotifyVisualChanged();
+    }
+
+    public async Task SyncActiveEyePresetLiveAsync()
+    {
+        await _repository.UpsertEyePresetAsync(ActiveEyePreset);
+        await ReloadListsKeepingSelectionAsync();
+        NotifyVisualChanged();
+    }
+
+    [RelayCommand]
     public async Task SelectMascotPresetAsync(MascotPreset? preset)
     {
         if (preset == null) return;

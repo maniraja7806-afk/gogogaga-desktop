@@ -1,4 +1,5 @@
 using System.Windows;
+using GogoGaga.Domain.Models;
 using GogoGaga.Mascot.Engine;
 using GogoGaga.Modules.ViewModels;
 
@@ -22,10 +23,14 @@ public partial class EyeAppearanceEditorControl : System.Windows.Controls.UserCo
         SyncPreview();
     }
 
-    public void SyncPreview(MascotEngineController? controller = null)
+    public void SyncPreview(MascotEngineController? controller = null, EyePreset? eyePreset = null, MascotPreset? mascotPreset = null)
     {
         if (controller != null)
             AppearancePreviewMascot.Controller = controller;
+        if (eyePreset != null)
+            AppearancePreviewMascot.EyePreset = eyePreset;
+        if (mascotPreset != null)
+            AppearancePreviewMascot.MascotPreset = mascotPreset;
 
         if (DataContext is MascotAppearanceViewModel vm)
         {

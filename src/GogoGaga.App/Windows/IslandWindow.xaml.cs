@@ -283,15 +283,29 @@ public partial class IslandWindow : Window
         ApplyProfileLayout(_settings.Current, animate: false, allowShowWindow: false);
     }
 
+    private double _currentShellRadius = 19.0;
+
     private void ApplyShellCornerRadius(double radius)
     {
-        var p = _settings.Current;
-        CornerRadius shellRadius = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line
-            ? new CornerRadius(0, 0, Math.Min(32, radius), Math.Min(32, radius))
-            : new CornerRadius(Math.Min(32, radius));
+        double clamped = Math.Clamp(radius, 4.0, 32.0);
+        _currentShellRadius = clamped;
+        var shellRadius = new CornerRadius(clamped);
 
         IslandShell.CornerRadius = shellRadius;
         EdgeLightOverlay.CornerRadiusValue = shellRadius;
+        UpdateIslandShellClip();
+    }
+
+    private void OnIslandShellSizeChanged(object sender, SizeChangedEventArgs e)
+        => UpdateIslandShellClip();
+
+    private void UpdateIslandShellClip()
+    {
+        double w = IslandShell.ActualWidth;
+        double h = IslandShell.ActualHeight;
+        if (w <= 2 || h <= 2) return;
+        double r = Math.Min(_currentShellRadius, Math.Min(w, h) * 0.5);
+        IslandShell.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
     }
 
     private void AttachRenderingLoop()
@@ -419,15 +433,10 @@ public partial class IslandWindow : Window
         bool isMinimalCollapsed = !_isExpanded && p.VisibilityMode == NotchVisibilityMode.Minimal && !HasActiveLiveActivity();
         bool eyesOnly = IsEyesOnlyCollapsedMode(p);
         bool notchFlush = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line;
-        double shadowTopMargin = notchFlush ? 0.0 : 14.0;
+        double shadowTopMargin = notchFlush ? 3.0 : 12.0;
         RootShadowGrid.Margin = new Thickness(14, shadowTopMargin, 14, 14);
 
-        var earVis = p.NotchStyle == NotchVisualStyle.Notch && !isMinimalCollapsed
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        NotchLeftEar.Visibility = earVis;
-        NotchRightEar.Visibility = earVis;
-        IslandShell.BorderThickness = notchFlush ? new Thickness(1, 0, 1, 1) : new Thickness(1.0);
+        IslandShell.BorderThickness = new Thickness(1.0);
         IslandShell.Opacity = Math.Clamp(p.IslandTransparency, 0.35, 1.0);
 
         // Fixed compact dimensions: strictly horizontal, slim, and non-resizable
@@ -452,14 +461,14 @@ public partial class IslandWindow : Window
         double maxRadiusForHeight = (_isExpanded ? p.IslandExpandedHeight : compactH) * 0.5;
         double targetCornerRadius = _isExpanded
             ? Math.Min(26, p.IslandCornerRadius)
-            : (isMinimalCollapsed ? 6 : Math.Min(CustomizationProfile.FixedCompactCornerRadius, maxRadiusForHeight));
+            : (isMinimalCollapsed ? 6 : Math.Min(19.0, maxRadiusForHeight));
 
         if (p.NotchStyle == NotchVisualStyle.Notch)
         {
             IslandShell.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x07, 0x09, 0x0E));
             IslandShell.BorderBrush = new SolidColorBrush(_isExpanded
                 ? System.Windows.Media.Color.FromRgb(0x29, 0x34, 0x47)
-                : System.Windows.Media.Color.FromRgb(0x07, 0x09, 0x0E));
+                : System.Windows.Media.Color.FromRgb(0x1F, 0x29, 0x3B));
         }
         else if (eyesOnly)
         {
@@ -927,7 +936,7 @@ public partial class IslandWindow : Window
         CompactMusicArt.Source = _musicVm.AlbumArt;
         CompactMusicArtBorder.Visibility = _musicVm.AlbumArt != null ? Visibility.Visible : Visibility.Collapsed;
         CompactMusicText.Text = _musicVm.IsPlaying ? (_musicVm.AlbumArt != null ? _musicVm.TrackTitle : $"♫ {_musicVm.TrackTitle}") : "♫ Music";
-        CompactMusicPill.Visibility = p.IntegrationMusicEnabled && set.Contains("Music") && (_musicVm.IsPlaying || isCustomLayout)
+        CompactMusicPill.Visibility = p.IntegrationMusicEnabled && _musicVm.IsPlaying
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -939,7 +948,7 @@ public partial class IslandWindow : Window
         ExpandedActiveTimerBlock.Visibility = _timerVm.IsRunning ? Visibility.Visible : Visibility.Collapsed;
         ExpandedIdleFocusBtn.Content = _timerVm.IsRunning ? "⏸ Pause" : "▶ Focus";
         CompactTimerText.Text = _timerVm.DisplayTime;
-        CompactTimerPill.Visibility = p.IntegrationTimerEnabled && set.Contains("Timer") && (_timerVm.IsRunning || isCustomLayout)
+        CompactTimerPill.Visibility = p.IntegrationTimerEnabled && _timerVm.IsRunning
             ? Visibility.Visible
             : Visibility.Collapsed;
 
@@ -949,7 +958,7 @@ public partial class IslandWindow : Window
         ExpandedDropCancelBtn.Visibility = hasTransferInProgress ? Visibility.Visible : Visibility.Collapsed;
         ExpandedActiveDropBlock.Visibility = (_dropServer.IsRunning || hasTransferInProgress) ? Visibility.Visible : Visibility.Collapsed;
         CompactTransferText.Text = _dropServer.IsRunning ? dropSummary : "Drop";
-        CompactTransferPill.Visibility = p.IntegrationFileTransferEnabled && set.Contains("Transfer") && (_dropServer.IsRunning || isCustomLayout)
+        CompactTransferPill.Visibility = p.IntegrationFileTransferEnabled && _dropServer.IsRunning
             ? Visibility.Visible
             : Visibility.Collapsed;
 

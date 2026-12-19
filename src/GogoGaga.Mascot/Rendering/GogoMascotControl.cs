@@ -756,9 +756,23 @@ public sealed class GogoMascotControl : FrameworkElement
             dc.DrawRoundedRectangle(ovalFill, new Pen(ovalBorderBrush, Math.Max(0.9, 1.65 * u)), ovalRect, ovalRadius, ovalRadius);
         }
 
-        // Left & right symmetrical large circular eyes (stationary ring, only pupils + blink animate)
-        DrawReferenceCircularEye(dc, leftEyeCx, cy, eyeR, lOffX, lOffY, isLeft: true, eye, state, app, u);
-        DrawReferenceCircularEye(dc, rightEyeCx, cy, eyeR, rOffX, rOffY, isLeft: false, eye, state, app, u);
+        // Render Lumi reference circular eyes OR whichever of the 14 eye styles / custom shapes the user selected!
+        bool useReferenceCircularEyes = eye.Style == EyeStyle.Vayli && eye.CustomShape is CustomEyeShape.Auto or CustomEyeShape.Circle;
+        if (useReferenceCircularEyes)
+        {
+            DrawReferenceCircularEye(dc, leftEyeCx, cy, eyeR, lOffX, lOffY, isLeft: true, eye, state, app, u);
+            DrawReferenceCircularEye(dc, rightEyeCx, cy, eyeR, rOffX, rOffY, isLeft: false, eye, state, app, u);
+        }
+        else
+        {
+            double maxSpan = Math.Max(14.0, Math.Max(eye.EyeWidth, eye.EyeHeight));
+            double scaleRatio = 34.0 / maxSpan;
+            double scaledW = eye.EyeWidth * scaleRatio * u;
+            double scaledH = eye.EyeHeight * scaleRatio * u;
+            double scaledUnit = Math.Max(0.28, (scaledH / 34.0));
+            DrawSingleEye(dc, leftEyeCx, cy, scaledW, scaledH, lOffX, lOffY, true, eye, state, scaledUnit);
+            DrawSingleEye(dc, rightEyeCx, cy, scaledW, scaledH, rOffX, rOffY, false, eye, state, scaledUnit);
+        }
 
         if (ShowMascotBody)
         {

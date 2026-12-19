@@ -105,6 +105,7 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
             await _mascotVm.SelectEyePresetAsync(preset);
             _vm.EditableProfile.EyePresetId = preset.Id;
             _vm.MarkDirty();
+            SettingsEyeAppearanceEditor.SyncPreview(null, _mascotVm.ActiveEyePreset, _mascotVm.ActiveMascotPreset);
         }
     }
 

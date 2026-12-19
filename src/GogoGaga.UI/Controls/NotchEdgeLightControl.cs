@@ -33,6 +33,7 @@ public sealed class NotchEdgeLightControl : FrameworkElement
     private double _cachedWidth = -1;
     private double _cachedHeight = -1;
     private CornerRadius _cachedCornerRadius;
+    private Geometry? _cachedClipGeometry;
     private Geometry? _cachedGeometry;
     private List<Point>? _cachedPerimeterPoints;
 
@@ -96,82 +97,92 @@ public sealed class NotchEdgeLightControl : FrameworkElement
         var pts = _cachedPerimeterPoints;
         if (geo == null) return;
 
-        switch (EffectMode)
+        bool clipped = _cachedClipGeometry != null;
+        if (clipped) dc.PushClip(_cachedClipGeometry);
+        try
         {
-            case EdgeLightEffect.StaticGlow:
-                RenderStaticGlow(dc, geo, color, intensity);
-                break;
+            switch (EffectMode)
+            {
+                case EdgeLightEffect.StaticGlow:
+                    RenderStaticGlow(dc, geo, color, intensity);
+                    break;
 
-            case EdgeLightEffect.Breathe:
-                RenderBreathing(dc, geo, color, intensity, unitPhase);
-                break;
+                case EdgeLightEffect.Breathe:
+                    RenderBreathing(dc, geo, color, intensity, unitPhase);
+                    break;
 
-            case EdgeLightEffect.NeonPulse:
-                RenderNeonPulse(dc, geo, color, intensity, unitPhase);
-                break;
+                case EdgeLightEffect.NeonPulse:
+                    RenderNeonPulse(dc, geo, color, intensity, unitPhase);
+                    break;
 
-            case EdgeLightEffect.ColorCycle:
-                RenderColorCycle(dc, geo, color, intensity, phase);
-                break;
+                case EdgeLightEffect.ColorCycle:
+                    RenderColorCycle(dc, geo, color, intensity, phase);
+                    break;
 
-            case EdgeLightEffect.ColorBreathing:
-                RenderColorBreathing(dc, geo, color, intensity, phase);
-                break;
+                case EdgeLightEffect.ColorBreathing:
+                    RenderColorBreathing(dc, geo, color, intensity, phase);
+                    break;
 
-            default:
-                if (pts == null || pts.Count < 4) return;
-                switch (EffectMode)
-                {
-                    case EdgeLightEffect.Comet:
-                        DrawBaseTrack(dc, geo, color, intensity, 40);
-                        DrawCometAlongLoop(dc, pts, unitPhase, 0.24, direction: 1, color, intensity);
-                        break;
+                default:
+                    if (pts == null || pts.Count < 4) return;
+                    switch (EffectMode)
+                    {
+                        case EdgeLightEffect.Comet:
+                            DrawBaseTrack(dc, geo, color, intensity, 40);
+                            DrawCometAlongLoop(dc, pts, unitPhase, 0.24, direction: 1, color, intensity);
+                            break;
 
-                    case EdgeLightEffect.TwinComets:
-                        DrawBaseTrack(dc, geo, color, intensity, 38);
-                        DrawCometAlongLoop(dc, pts, unitPhase, 0.19, direction: 1, color, intensity);
-                        DrawCometAlongLoop(dc, pts, (unitPhase + 0.5) % 1.0, 0.19, direction: 1, color, intensity);
-                        break;
+                        case EdgeLightEffect.TwinComets:
+                            DrawBaseTrack(dc, geo, color, intensity, 38);
+                            DrawCometAlongLoop(dc, pts, unitPhase, 0.19, direction: 1, color, intensity);
+                            DrawCometAlongLoop(dc, pts, (unitPhase + 0.5) % 1.0, 0.19, direction: 1, color, intensity);
+                            break;
 
-                    case EdgeLightEffect.Rainbow:
-                        RenderRainbow(dc, pts, unitPhase, intensity);
-                        break;
+                        case EdgeLightEffect.Rainbow:
+                            RenderRainbow(dc, pts, unitPhase, intensity);
+                            break;
 
-                    case EdgeLightEffect.RunningBorder:
-                        DrawBaseTrack(dc, geo, color, intensity, 32);
-                        RenderRunningBorder(dc, pts, unitPhase, color, intensity);
-                        break;
+                        case EdgeLightEffect.RunningBorder:
+                            DrawBaseTrack(dc, geo, color, intensity, 32);
+                            RenderRunningBorder(dc, pts, unitPhase, color, intensity);
+                            break;
 
-                    case EdgeLightEffect.Aurora:
-                        RenderAurora(dc, pts, unitPhase, color, intensity);
-                        break;
+                        case EdgeLightEffect.Aurora:
+                            RenderAurora(dc, pts, unitPhase, color, intensity);
+                            break;
 
-                    case EdgeLightEffect.Sparkle:
-                        DrawBaseTrack(dc, geo, color, intensity, 45);
-                        RenderSparkle(dc, pts, phase, color, intensity);
-                        break;
+                        case EdgeLightEffect.Sparkle:
+                            DrawBaseTrack(dc, geo, color, intensity, 45);
+                            RenderSparkle(dc, pts, phase, color, intensity);
+                            break;
 
-                    case EdgeLightEffect.GradientFlow:
-                        RenderGradientFlow(dc, pts, unitPhase, color, intensity);
-                        break;
+                        case EdgeLightEffect.GradientFlow:
+                            RenderGradientFlow(dc, pts, unitPhase, color, intensity);
+                            break;
 
-                    case EdgeLightEffect.Wave:
-                        DrawBaseTrack(dc, geo, color, intensity, 35);
-                        RenderWave(dc, pts, unitPhase, color, intensity);
-                        break;
+                        case EdgeLightEffect.Wave:
+                            DrawBaseTrack(dc, geo, color, intensity, 35);
+                            RenderWave(dc, pts, unitPhase, color, intensity);
+                            break;
 
-                    case EdgeLightEffect.Scanner:
-                        DrawBaseTrack(dc, geo, color, intensity, 35);
-                        RenderScanner(dc, pts, unitPhase, color, intensity);
-                        break;
-                }
-                break;
+                        case EdgeLightEffect.Scanner:
+                            DrawBaseTrack(dc, geo, color, intensity, 35);
+                            RenderScanner(dc, pts, unitPhase, color, intensity);
+                            break;
+                    }
+                    break;
+            }
+        }
+        finally
+        {
+            if (clipped) dc.Pop();
         }
     }
 
     private void EnsureGeometryCache(double w, double h, CornerRadius cr)
     {
         if (_cachedGeometry != null &&
+            _cachedClipGeometry != null &&
             _cachedPerimeterPoints != null &&
             Math.Abs(_cachedWidth - w) < 0.25 &&
             Math.Abs(_cachedHeight - h) < 0.25 &&
@@ -184,11 +195,21 @@ public sealed class NotchEdgeLightControl : FrameworkElement
         _cachedHeight = h;
         _cachedCornerRadius = cr;
 
-        var rect = new Rect(1.5, 1.5, Math.Max(1.0, w - 3.0), Math.Max(1.0, h - 3.0));
-        var geo = BuildRoundedRectPath(rect, cr);
+        var clipGeo = BuildRoundedRectPath(new Rect(0, 0, w, h), cr, isFilled: true);
+        clipGeo.Freeze();
+        _cachedClipGeometry = clipGeo;
+
+        const double inset = 2.0;
+        var rect = new Rect(inset, inset, Math.Max(1.0, w - inset * 2.0), Math.Max(1.0, h - inset * 2.0));
+        var insetCr = new CornerRadius(
+            cr.TopLeft > 0 ? Math.Max(1.0, cr.TopLeft - inset) : 0,
+            cr.TopRight > 0 ? Math.Max(1.0, cr.TopRight - inset) : 0,
+            cr.BottomRight > 0 ? Math.Max(1.0, cr.BottomRight - inset) : 0,
+            cr.BottomLeft > 0 ? Math.Max(1.0, cr.BottomLeft - inset) : 0);
+        var geo = BuildRoundedRectPath(rect, insetCr, isFilled: false);
         geo.Freeze();
         _cachedGeometry = geo;
-        _cachedPerimeterPoints = SampleOutlinePoints(rect, cr, 240);
+        _cachedPerimeterPoints = SampleOutlinePoints(rect, insetCr, 240);
     }
 
     private static void DrawBaseTrack(DrawingContext dc, Geometry geo, Color color, double intensity, double maxAlpha)
@@ -473,7 +494,7 @@ public sealed class NotchEdgeLightControl : FrameworkElement
             pts[i0].Y + (pts[i1].Y - pts[i0].Y) * frac);
     }
 
-    private static Geometry BuildRoundedRectPath(Rect r, CornerRadius cr)
+    private static Geometry BuildRoundedRectPath(Rect r, CornerRadius cr, bool isFilled = false)
     {
         double tl = Math.Min(cr.TopLeft, Math.Min(r.Width, r.Height) * 0.5);
         double tr = Math.Min(cr.TopRight, Math.Min(r.Width, r.Height) * 0.5);
@@ -482,7 +503,7 @@ public sealed class NotchEdgeLightControl : FrameworkElement
 
         var g = new StreamGeometry();
         using var ctx = g.Open();
-        ctx.BeginFigure(new Point(r.Left + tl, r.Top), false, true);
+        ctx.BeginFigure(new Point(r.Left + tl, r.Top), isFilled, true);
         ctx.LineTo(new Point(r.Right - tr, r.Top), true, false);
         if (tr > 0) ctx.ArcTo(new Point(r.Right, r.Top + tr), new Size(tr, tr), 0, false, SweepDirection.Clockwise, true, false);
         ctx.LineTo(new Point(r.Right, r.Bottom - br), true, false);

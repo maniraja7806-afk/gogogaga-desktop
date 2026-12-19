@@ -43,7 +43,7 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
             CalibrationMascot.EyePreset = _vm.ActiveEyePreset;
             CalibrationMascot.MascotPreset = _vm.ActiveMascotPreset;
             CalibrationMascot.Appearance = _vm.EyeAppearance.LiveConfig;
-            EyeAppearanceEditor.SyncPreview(_controller);
+            EyeAppearanceEditor.SyncPreview(_controller, _vm.ActiveEyePreset, _vm.ActiveMascotPreset);
             if (!_isRenderingAttached)
             {
                 CompositionTarget.Rendering += OnCompositionRendering;
@@ -94,7 +94,7 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
         CalibrationMascot.MascotPreset = _vm.ActiveMascotPreset;
         CalibrationMascot.Appearance = _vm.EyeAppearance.LiveConfig;
         CalibrationMascot.InvalidateAnimationFrame();
-        EyeAppearanceEditor.SyncPreview(_controller);
+        EyeAppearanceEditor.SyncPreview(_controller, _vm.ActiveEyePreset, _vm.ActiveMascotPreset);
         UpdateCalibrationVisualizer(cursor);
 
         // All 14 live animated eye cards stepped efficiently inside the same frame pass
@@ -173,9 +173,27 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
             await _vm.SelectMascotPresetAsync(m);
     }
 
-    private void OnVisualControlChanged(object sender, SelectionChangedEventArgs e) => _vm?.NotifyVisualChanged();
-    private void OnSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => _vm?.NotifyVisualChanged();
-    private void OnColorTextChanged(object sender, TextChangedEventArgs e) => _vm?.NotifyVisualChanged();
+    private async void OnVisualControlChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _vm == null) return;
+        // If user switched EyeStyle via ComboBox and a built-in preset matches, load its distinctive defaults when switching styles
+        if (sender is System.Windows.Controls.ComboBox cb && cb.ItemsSource == _vm.EyeStyles && e.AddedItems.Count > 0 && e.AddedItems[0] is EyeStyle chosen)
+        {
+            await _vm.SelectEyeStyleAsync(chosen);
+            return;
+        }
+        await _vm.SyncActiveEyePresetLiveAsync();
+    }
+
+    private void OnSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (IsLoaded) _ = _vm?.SyncActiveEyePresetLiveAsync();
+    }
+
+    private void OnColorTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (IsLoaded) _ = _vm?.SyncActiveEyePresetLiveAsync();
+    }
 
     private void OnExpressionBtnClick(object sender, RoutedEventArgs e)
     {
