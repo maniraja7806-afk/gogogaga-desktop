@@ -528,7 +528,7 @@
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="GogoGaga Desktop Companion — v2.6.0" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="GogoGaga Desktop Companion — v2.7.0" FontSize="16" FontWeight="SemiBold" />
                                 <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V9)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
                                 <TextBlock Text="Privacy Commitment: Cursor tracking uses mouse screen coordinates only — never camera, webcam, keystrokes, or biometrics." FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <TextBlock Text="Repository: https://github.com/maniraja7806-afk/gogogaga-desktop" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />

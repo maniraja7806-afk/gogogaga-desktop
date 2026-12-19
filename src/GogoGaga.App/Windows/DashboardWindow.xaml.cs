@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Interop;
 using GogoGaga.App.Views;
 using GogoGaga.Core.Interfaces;
 using GogoGaga.Mascot.Engine;
 using GogoGaga.Modules.Services;
 using GogoGaga.Modules.ViewModels;
+using GogoGaga.Windows.Interop;
 using GogoGaga.Windows.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,31 +14,125 @@ namespace GogoGaga.App;
 
 public partial class DashboardWindow : Window
 {
+    private const string MaximizePathData = "M 0,0.5 H 9.5 V 10 H 0 Z";
+    private const string RestorePathData = "M 2.5,0.5 H 9.5 V 7.5 M 0.5,2.5 H 7.5 V 9.5 H 0.5 Z";
+
     private readonly IServiceProvider _sp;
     private readonly Dictionary<string, System.Windows.Controls.UserControl> _views = new();
     private bool _sidebarCollapsed;
+    private Rect _savedRestoreBounds = new(100, 80, 1260, 800);
+
+    public Rect LastSavedRestoreBounds => _savedRestoreBounds;
 
     public DashboardWindow(IServiceProvider sp)
     {
         InitializeComponent();
         _sp = sp;
+        SourceInitialized += (_, _) =>
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            HwndSource.FromHwnd(hwnd)?.AddHook(WndProc);
+        };
+        Loaded += (_, _) =>
+        {
+            EnsureWithinVisibleWorkArea();
+            UpdateMaximizeRestoreVisualState();
+        };
+        StateChanged += (_, _) => UpdateMaximizeRestoreVisualState();
         SelectSection("Overview");
     }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == Win32Native.WM_GETMINMAXINFO && DesktopWindowHelper.HandleMaximizeMinMaxInfo(hwnd, lParam))
+        {
+            handled = false; // Allow WPF tracking while clamping ptMaxPosition/ptMaxSize to monitor rcWork
+        }
+        return IntPtr.Zero;
+    }
+
+    public void EnsureWithinVisibleWorkArea()
+    {
+        if (WindowState == WindowState.Maximized || WindowState == WindowState.Minimized) return;
+        double w = double.IsNaN(Width) || Width <= 0 ? 1260 : Width;
+        double h = double.IsNaN(Height) || Height <= 0 ? 800 : Height;
+        var clamped = DesktopWindowHelper.ClampWindowRectToVisibleWorkArea(new Rect(Left, Top, w, h));
+        Left = clamped.Left;
+        Top = clamped.Top;
+        Width = clamped.Width;
+        Height = clamped.Height;
+        _savedRestoreBounds = clamped;
+    }
+
+    public void MinimizeDashboard()
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    public void ToggleMaximizeRestore()
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowState = WindowState.Normal;
+            if (_savedRestoreBounds.Width >= MinWidth && _savedRestoreBounds.Height >= MinHeight)
+            {
+                var clamped = DesktopWindowHelper.ClampWindowRectToVisibleWorkArea(_savedRestoreBounds);
+                Left = clamped.Left;
+                Top = clamped.Top;
+                Width = clamped.Width;
+                Height = clamped.Height;
+            }
+        }
+        else
+        {
+            double curW = ActualWidth > 0 ? ActualWidth : Width;
+            double curH = ActualHeight > 0 ? ActualHeight : Height;
+            if (curW >= MinWidth && curH >= MinHeight)
+                _savedRestoreBounds = new Rect(Left, Top, curW, curH);
+            WindowState = WindowState.Maximized;
+        }
+        UpdateMaximizeRestoreVisualState();
+    }
+
+    public void UpdateMaximizeRestoreVisualState()
+    {
+        bool isMax = WindowState == WindowState.Maximized;
+        MaxRestoreGlyph.Data = System.Windows.Media.Geometry.Parse(isMax ? RestorePathData : MaximizePathData);
+        BtnMaximizeRestore.ToolTip = isMax ? "Restore Down" : "Maximize";
+        WindowRootGrid.Margin = isMax ? new Thickness(6) : new Thickness(0);
+    }
+
+    public void CloseDashboard() => Close();
+
+    private void OnMinimizeClick(object sender, RoutedEventArgs e) => MinimizeDashboard();
+    private void OnMaximizeRestoreClick(object sender, RoutedEventArgs e) => ToggleMaximizeRestore();
+    private void OnCloseClick(object sender, RoutedEventArgs e) => CloseDashboard();
 
     protected override void OnClosing(CancelEventArgs e)
     {
         e.Cancel = true;
+
+        // Safe-save valid unsaved studio changes before hiding only the dashboard window
+        var notchVm = _sp.GetService<NotchStudioViewModel>();
+        if (notchVm != null && notchVm.HasUnsavedChanges && string.IsNullOrEmpty(notchVm.EdgeLightColorError))
+        {
+            _ = notchVm.SaveChangesAsync();
+        }
+
+        var customVm = _sp.GetService<CustomizationStudioViewModel>();
+        if (customVm != null && customVm.HasUnsavedChanges && string.IsNullOrEmpty(customVm.AccentColorError))
+        {
+            _ = customVm.ApplyAndSaveAsync();
+        }
+
         var settings = _sp.GetService<ISettingsService>();
         if (settings != null && settings.HasActivePreview)
         {
-            settings.CancelPreview();
-            var notchVm = _sp.GetService<NotchStudioViewModel>();
-            if (notchVm != null && notchVm.HasUnsavedChanges)
-                notchVm.LoadFromSettings();
-            var customVm = _sp.GetService<CustomizationStudioViewModel>();
-            if (customVm != null && customVm.HasUnsavedChanges)
-                _ = customVm.LoadAsync();
+            // Fallback clean revert if validation prevented saving a draft
+            if ((notchVm?.HasUnsavedChanges ?? false) || (customVm?.HasUnsavedChanges ?? false))
+                settings.CancelPreview();
         }
+
         Hide();
     }
 
@@ -107,6 +203,7 @@ public partial class DashboardWindow : Window
         }
 
         MainContentHost.Content = view;
+        TitleSectionText.Text = name;
         UpdateActiveNavHighlight(name);
     }
 

@@ -16,6 +16,7 @@ using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
 using GogoGaga.Modules.Services;
 using GogoGaga.Modules.ViewModels;
+using GogoGaga.Windows.Interop;
 using GogoGaga.UI.Controls;
 using GogoGaga.UI.Converters;
 using GogoGaga.UI.Theming;
@@ -256,6 +257,126 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         app.SelectedSavedPreset = custom;
         app.DeleteSelectedPreset();
         Assert.DoesNotContain(app.SavedPresets, p => p.Id == custom.Id);
+    }
+
+    [Fact]
+    public void DashboardWindow_Supports_Minimize_Maximize_Restore_Close_HideOnly_And_MultiMonitor_Clamp()
+    {
+        // Multi-monitor & DPI work-area clamping check
+        var monitors = new List<MonitorDescriptor>
+        {
+            new(0, @"\\.\DISPLAY1", new Rect(0, 0, 1920, 1080), new Rect(0, 0, 1920, 1032), 1.0, true),
+            new(1, @"\\.\DISPLAY2", new Rect(1920, 0, 1280, 720), new Rect(1920, 0, 1280, 680), 1.5, false)
+        };
+        var offscreen = DesktopWindowHelper.ClampWindowRectToVisibleWorkArea(new Rect(5000, 3000, 1260, 800), monitors);
+        Assert.InRange(offscreen.Left, 0, 1920 - offscreen.Width);
+        Assert.InRange(offscreen.Top, 0, 1032 - offscreen.Height);
+
+        var secondary = DesktopWindowHelper.ClampWindowRectToVisibleWorkArea(new Rect(2000, 40, 1260, 800), monitors);
+        Assert.True(secondary.Width <= 1280 && secondary.Height <= 680);
+        Assert.True(secondary.Left >= 1920 && secondary.Top >= 0);
+
+        RunInSta(() =>
+        {
+            var gogoAsm = LoadBuiltAppAssembly();
+            var dashType = gogoAsm.GetType("GogoGaga.App.DashboardWindow")!;
+            var sp = new TestMinimalServiceProvider(_repo, _settings);
+            var dash = (Window)Activator.CreateInstance(dashType, sp)!;
+
+            var btnMin = (Button)dash.FindName("BtnMinimize");
+            var btnMax = (Button)dash.FindName("BtnMaximizeRestore");
+            var btnClose = (Button)dash.FindName("BtnClose");
+            var titleBar = (Border)dash.FindName("CustomTitleBar");
+            Assert.NotNull(btnMin);
+            Assert.NotNull(btnMax);
+            Assert.NotNull(btnClose);
+            Assert.Equal(46, btnMin.Width);
+            Assert.Equal(46, btnMax.Width);
+            Assert.Equal(46, btnClose.Width);
+
+            // Verify left-to-right Edge order inside right caption strip: Minimize | Maximize/Restore | Close
+            var btnPanel = (StackPanel)btnMin.Parent;
+            Assert.Same(btnMin, btnPanel.Children[0]);
+            Assert.Same(btnMax, btnPanel.Children[1]);
+            Assert.Same(btnClose, btnPanel.Children[2]);
+
+            // Minimize & Restore Normal
+            dashType.GetMethod("MinimizeDashboard")!.Invoke(dash, null);
+            Assert.Equal(WindowState.Minimized, dash.WindowState);
+            dash.WindowState = WindowState.Normal;
+
+            // Maximize -> icon becomes Restore Down -> Restore -> previous bounds restored
+            dash.Left = 140;
+            dash.Top = 60;
+            dash.Width = 1120;
+            dash.Height = 720;
+            dashType.GetMethod("ToggleMaximizeRestore")!.Invoke(dash, null);
+            Assert.Equal(WindowState.Maximized, dash.WindowState);
+            Assert.Equal("Restore Down", btnMax.ToolTip);
+
+            dashType.GetMethod("ToggleMaximizeRestore")!.Invoke(dash, null);
+            Assert.Equal(WindowState.Normal, dash.WindowState);
+            Assert.Equal("Maximize", btnMax.ToolTip);
+            Assert.InRange(dash.Width, 1110, 1130);
+            Assert.InRange(dash.Height, 710, 730);
+
+            var stage = (FrameworkElement)dash.Content;
+            string? screenshotDir = Environment.GetEnvironmentVariable("GOGOGAGA_SCREENSHOT_DIR");
+            foreach (var mode in new[] { AppThemeMode.Dark, AppThemeMode.Light })
+            {
+                ThemeManager.ApplyTheme(mode, "#8585FF", 0.92);
+                stage.Measure(new Size(1180, 760));
+                stage.Arrange(new Rect(0, 0, 1180, 760));
+                stage.UpdateLayout();
+                var rtb = new RenderTargetBitmap(1180, 760, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(stage);
+                if (!string.IsNullOrWhiteSpace(screenshotDir))
+                {
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(rtb));
+                    using var fs = File.Create(Path.Combine(screenshotDir, mode == AppThemeMode.Dark ? "dashboard_titlebar_dark.png" : "dashboard_titlebar_light.png"));
+                    enc.Save(fs);
+                }
+            }
+
+            // Close hides only DashboardWindow without throwing/destroying or shutting down app
+            dashType.GetMethod("CloseDashboard")!.Invoke(dash, null);
+            Assert.False(dash.IsVisible);
+        });
+    }
+
+    private sealed class TestMinimalServiceProvider : IServiceProvider
+    {
+        private readonly Dictionary<Type, object> _cache;
+        public TestMinimalServiceProvider(SqliteStorageRepository repo, SettingsService settings)
+        {
+            var bus = new ActivityBus();
+            _cache = new Dictionary<Type, object>
+            {
+                [typeof(IStorageRepository)] = repo,
+                [typeof(ISettingsService)] = settings,
+                [typeof(IActivityBus)] = bus,
+                [typeof(INotificationService)] = new SmartNotificationService(repo, settings, bus)
+            };
+        }
+
+        public object? GetService(Type serviceType)
+        {
+            if (_cache.TryGetValue(serviceType, out var existing))
+                return existing;
+            if (serviceType.IsInterface || serviceType.IsAbstract)
+                return null;
+            var ctor = serviceType.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                .OrderByDescending(c => c.GetParameters().Length)
+                .FirstOrDefault();
+            if (ctor == null) return null;
+            var args = ctor.GetParameters()
+                .Select(p => p.HasDefaultValue ? p.DefaultValue : GetService(p.ParameterType))
+                .ToArray();
+            var created = ctor.Invoke(args);
+            _cache[serviceType] = created;
+            return created;
+        }
     }
 
     [Fact]

@@ -2,6 +2,14 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.7.0] - 2026-12-19
+
+### Added (Microsoft Edge-Style Dashboard Window Controls)
+- **Custom Edge-Inspired Title Bar (`DashboardWindow`)**: Replaced system chrome with `WindowChrome` (`38 px` draggable title bar, native Windows resize borders and Snap support) and three top-right caption buttons in standard order (**Minimize | Maximize / Restore | Close**):
+  - **Minimize**: Minimizes only the Dashboard while keeping GogoGaga, the floating mascot notch, SMTC media detection, clipboard listener, and notifications running.
+  - **Maximize / Restore**: Uses Win32 `WM_GETMINMAXINFO` (`HandleMaximizeMinMaxInfo`) so maximizing strictly respects the active monitor's Windows taskbar working area across single/multi-monitor DPI setups, switches cleanly between single-square Maximize and twin-square Restore Down icons, and restores exact previous window bounds clamped within visible work areas.
+  - **Close**: Displays subtle Windows red hover (`#E81123`) and safely persists valid unsaved Studio changes before hiding only `DashboardWindow` without exiting GogoGaga (`Application.Shutdown` is never called).
+
 ## [2.6.0] - 2026-12-19
 
 ### Added & Upgraded (Reference-Accurate Mascot Design & Live Colour Customization)

@@ -34,6 +34,34 @@ public static class Win32Native
         public int Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    public struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    public const int WM_GETMINMAXINFO = 0x0024;
+    public const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
     public struct MEMORYSTATUSEX
     {
@@ -362,5 +390,56 @@ public static class DesktopWindowHelper
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// Clamps a maximized borderless WPF window strictly to its monitor's working area (excluding taskbar).
+    /// </summary>
+    public static bool HandleMaximizeMinMaxInfo(IntPtr hwnd, IntPtr lParam)
+    {
+        try
+        {
+            var monitor = Win32Native.MonitorFromWindow(hwnd, Win32Native.MONITOR_DEFAULTTONEAREST);
+            if (monitor == IntPtr.Zero) return false;
+
+            var mi = new Win32Native.MONITORINFO { cbSize = Marshal.SizeOf<Win32Native.MONITORINFO>() };
+            if (!Win32Native.GetMonitorInfo(monitor, ref mi)) return false;
+
+            var mmi = Marshal.PtrToStructure<Win32Native.MINMAXINFO>(lParam);
+            var work = mi.rcWork;
+            var mon = mi.rcMonitor;
+            mmi.ptMaxPosition.X = Math.Abs(work.Left - mon.Left);
+            mmi.ptMaxPosition.Y = Math.Abs(work.Top - mon.Top);
+            mmi.ptMaxSize.X = Math.Abs(work.Right - work.Left);
+            mmi.ptMaxSize.Y = Math.Abs(work.Bottom - work.Top);
+            Marshal.StructureToPtr(mmi, lParam, true);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Ensures a window rectangle stays inside a connected monitor's visible working area in DIPs.
+    /// </summary>
+    public static Rect ClampWindowRectToVisibleWorkArea(Rect desiredDip, IReadOnlyList<MonitorDescriptor>? monitors = null)
+    {
+        var mons = monitors ?? GetMonitors();
+        if (mons.Count == 0) return desiredDip;
+
+        double cx = desiredDip.Left + desiredDip.Width * 0.5;
+        double cy = desiredDip.Top + desiredDip.Height * 0.5;
+        var target = mons.FirstOrDefault(m => m.WorkAreaDip.Contains(cx, cy))
+            ?? mons.FirstOrDefault(m => m.IsPrimary)
+            ?? mons[0];
+
+        var work = target.WorkAreaDip;
+        double w = Math.Min(desiredDip.Width, work.Width);
+        double h = Math.Min(desiredDip.Height, work.Height);
+        double left = Math.Clamp(desiredDip.Left, work.Left, Math.Max(work.Left, work.Right - w));
+        double top = Math.Clamp(desiredDip.Top, work.Top, Math.Max(work.Top, work.Bottom - h));
+        return new Rect(left, top, w, h);
     }
 }

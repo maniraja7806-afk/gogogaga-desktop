@@ -220,6 +220,7 @@ public partial class App : System.Windows.Application
             _dashboardWindow.Show();
         if (_dashboardWindow.WindowState == WindowState.Minimized)
             _dashboardWindow.WindowState = WindowState.Normal;
+        _dashboardWindow.EnsureWithinVisibleWorkArea();
         _dashboardWindow.Activate();
         if (!string.IsNullOrEmpty(tabName))
             _dashboardWindow.SelectSection(tabName);
