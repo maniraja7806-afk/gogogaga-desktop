@@ -9,7 +9,11 @@ using System.Windows.Media.Imaging;
 
 namespace GogoGaga.Windows.Interop;
 
-public sealed record MonitorDescriptor(int Index, string DeviceName, Rect BoundsDip, Rect WorkAreaDip, double DpiScale, bool IsPrimary);
+public sealed record MonitorDescriptor(int Index, string DeviceName, Rect BoundsDip, Rect WorkAreaDip, double DpiScale, bool IsPrimary)
+{
+    public string DisplayLabel =>
+        $"{Index}: {DeviceName.Replace(@"\\.\DISPLAY", "Display ")} ({(int)Math.Round(BoundsDip.Width * DpiScale)}x{(int)Math.Round(BoundsDip.Height * DpiScale)} @ {DpiScale:0.##}x){(IsPrimary ? " [Primary]" : "")}";
+}
 public sealed record OpenWindowDescriptor(IntPtr Handle, string Title, string ProcessName);
 
 public static class Win32Native

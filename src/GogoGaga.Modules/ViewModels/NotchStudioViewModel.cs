@@ -19,9 +19,12 @@ public sealed partial class NotchStudioViewModel : ObservableObject
     [ObservableProperty] private bool _hasUnsavedChanges;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private int _edgeLightIntensityPercent = 75;
+    [ObservableProperty] private string _edgeLightColorHex = "#38BDF8";
+    [ObservableProperty] private string _edgeLightColorError = string.Empty;
     [ObservableProperty] private double _horizontalPositionPercent = 50.0;
     [ObservableProperty] private double _currentXCoordinate;
     [ObservableProperty] private MonitorDescriptor? _selectedMonitor;
+    private bool _suppressLiveApply;
 
     public IReadOnlyList<NotchShapePreset> Shapes { get; } = Enum.GetValues<NotchShapePreset>();
     public IReadOnlyList<NotchRestingLayout> RestingLayouts { get; } = Enum.GetValues<NotchRestingLayout>();
@@ -60,22 +63,33 @@ public sealed partial class NotchStudioViewModel : ObservableObject
 
     public void LoadFromSettings()
     {
-        Monitors = DesktopWindowHelper.GetMonitors();
-        Draft = _settings.Current.Clone();
-        EdgeLightIntensityPercent = (int)Math.Round(Draft.EdgeLightIntensity * 100);
-        HorizontalPositionPercent = Math.Clamp(Draft.HorizontalPositionPercent, 0, 100);
-        SelectedMonitor = Monitors.FirstOrDefault(m => string.Equals(m.DeviceName, Draft.SelectedMonitorId, StringComparison.OrdinalIgnoreCase))
-            ?? Monitors.ElementAtOrDefault(Math.Clamp(Draft.MonitorIndex, 0, Math.Max(0, Monitors.Count - 1)))
-            ?? Monitors.FirstOrDefault();
-        UpdateComputedCoordinate();
-        HasUnsavedChanges = false;
-        StatusMessage = string.Empty;
+        _suppressLiveApply = true;
+        try
+        {
+            Monitors = DesktopWindowHelper.GetMonitors();
+            OnPropertyChanged(nameof(Monitors));
+            Draft = _settings.LastSaved.Clone();
+            EdgeLightIntensityPercent = (int)Math.Round(Draft.EdgeLightIntensity * 100);
+            EdgeLightColorHex = Draft.EdgeLightColorHex;
+            EdgeLightColorError = string.Empty;
+            HorizontalPositionPercent = Math.Clamp(Draft.HorizontalPositionPercent, 0, 100);
+            SelectedMonitor = Monitors.FirstOrDefault(m => string.Equals(m.DeviceName, Draft.SelectedMonitorId, StringComparison.OrdinalIgnoreCase))
+                ?? Monitors.ElementAtOrDefault(Math.Clamp(Draft.MonitorIndex, 0, Math.Max(0, Monitors.Count - 1)))
+                ?? Monitors.FirstOrDefault();
+            UpdateComputedCoordinate();
+            HasUnsavedChanges = false;
+            StatusMessage = string.Empty;
+        }
+        finally
+        {
+            _suppressLiveApply = false;
+        }
         LivePreviewRequested?.Invoke(this, Draft);
     }
 
     partial void OnHorizontalPositionPercentChanged(double value)
     {
-        if (Draft == null) return;
+        if (_suppressLiveApply || Draft == null) return;
         double clamped = Math.Clamp(value, 0.0, 100.0);
         if (Math.Abs(Draft.HorizontalPositionPercent - clamped) < 0.01)
         {
@@ -84,18 +98,16 @@ public sealed partial class NotchStudioViewModel : ObservableObject
         }
         Draft.HorizontalPositionPercent = clamped;
         UpdateComputedCoordinate();
-        PersistMonitorPlacementSnapshot();
         MarkChangedAndApplyLive();
     }
 
     partial void OnSelectedMonitorChanged(MonitorDescriptor? value)
     {
-        if (value == null || Draft == null) return;
+        if (_suppressLiveApply || value == null || Draft == null) return;
         if (string.Equals(Draft.SelectedMonitorId, value.DeviceName, StringComparison.OrdinalIgnoreCase)) return;
         Draft.SelectedMonitorId = value.DeviceName;
         Draft.MonitorIndex = value.Index;
         UpdateComputedCoordinate();
-        PersistMonitorPlacementSnapshot();
         MarkChangedAndApplyLive();
     }
 
@@ -140,9 +152,40 @@ public sealed partial class NotchStudioViewModel : ObservableObject
 
     partial void OnEdgeLightIntensityPercentChanged(int value)
     {
-        if (Draft == null) return;
+        if (_suppressLiveApply || Draft == null) return;
         Draft.EdgeLightIntensity = Math.Clamp(value, 0, 100) / 100.0;
         MarkChangedAndApplyLive();
+    }
+
+    partial void OnEdgeLightColorHexChanged(string value)
+    {
+        if (_suppressLiveApply || Draft == null) return;
+        if (IsValidHexColor(value))
+        {
+            EdgeLightColorError = string.Empty;
+            Draft.EdgeLightColorHex = value.Trim();
+            MarkChangedAndApplyLive();
+        }
+        else
+        {
+            EdgeLightColorError = "Invalid hex colour. Use #RGB, #RRGGBB, or #AARRGGBB.";
+            HasUnsavedChanges = true;
+        }
+    }
+
+    private static bool IsValidHexColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return false;
+        var t = hex.Trim();
+        if (!t.StartsWith('#') || (t.Length != 4 && t.Length != 7 && t.Length != 9))
+            return false;
+        for (int i = 1; i < t.Length; i++)
+        {
+            char c = t[i];
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                return false;
+        }
+        return true;
     }
 
     [RelayCommand]
@@ -221,44 +264,55 @@ public sealed partial class NotchStudioViewModel : ObservableObject
     [RelayCommand]
     public void SelectEdgeColor(string hex)
     {
+        EdgeLightColorError = string.Empty;
+        EdgeLightColorHex = hex;
         Draft.EdgeLightColorHex = hex;
         MarkChangedAndApplyLive();
     }
 
     public void MarkChangedAndApplyLive()
     {
+        if (_suppressLiveApply) return;
         HasUnsavedChanges = true;
+        _settings.ApplyLivePreview(Draft);
         LivePreviewRequested?.Invoke(this, Draft);
-        // Immediately apply visual notch/visibility/edge-light changes while keeping Draft editable
-        _ = _settings.SaveAsync(Draft);
     }
 
     [RelayCommand]
-    public async Task ApplyAsync()
+    public Task ApplyAsync()
     {
-        await _settings.SaveAsync(Draft);
-        StatusMessage = "Applied notch & island settings.";
+        _settings.ApplyLivePreview(Draft);
+        HasUnsavedChanges = true;
+        StatusMessage = "Live preview applied (click Save Changes to persist).";
         LivePreviewRequested?.Invoke(this, Draft);
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
     public async Task SaveChangesAsync()
     {
+        if (!string.IsNullOrEmpty(EdgeLightColorError))
+        {
+            StatusMessage = EdgeLightColorError;
+            return;
+        }
+        PersistMonitorPlacementSnapshot();
         await _settings.SaveAsync(Draft);
         HasUnsavedChanges = false;
         StatusMessage = "Saved Notch Studio settings.";
     }
 
     [RelayCommand]
-    public async Task CancelChangesAsync()
+    public Task CancelChangesAsync()
     {
+        _settings.CancelPreview();
         LoadFromSettings();
-        await _settings.SaveAsync(Draft);
         StatusMessage = "Reverted unsaved changes.";
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
-    public async Task ResetDefaultsAsync()
+    public Task ResetDefaultsAsync()
     {
         var def = new CustomizationProfile
         {
@@ -274,11 +328,22 @@ public sealed partial class NotchStudioViewModel : ObservableObject
             SavedHorizontalX = Draft.SavedHorizontalX,
             IsPositionLocked = Draft.IsPositionLocked
         };
-        Draft = def;
-        EdgeLightIntensityPercent = (int)Math.Round(def.EdgeLightIntensity * 100);
-        await _settings.SaveAsync(Draft);
-        HasUnsavedChanges = false;
+        _suppressLiveApply = true;
+        try
+        {
+            Draft = def;
+            EdgeLightIntensityPercent = (int)Math.Round(def.EdgeLightIntensity * 100);
+            EdgeLightColorHex = def.EdgeLightColorHex;
+            EdgeLightColorError = string.Empty;
+        }
+        finally
+        {
+            _suppressLiveApply = false;
+        }
+        HasUnsavedChanges = true;
+        _settings.ApplyLivePreview(Draft);
         LivePreviewRequested?.Invoke(this, Draft);
-        StatusMessage = "Reset Notch Studio settings to default.";
+        StatusMessage = "Reset Notch Studio preview to default. Click Save Changes to persist.";
+        return Task.CompletedTask;
     }
 }

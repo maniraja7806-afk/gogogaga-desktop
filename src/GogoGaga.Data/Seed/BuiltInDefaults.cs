@@ -9,7 +9,7 @@ public static class BuiltInDefaults
     [
         new()
         {
-            Id = "builtin-vayli", Name = "Vayli",
+            Id = "builtin-vayli", Name = "Lumi",
             Description = "Two vertical rounded pill-shaped eyes with a clean minimalist appearance.",
             Style = EyeStyle.Vayli, CustomShape = CustomEyeShape.Auto,
             EyeWidth = 22, EyeHeight = 36, EyeSpacing = 18, IrisSizeRatio = 0.60, PupilSizeRatio = 0.56,
@@ -212,8 +212,9 @@ public static class BuiltInDefaults
         new()
         {
             Id = "default", Name = "Default", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#6366F1",
-            NotchShape = NotchShapePreset.Default, NotchStyle = NotchVisualStyle.Island, VisibilityMode = NotchVisibilityMode.Always,
-            RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-vayli"
+            NotchShape = NotchShapePreset.Default, NotchStyle = NotchVisualStyle.Notch, VisibilityMode = NotchVisibilityMode.Always,
+            RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-vayli",
+            IslandOffsetY = 0, IslandExpandedWidth = 760, IslandExpandedHeight = 384
         },
         new()
         {

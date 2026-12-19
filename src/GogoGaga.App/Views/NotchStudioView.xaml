@@ -321,15 +321,33 @@
                     <UniformGrid Columns="3" Margin="0,0,0,10">
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Text="Effect" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <ComboBox ItemsSource="{Binding EdgeEffects}" SelectedItem="{Binding Draft.EdgeLightEffect}" SelectionChanged="OnComboChanged" />
+                            <ComboBox ItemsSource="{Binding EdgeEffects}" SelectedItem="{Binding Draft.EdgeLightEffect}" SelectionChanged="OnComboChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Text="Speed" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <ComboBox ItemsSource="{Binding EdgeSpeeds}" SelectedItem="{Binding Draft.EdgeLightSpeed}" SelectionChanged="OnComboChanged" />
+                            <ComboBox ItemsSource="{Binding EdgeSpeeds}" SelectedItem="{Binding Draft.EdgeLightSpeed}" SelectionChanged="OnComboChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Trigger" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <ComboBox ItemsSource="{Binding EdgeTriggers}" SelectedItem="{Binding Draft.EdgeLightTrigger}" SelectionChanged="OnComboChanged" />
+                            <ComboBox ItemsSource="{Binding EdgeTriggers}" SelectedItem="{Binding Draft.EdgeLightTrigger}" SelectionChanged="OnComboChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={StaticResource EnumDisplay}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                     </UniformGrid>
 
@@ -340,7 +358,9 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Custom Edge Light Colour (Hex)" FontSize="12" />
-                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding Draft.EdgeLightColorHex, UpdateSourceTrigger=PropertyChanged}" TextChanged="OnTextChanged" />
+                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EdgeLightColorHex, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="{Binding EdgeLightColorError}" FontSize="11" Foreground="{DynamicResource ErrorBrush}" Margin="0,2,0,0"
+                                       Visibility="{Binding EdgeLightColorError, Converter={StaticResource NullOrEmptyToVis}}" />
                         </StackPanel>
                     </UniformGrid>
 

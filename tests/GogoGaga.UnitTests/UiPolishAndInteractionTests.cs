@@ -1,0 +1,680 @@
+using System.IO;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using GogoGaga.Animations;
+using GogoGaga.Core.Events;
+using GogoGaga.Core.Interfaces;
+using GogoGaga.Data.Repositories;
+using GogoGaga.Data.Seed;
+using GogoGaga.Data.Services;
+using GogoGaga.Domain;
+using GogoGaga.Domain.Enums;
+using GogoGaga.Domain.Models;
+using GogoGaga.Modules.Services;
+using GogoGaga.Modules.ViewModels;
+using GogoGaga.UI.Controls;
+using GogoGaga.UI.Converters;
+using GogoGaga.UI.Theming;
+using GogoGaga.Windows.Services;
+using Xunit;
+
+namespace GogoGaga.UnitTests;
+
+public sealed class UiPolishAndInteractionTests : IDisposable
+{
+    private readonly string _tempDir;
+    private readonly SqliteStorageRepository _repo;
+    private readonly SettingsService _settings;
+
+    public UiPolishAndInteractionTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "gogogaga_ui_" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(_tempDir);
+        _repo = new SqliteStorageRepository(Path.Combine(_tempDir, "ui_test.db"));
+        _repo.InitializeAsync().GetAwaiter().GetResult();
+        _settings = new SettingsService(_repo);
+        _settings.LoadAsync().GetAwaiter().GetResult();
+    }
+
+    // =========================================================================
+    // TEST GROUP A — Theme Palette & Contrast (Dark & Light Modes)
+    // =========================================================================
+
+    [Fact]
+    public void ThemePalette_DarkAndLight_Have_HighContrast_Input_And_Popup_Colors()
+    {
+        var dark = ThemeManager.BuildPalette(AppThemeMode.Dark, "#6366F1");
+        Assert.Equal(Color.FromRgb(11, 16, 32), dark.WindowBg);
+        Assert.Equal(Color.FromRgb(20, 28, 46), dark.CardBg);
+        Assert.Equal(Color.FromRgb(28, 38, 58), dark.InputBg);
+        Assert.Equal(Color.FromRgb(244, 246, 255), dark.TextPrimary);
+        Assert.True(ComputeContrastRatio(dark.TextPrimary, dark.InputBg) > 10.0, "Dark mode input text contrast too low");
+        Assert.True(ComputeContrastRatio(dark.TextPrimary, dark.PopupBg) > 10.0, "Dark mode popup text contrast too low");
+        Assert.True(ComputeContrastRatio(dark.TextPrimary, dark.PopupItemSelected) > 7.0, "Dark mode selected item contrast too low");
+        Assert.True(ComputeContrastRatio(dark.TextSecondary, dark.CardBg) > 4.5, "Dark mode secondary text contrast too low");
+
+        var light = ThemeManager.BuildPalette(AppThemeMode.Light, "#6366F1");
+        Assert.Equal(Color.FromRgb(245, 247, 252), light.WindowBg);
+        Assert.Equal(Color.FromRgb(255, 255, 255), light.InputBg);
+        Assert.Equal(Color.FromRgb(23, 32, 51), light.TextPrimary);
+        Assert.True(ComputeContrastRatio(light.TextPrimary, light.InputBg) > 12.0, "Light mode input text contrast too low");
+        Assert.True(ComputeContrastRatio(light.TextPrimary, light.PopupBg) > 12.0, "Light mode popup text contrast too low");
+        Assert.True(ComputeContrastRatio(light.TextPrimary, light.PopupItemSelected) > 9.0, "Light mode selected item contrast too low");
+    }
+
+    [Fact]
+    public void SharedStyles_Load_And_ThemeSwitching_Updates_SystemColors_Without_Duplicate_Dictionaries()
+    {
+        RunInSta(() =>
+        {
+            var dict = new ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/GogoGaga.UI;component/Themes/SharedStyles.xaml", UriKind.Absolute)
+            };
+
+            Assert.True(dict.Contains(typeof(ComboBox)));
+            Assert.True(dict.Contains(typeof(ComboBoxItem)));
+            Assert.True(dict.Contains(typeof(TextBox)));
+            Assert.True(dict.Contains(typeof(PasswordBox)));
+            Assert.True(dict.Contains(typeof(CheckBox)));
+            Assert.True(dict.Contains(typeof(RadioButton)));
+            Assert.True(dict.Contains(typeof(Slider)));
+            Assert.True(dict.Contains(typeof(ListBox)));
+            Assert.True(dict.Contains(typeof(ListView)));
+            Assert.True(dict.Contains(typeof(DataGrid)));
+            Assert.True(dict.Contains(typeof(MenuItem)));
+            Assert.True(dict.Contains(typeof(ContextMenu)));
+            Assert.True(dict.Contains(typeof(ToolTip)));
+            Assert.True(dict.Contains(typeof(Calendar)));
+            Assert.True(dict.Contains(typeof(DatePicker)));
+
+            var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            int initialMergedCount = app.Resources.MergedDictionaries.Count;
+            ThemeManager.ApplyTheme(AppThemeMode.Dark, "#6366F1");
+            Assert.Equal(initialMergedCount, app.Resources.MergedDictionaries.Count);
+            Assert.Equal(Color.FromRgb(28, 38, 58), ((SolidColorBrush)app.Resources["InputBgBrush"]).Color);
+            Assert.Equal(Color.FromRgb(244, 246, 255), ((SolidColorBrush)app.Resources[SystemColors.WindowTextBrushKey]).Color);
+
+            ThemeManager.ApplyTheme(AppThemeMode.Light, "#6366F1");
+            Assert.Equal(initialMergedCount, app.Resources.MergedDictionaries.Count);
+            Assert.Equal(Color.FromRgb(255, 255, 255), ((SolidColorBrush)app.Resources["InputBgBrush"]).Color);
+            Assert.Equal(Color.FromRgb(23, 32, 51), ((SolidColorBrush)app.Resources[SystemColors.WindowTextBrushKey]).Color);
+        });
+    }
+
+    // =========================================================================
+    // PART 3 — Eye Style Rename (Vayli -> Lumi) & Backward Compatibility
+    // =========================================================================
+
+    [Fact]
+    public void EyeStyleRegistry_Renames_Vayli_To_Lumi_Preserving_BackwardCompatibility()
+    {
+        Assert.Equal("Lumi", EyeStyleRegistry.GetDisplayName(EyeStyle.Vayli));
+        Assert.Equal("builtin-vayli", EyeStyleRegistry.GetInternalId(EyeStyle.Vayli));
+
+        Assert.True(EyeStyleRegistry.TryParseStyle("Lumi", out var parsedLumi));
+        Assert.Equal(EyeStyle.Vayli, parsedLumi);
+
+        Assert.True(EyeStyleRegistry.TryParseStyle("Vayli", out var parsedVayli));
+        Assert.Equal(EyeStyle.Vayli, parsedVayli);
+
+        Assert.Equal("builtin-vayli", EyeStyleRegistry.NormalizePresetId("builtin-lumi"));
+        Assert.Equal("builtin-vayli", EyeStyleRegistry.NormalizePresetId("builtin-vayli"));
+
+        var converter = new EyeStyleDisplayNameConverter();
+        Assert.Equal("Lumi", converter.Convert(EyeStyle.Vayli, typeof(string), null!, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(EyeStyle.Vayli, converter.ConvertBack("Lumi", typeof(EyeStyle), null!, System.Globalization.CultureInfo.InvariantCulture));
+
+        var builtIn = BuiltInDefaults.GetDefaultEyePresets().First(e => e.Id == "builtin-vayli");
+        Assert.Equal("Lumi", builtIn.Name);
+        Assert.Equal(EyeStyle.Vayli, builtIn.Style);
+    }
+
+    // =========================================================================
+    // TEST GROUP B — Notch Single-Click, Drag Threshold, Double-Click, Pin
+    // =========================================================================
+
+    [Fact]
+    public void InteractionController_SingleClick_Opens_And_DoubleClick_DoesNot_Execute_Twice()
+    {
+        var ctrl = new FloatingIslandInteractionController();
+        var profile = new CustomizationProfile();
+        Assert.False(profile.GestureDoubleClickExpandEnabled); // Single-click default
+
+        // Single left-click press & release -> ToggleExpand
+        ctrl.BeginPress(500, 20, hitInteractiveControl: false, hitExpandedMascot: false);
+        var move1 = ctrl.HandleMove(501, 21, 1.0, 4, 4, dragEnabled: true, isPositionLocked: false);
+        Assert.Equal(ShellMoveOutcome.None, move1);
+        var rel1 = ctrl.EndPress(1, profile.GestureDoubleClickExpandEnabled, holdActionTriggered: false, hitInteractiveControl: false, hitExpandedMascot: false, nowMs: 1000);
+        Assert.Equal(ShellReleaseOutcome.ToggleExpand, rel1);
+
+        // Second click of rapid double-click (clickCount = 2 or within 260ms) -> ignored
+        ctrl.BeginPress(500, 20, hitInteractiveControl: false, hitExpandedMascot: false);
+        var rel2 = ctrl.EndPress(2, profile.GestureDoubleClickExpandEnabled, holdActionTriggered: false, hitInteractiveControl: false, hitExpandedMascot: false, nowMs: 1120);
+        Assert.Equal(ShellReleaseOutcome.None, rel2);
+    }
+
+    [Fact]
+    public void InteractionController_Drag_Moves_Without_Expanding_And_MascotClick_DoesNot_Trigger_In_Expanded()
+    {
+        var ctrl = new FloatingIslandInteractionController();
+
+        // Dragging past threshold commits drag and does NOT toggle expand
+        ctrl.BeginPress(500, 20, hitInteractiveControl: false, hitExpandedMascot: false);
+        var move = ctrl.HandleMove(530, 20, 1.0, 4, 4, dragEnabled: true, isPositionLocked: false);
+        Assert.Equal(ShellMoveOutcome.StartDrag, move);
+        Assert.True(ctrl.IsDragging);
+        var release = ctrl.EndPress(1, requiresDoubleClick: false, holdActionTriggered: false, hitInteractiveControl: false, hitExpandedMascot: false, nowMs: 2000);
+        Assert.Equal(ShellReleaseOutcome.CommitDrag, release);
+        Assert.False(ctrl.IsDragging);
+
+        // Clicking ExpandedMascot when expanded does not collapse or trigger action
+        ctrl.BeginPress(400, 80, hitInteractiveControl: false, hitExpandedMascot: true);
+        var mascotRel = ctrl.EndPress(1, requiresDoubleClick: false, holdActionTriggered: false, hitInteractiveControl: false, hitExpandedMascot: true, nowMs: 3000);
+        Assert.Equal(ShellReleaseOutcome.None, mascotRel);
+    }
+
+    [Fact]
+    public void InteractionController_Respects_ExpandOnHover_Pin_And_AutoCollapse()
+    {
+        Assert.True(FloatingIslandInteractionController.ShouldExpandOnHover(false, true, NotchOpenTrigger.Hover, false));
+        Assert.False(FloatingIslandInteractionController.ShouldExpandOnHover(false, false, NotchOpenTrigger.Hover, false));
+        Assert.False(FloatingIslandInteractionController.ShouldExpandOnHover(false, true, NotchOpenTrigger.Click, false));
+
+        // Pin enabled blocks collapse on pointer exit
+        Assert.False(FloatingIslandInteractionController.ShouldCollapseOnPointerExit(
+            isExpanded: true, isPinned: true, autoCollapse: true, moveAwayCollapseEnabled: true,
+            isQuickNoteFocused: false, isDragging: false, isContextMenuOpen: false));
+
+        // Auto-collapse disabled blocks collapse on pointer exit
+        Assert.False(FloatingIslandInteractionController.ShouldCollapseOnPointerExit(
+            isExpanded: true, isPinned: false, autoCollapse: false, moveAwayCollapseEnabled: true,
+            isQuickNoteFocused: false, isDragging: false, isContextMenuOpen: false));
+
+        // Normal unpinned with Auto-Collapse ON collapses on pointer exit
+        Assert.True(FloatingIslandInteractionController.ShouldCollapseOnPointerExit(
+            isExpanded: true, isPinned: false, autoCollapse: true, moveAwayCollapseEnabled: true,
+            isQuickNoteFocused: false, isDragging: false, isContextMenuOpen: false));
+    }
+
+    // =========================================================================
+    // TEST GROUP C & F — Live Settings Preview, Cancel, Reset Default, Persist
+    // =========================================================================
+
+    [Fact]
+    public async Task CustomizationStudioViewModel_LivePreviews_AllSettings_And_Separates_Save_Cancel_Reset()
+    {
+        var hotkeys = new GlobalHotkeyService();
+        var islandSvc = new FloatingIslandSettingsService(_settings);
+        var vm = new CustomizationStudioViewModel(_settings, _repo, hotkeys, islandSvc);
+        await vm.LoadAsync();
+
+        var observed = new List<CustomizationProfile>();
+        _settings.ProfileChanged += (_, p) => observed.Add(p.Clone());
+
+        // Adjust all settings -> immediate live preview WITHOUT overwriting SQLite
+        vm.CompactWidth = 460;
+        vm.CompactHeight = 56;
+        vm.CornerRadius = 18;
+        vm.Transparency = 0.72;
+        vm.OffsetX = 120;
+        vm.OffsetY = 24;
+        vm.MonitorIndex = 0;
+        vm.EyesEnabled = false;
+        vm.AlwaysOnTop = false;
+        vm.ExpandOnHover = false;
+        vm.AutoCollapse = false;
+        vm.ThemeMode = AppThemeMode.Light;
+        vm.ShowWidgetSystem = true;
+        vm.ShowWidgetWeather = false;
+
+        Assert.True(vm.HasUnsavedChanges);
+        Assert.True(_settings.HasActivePreview);
+        Assert.Equal(460, _settings.Current.IslandCompactWidth);
+        Assert.Equal(56, _settings.Current.IslandCompactHeight);
+        Assert.Equal(18, _settings.Current.IslandCornerRadius);
+        Assert.Equal(0.72, _settings.Current.IslandTransparency, 2);
+        Assert.Equal(24, _settings.Current.IslandOffsetY);
+        Assert.False(_settings.Current.EyesEnabled);
+        Assert.False(_settings.Current.AlwaysOnTop);
+        Assert.False(_settings.Current.ExpandOnHover);
+        Assert.False(_settings.Current.AutoCollapse);
+        Assert.Equal(AppThemeMode.Light, _settings.Current.ThemeMode);
+        Assert.Contains("System", _settings.Current.CompactWidgetsCsv);
+        Assert.DoesNotContain("Weather", _settings.Current.CompactWidgetsCsv);
+        Assert.True(observed.Count >= 10);
+
+        // SQLite still holds original saved values until Save Changes
+        var dbBeforeSave = await _repo.GetActiveProfileAsync();
+        Assert.NotNull(dbBeforeSave);
+        Assert.Equal(390, dbBeforeSave!.IslandCompactWidth);
+
+        // Cancel reverts preview back to last saved settings
+        await vm.CancelAsync();
+        Assert.False(vm.HasUnsavedChanges);
+        Assert.False(_settings.HasActivePreview);
+        Assert.Equal(390, _settings.Current.IslandCompactWidth);
+        Assert.True(_settings.Current.EyesEnabled);
+
+        // Edit again and Save Changes -> persisted in SQLite
+        vm.CompactWidth = 510;
+        vm.ThemeMode = AppThemeMode.Light;
+        await vm.ApplyAndSaveAsync();
+        Assert.False(vm.HasUnsavedChanges);
+        var dbAfterSave = await _repo.GetActiveProfileAsync();
+        Assert.Equal(510, dbAfterSave!.IslandCompactWidth);
+        Assert.Equal(AppThemeMode.Light, dbAfterSave.ThemeMode);
+
+        // Reset Default -> updates live preview immediately, marks unsaved until explicit Save Changes
+        await vm.ResetDefaultsAsync();
+        Assert.True(vm.HasUnsavedChanges);
+        Assert.Equal(390, _settings.Current.IslandCompactWidth);
+        Assert.Equal(AppThemeMode.Dark, _settings.Current.ThemeMode);
+    }
+
+    // =========================================================================
+    // TEST GROUP D — Edge Light Engine (All 14 Effects, Speeds, Triggers, Hex)
+    // =========================================================================
+
+    [Fact]
+    public void EdgeLightEngine_Has_14_Effects_And_Renders_All_Without_Errors()
+    {
+        var allEffects = Enum.GetValues<EdgeLightEffect>();
+        Assert.Equal(14, allEffects.Length);
+
+        var allSpeeds = Enum.GetValues<EdgeLightSpeed>();
+        Assert.Equal(4, allSpeeds.Length);
+
+        // Speed multipliers increase monotonically Slow < Normal < Fast < VeryFast
+        Assert.True(EdgeLightAnimationService.GetSpeedCyclesPerSecond(EdgeLightSpeed.Slow) <
+                    EdgeLightAnimationService.GetSpeedCyclesPerSecond(EdgeLightSpeed.Normal));
+        Assert.True(EdgeLightAnimationService.GetSpeedCyclesPerSecond(EdgeLightSpeed.Normal) <
+                    EdgeLightAnimationService.GetSpeedCyclesPerSecond(EdgeLightSpeed.Fast));
+        Assert.True(EdgeLightAnimationService.GetSpeedCyclesPerSecond(EdgeLightSpeed.Fast) <
+                    EdgeLightAnimationService.GetSpeedCyclesPerSecond(EdgeLightSpeed.VeryFast));
+
+        // Hex color validation
+        Assert.True(EdgeLightAnimationService.ValidateHexColor("#38BDF8", out _, out var errOk));
+        Assert.Null(errOk);
+        Assert.False(EdgeLightAnimationService.ValidateHexColor("not-a-color", out _, out var errBad));
+        Assert.NotNull(errBad);
+
+        // Triggers evaluate accurately
+        Assert.True(EdgeLightAnimationService.IsTriggerActive(EdgeLightTrigger.Always, false, false, false, false));
+        Assert.False(EdgeLightAnimationService.IsTriggerActive(EdgeLightTrigger.Hover, false, true, true, false));
+        Assert.True(EdgeLightAnimationService.IsTriggerActive(EdgeLightTrigger.Hover, true, false, false, false));
+        Assert.True(EdgeLightAnimationService.IsTriggerActive(EdgeLightTrigger.Interaction, false, true, false, false));
+        Assert.True(EdgeLightAnimationService.IsTriggerActive(EdgeLightTrigger.Activity, false, false, true, false));
+        Assert.False(EdgeLightAnimationService.IsTriggerActive(EdgeLightTrigger.Always, true, true, true, decorativeEffectsPaused: true));
+
+        // Render every single effect onto a DrawingVisual cleanly
+        RunInSta(() =>
+        {
+            var ctrl = new NotchEdgeLightControl
+            {
+                Width = 390,
+                Height = 48,
+                IsLightEnabled = true,
+                Intensity = 0.85,
+                LightColorHex = "#A855F7",
+                CornerRadiusValue = new CornerRadius(24)
+            };
+            ctrl.Measure(new Size(390, 48));
+            ctrl.Arrange(new Rect(0, 0, 390, 48));
+
+            foreach (var effect in allEffects)
+            {
+                ctrl.EffectMode = effect;
+                ctrl.Phase = 0.37;
+                var rtb = new RenderTargetBitmap(390, 48, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(ctrl);
+                var pixels = new byte[390 * 48 * 4];
+                rtb.CopyPixels(pixels, 390 * 4, 0);
+                bool hasLitPixels = pixels.Any(b => b > 10);
+                Assert.True(hasLitPixels, $"EdgeLightEffect.{effect} rendered zero visible pixels!");
+            }
+        });
+    }
+
+    // =========================================================================
+    // TEST GROUP E — Animation Controller (300ms Expand, 500ms Collapse)
+    // =========================================================================
+
+    [Fact]
+    public void AnimationController_Uses_500ms_Collapse_And_300ms_Expand_And_Handles_Reentry()
+    {
+        Assert.Equal(500, FloatingIslandAnimationController.CollapseDurationMs);
+        Assert.Equal(300, FloatingIslandAnimationController.ExpandDurationMs);
+
+        RunInSta(() =>
+        {
+            var win = new Window { Width = 160, Height = 70, Left = 400, Top = 10, ShowActivated = false };
+            var compact = new Grid { Visibility = Visibility.Visible, Opacity = 1.0 };
+            var expanded = new Grid { Visibility = Visibility.Collapsed, Opacity = 0.0 };
+            var minimal = new Border { Visibility = Visibility.Collapsed };
+            var anim = new FloatingIslandAnimationController();
+
+            anim.AnimateTransition(win, null, 668, 368, 250, 10, 28, compact, expanded, minimal, expand: true, isMinimalCollapsed: false);
+            Assert.Equal(IslandTransitionState.Expanding, anim.State);
+            Assert.Equal(Visibility.Visible, expanded.Visibility);
+
+            anim.AnimateTransition(win, null, 160, 70, 400, 10, 22, compact, expanded, minimal, expand: false, isMinimalCollapsed: false);
+            Assert.Equal(IslandTransitionState.Collapsing, anim.State);
+            Assert.Equal(Visibility.Visible, compact.Visibility);
+
+            // Re-entry mid-collapse cancels collapse smoothly
+            anim.AnimateTransition(win, null, 668, 368, 250, 10, 28, compact, expanded, minimal, expand: true, isMinimalCollapsed: false);
+            Assert.Equal(IslandTransitionState.Expanding, anim.State);
+        });
+    }
+
+    [Fact]
+    public void RealViews_Render_Cleanly_In_Dark_And_Light_Modes_And_Capture_Optional_Screenshots()
+    {
+        var appDllPath = Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "GogoGaga.App", "bin", "Release", "net8.0-windows", "GogoGaga.dll"));
+
+        if (!File.Exists(appDllPath))
+        {
+            appDllPath = Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+                "src", "GogoGaga.App", "bin", "Debug", "net8.0-windows", "GogoGaga.dll"));
+        }
+
+        Assert.True(File.Exists(appDllPath), $"Expected built GogoGaga.dll at {appDllPath}");
+
+        var screenshotDir = Environment.GetEnvironmentVariable("GOGOGAGA_SCREENSHOT_DIR");
+
+        RunInSta(() =>
+        {
+            var appAsm = Assembly.LoadFrom(appDllPath);
+            var app = Application.Current;
+            if (app == null)
+            {
+                var appType = appAsm.GetType("GogoGaga.App.App")!;
+                app = (Application)Activator.CreateInstance(appType)!;
+                appType.GetMethod("InitializeComponent")!.Invoke(app, null);
+            }
+            else if (!app.Resources.Contains("WindowBgBrush"))
+            {
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri("pack://application:,,,/GogoGaga.UI;component/Themes/SharedStyles.xaml", UriKind.Absolute)
+                });
+            }
+
+            var bus = new ActivityBus();
+            var hotkeys = new GlobalHotkeyService();
+            var islandSvc = new FloatingIslandSettingsService(_settings);
+            var posSvc = new IslandPositioningService(_settings, _repo);
+            posSvc.InitializeAsync().GetAwaiter().GetResult();
+
+            var mascotCtrl = new GogoGaga.Mascot.Engine.MascotEngineController(bus);
+            var mascotVm = new MascotStudioViewModel(_repo, _settings, bus);
+            mascotVm.LoadAsync().GetAwaiter().GetResult();
+
+            var notchVm = new NotchStudioViewModel(_settings, posSvc);
+            notchVm.LoadFromSettings();
+
+            var customVm = new CustomizationStudioViewModel(_settings, _repo, hotkeys, islandSvc);
+            customVm.LoadAsync().GetAwaiter().GetResult();
+
+            var customViewType = appAsm.GetType("GogoGaga.App.Views.CustomizationStudioView")!;
+            var notchViewType = appAsm.GetType("GogoGaga.App.Views.NotchStudioView")!;
+            var mascotViewType = appAsm.GetType("GogoGaga.App.Views.MascotStudioView")!;
+
+            void RenderAndMaybeSave(FrameworkElement el, string? fileName, int w, int h)
+            {
+                el.Measure(new Size(w, h));
+                el.Arrange(new Rect(0, 0, w, h));
+                el.UpdateLayout();
+                var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(el);
+                Assert.True(rtb.PixelWidth == w && rtb.PixelHeight == h);
+
+                if (!string.IsNullOrWhiteSpace(screenshotDir) && !string.IsNullOrWhiteSpace(fileName))
+                {
+                    Directory.CreateDirectory(screenshotDir);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(rtb));
+                    using var fs = File.Create(Path.Combine(screenshotDir, fileName));
+                    enc.Save(fs);
+                }
+            }
+
+            foreach (var mode in new[] { AppThemeMode.Dark, AppThemeMode.Light })
+            {
+                ThemeManager.ApplyTheme(mode, "#6366F1", 0.92);
+                string prefix = mode == AppThemeMode.Dark ? "dark" : "light";
+
+                var cv = (UserControl)Activator.CreateInstance(customViewType, customVm)!;
+                RenderAndMaybeSave(new Border { Background = (Brush)app.Resources["WindowBgBrush"], Child = cv },
+                    $"{prefix}_custom_studio.png", 1120, 740);
+
+                var nv = (UserControl)Activator.CreateInstance(notchViewType, notchVm, mascotVm)!;
+                RenderAndMaybeSave(new Border { Background = (Brush)app.Resources["WindowBgBrush"], Child = nv },
+                    $"{prefix}_notch_studio.png", 1120, 1180);
+
+                var mv = (UserControl)Activator.CreateInstance(mascotViewType, mascotVm, mascotCtrl)!;
+                RenderAndMaybeSave(new Border { Background = (Brush)app.Resources["WindowBgBrush"], Child = mv },
+                    $"{prefix}_mascot_studio.png", 1120, 1180);
+            }
+
+            ThemeManager.ApplyTheme(AppThemeMode.Dark, "#6366F1", 0.92);
+            var grid = new UniformGrid { Columns = 2, Background = new SolidColorBrush(Color.FromRgb(8, 11, 20)) };
+            foreach (var ef in Enum.GetValues<EdgeLightEffect>())
+            {
+                var card = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(16, 22, 38)),
+                    CornerRadius = new CornerRadius(12),
+                    Margin = new Thickness(8),
+                    Padding = new Thickness(12)
+                };
+                var sp = new StackPanel();
+                sp.Children.Add(new TextBlock
+                {
+                    Text = EdgeLightAnimationService.GetEffectDisplayName(ef),
+                    Foreground = Brushes.White,
+                    FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(0, 0, 0, 6)
+                });
+                sp.Children.Add(new Border
+                {
+                    Width = 310,
+                    Height = 48,
+                    CornerRadius = new CornerRadius(24),
+                    Background = new SolidColorBrush(Color.FromRgb(5, 6, 10)),
+                    Child = new NotchEdgeLightControl
+                    {
+                        IsLightEnabled = true,
+                        EffectMode = ef,
+                        LightColorHex = "#38BDF8",
+                        Intensity = 0.95,
+                        CornerRadiusValue = new CornerRadius(24),
+                        Phase = 0.36
+                    }
+                });
+                card.Child = sp;
+                grid.Children.Add(card);
+            }
+            RenderAndMaybeSave(grid, "edge_light_14_effects.png", 740, 880);
+
+            // CircularGaugeControl smoke render for CPU/RAM/DISK rings
+            var gauge = new CircularGaugeControl
+            {
+                Width = 60,
+                Height = 68,
+                Label = "RAM",
+                Percentage = 87,
+                RingColorHex = "#EA580C",
+                TrackColorHex = "#22252F"
+            };
+            RenderAndMaybeSave(gauge, null, 60, 68);
+
+            // Real IslandWindow collapsed (Image 1) + expanded Bento dashboard (Image 2) verification & screenshot capture
+            var cache = new Dictionary<Type, object>
+            {
+                [typeof(IStorageRepository)] = _repo,
+                [typeof(ISettingsService)] = _settings,
+                [typeof(IActivityBus)] = bus,
+                [typeof(INotificationService)] = new SmartNotificationService(_repo, _settings, bus),
+                [typeof(GogoGaga.Mascot.Engine.MascotEngineController)] = mascotCtrl,
+                [typeof(MascotStudioViewModel)] = mascotVm,
+                [typeof(FloatingIslandSettingsService)] = islandSvc,
+                [typeof(IslandPositioningService)] = posSvc,
+                [typeof(GlobalHotkeyService)] = hotkeys
+            };
+
+            object ResolveForTest(Type type)
+            {
+                if (cache.TryGetValue(type, out var existing))
+                    return existing;
+                var ctor = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+                    .OrderByDescending(c => c.GetParameters().Length)
+                    .First();
+                var args = ctor.GetParameters()
+                    .Select(param => param.HasDefaultValue ? param.DefaultValue! : ResolveForTest(param.ParameterType))
+                    .ToArray();
+                var created = ctor.Invoke(args);
+                cache[type] = created;
+                return created;
+            }
+
+            // Populate real VM data so Bento cards show real metrics/entries
+            var clipVm = (ClipboardViewModel)ResolveForTest(typeof(ClipboardViewModel));
+            clipVm.Entries.Insert(0, new ClipboardEntry { EntryType = ClipboardEntryType.Image, PreviewText = "Image · 966 × 90", CreatedAtUtc = DateTime.UtcNow });
+            clipVm.Entries.Insert(1, new ClipboardEntry { EntryType = ClipboardEntryType.Text, PreviewText = "npm run build && dotnet test", CreatedAtUtc = DateTime.UtcNow.AddMinutes(-3) });
+
+            var notesVm = (NotesViewModel)ResolveForTest(typeof(NotesViewModel));
+            notesVm.Notes.Insert(0, new NoteItem { Title = "Daily Standup", Content = "Polish notch Bento layout" });
+
+            var focusVm = (FocusRadarViewModel)ResolveForTest(typeof(FocusRadarViewModel));
+            focusVm.TotalUsageText = "3h 25m";
+            focusVm.DailyApps.Insert(0, new FocusAppDisplayRow { AppName = "Google Chrome", TotalSeconds = 8700 });
+            string[] days = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+            int[] mins = { 2, 4, 3, 18, 42, 44, 125 };
+            for (int i = 0; i < 7; i++)
+                focusVm.WeeklySummary.Add(new WeeklyFocusBarItem { DayLabel = days[i], TotalMinutes = mins[i], ProductiveMinutes = mins[i], BarHeight = 20 });
+
+            var sysMonVm = (SystemMonitorDashboardViewModel)ResolveForTest(typeof(SystemMonitorDashboardViewModel));
+            sysMonVm.CpuPercent = 26;
+            sysMonVm.RamPercent = 87;
+            sysMonVm.SelectedDrivePercent = 16;
+
+            var weatherVm = (WeatherViewModel)ResolveForTest(typeof(WeatherViewModel));
+            weatherVm.CurrentWeather = new WeatherSnapshot
+            {
+                LocationName = "Gurugram",
+                TemperatureC = 22,
+                ConditionLabel = "Clear Sky",
+                WindSpeedKmh = 6,
+                Daily = new List<WeatherDailyPoint>
+                {
+                    new() { MinTempC = 17, MaxTempC = 29 }
+                }
+            };
+
+            var prof = _settings.Current.Clone();
+            prof.ThemeMode = AppThemeMode.Dark;
+            prof.NotchStyle = NotchVisualStyle.Notch;
+            prof.RestingLayout = NotchRestingLayout.EyesOnly;
+            prof.IslandOffsetY = 0;
+            prof.IslandExpandedWidth = 760;
+            prof.IslandExpandedHeight = 384;
+            _settings.SaveAsync(prof).GetAwaiter().GetResult();
+
+            var islandType = appAsm.GetType("GogoGaga.App.IslandWindow")!;
+            var islandWin = (Window)ResolveForTest(islandType);
+            islandType.GetMethod("ApplyInitialStartupPlacement")!.Invoke(islandWin, null);
+            var refreshMethod = islandType.GetMethod("RefreshHud", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var rootGrid = (FrameworkElement)islandWin.Content;
+
+            // Render collapsed MacBook-style Notch over wallpaper strip (Image 1)
+            refreshMethod.Invoke(islandWin, null);
+            var cornerDepProp = (DependencyProperty)islandType.GetField("AnimatedCornerRadiusProperty", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+            var collapsedStage = new Grid { Width = 620, Height = 120 };
+            collapsedStage.Background = new LinearGradientBrush(
+                Color.FromRgb(0x63, 0xB3, 0xED),
+                Color.FromRgb(0x1E, 0x62, 0xD0),
+                45);
+            collapsedStage.Children.Add(new Border { Background = Brushes.Black, Height = 16, VerticalAlignment = VerticalAlignment.Top });
+            islandWin.Content = null;
+            rootGrid.HorizontalAlignment = HorizontalAlignment.Center;
+            rootGrid.VerticalAlignment = VerticalAlignment.Top;
+            rootGrid.Width = 214;
+            rootGrid.Height = 50;
+            rootGrid.Margin = new Thickness(0, 16, 0, 0);
+            collapsedStage.Children.Add(rootGrid);
+            RenderAndMaybeSave(collapsedStage, "notch_collapsed_preview.png", 620, 140);
+
+            // Switch IslandWindow to expanded Bento state and render (Image 2)
+            islandType.GetMethod("SetExpanded", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, new object[] { true });
+            var animField = islandType.GetField("_animation", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var animCtrl = (FloatingIslandAnimationController)animField.GetValue(islandWin)!;
+            var compactGrid = (Grid)islandWin.FindName("CompactView");
+            var expandedGrid = (Grid)islandWin.FindName("ExpandedView");
+            var minimalBar = (Border)islandWin.FindName("MinimalBarView");
+            animCtrl.SnapToState(islandWin, cornerDepProp, 788, 398, 100, 0, 22, compactGrid, expandedGrid, minimalBar, isExpanded: true, isMinimalCollapsed: false);
+            refreshMethod.Invoke(islandWin, null);
+
+            collapsedStage.Children.Clear();
+            var expandedStage = new Grid { Width = 840, Height = 440 };
+            expandedStage.Background = new LinearGradientBrush(
+                Color.FromRgb(0x63, 0xB3, 0xED),
+                Color.FromRgb(0x1E, 0x62, 0xD0),
+                45);
+            expandedStage.Children.Add(new Border { Background = Brushes.Black, Height = 14, VerticalAlignment = VerticalAlignment.Top });
+            rootGrid.Width = 788;
+            rootGrid.Height = 398;
+            rootGrid.Margin = new Thickness(0, 14, 0, 0);
+            expandedStage.Children.Add(rootGrid);
+            RenderAndMaybeSave(expandedStage, "notch_expanded_bento.png", 840, 440);
+            islandWin.Close();
+        });
+    }
+
+    private static double ComputeContrastRatio(Color fg, Color bg)
+    {
+        double l1 = RelativeLuminance(fg);
+        double l2 = RelativeLuminance(bg);
+        double lighter = Math.Max(l1, l2);
+        double darker = Math.Min(l1, l2);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double RelativeLuminance(Color c)
+    {
+        static double Linear(byte b)
+        {
+            double s = b / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+    }
+
+    private static void RunInSta(Action action)
+    {
+        Exception? caught = null;
+        var thread = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { caught = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (caught != null) throw new Exception("STA test failed", caught);
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_tempDir, recursive: true); } catch { }
+    }
+}

@@ -17,6 +17,9 @@ public sealed class GlobalHotkeyService : IDisposable
 
     public bool Register(string shortcutText)
     {
+        if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+            return false;
+
         EnsureMessageWindow();
         Unregister();
 

@@ -6,9 +6,13 @@ namespace GogoGaga.Core.Interfaces;
 public interface ISettingsService
 {
     CustomizationProfile Current { get; }
+    CustomizationProfile LastSaved => Current;
+    bool HasActivePreview => false;
     event EventHandler<CustomizationProfile>? ProfileChanged;
     Task LoadAsync();
     Task SaveAsync(CustomizationProfile profile);
+    void ApplyLivePreview(CustomizationProfile profile) { }
+    void CancelPreview() { }
     Task ResetToDefaultsAsync();
     Task<IReadOnlyList<CustomizationProfile>> GetProfilesAsync();
     Task DeleteProfileAsync(string profileId);

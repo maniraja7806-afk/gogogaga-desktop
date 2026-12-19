@@ -85,6 +85,24 @@ public sealed class IslandPositioningService : IDisposable
         return Math.Clamp((visibleLeftDip - minX) / span * 100.0, 0.0, 100.0);
     }
 
+    public static double ComputePercentFromCenterOffset(
+        double offsetXDip,
+        double monitorLeftDip,
+        double monitorWidthDip,
+        double visibleIslandWidthDip)
+    {
+        double centerLeft = ComputeVisibleLeftFromPercent(50.0, monitorLeftDip, monitorWidthDip, visibleIslandWidthDip);
+        return ComputePercentFromVisibleLeft(centerLeft + offsetXDip, monitorLeftDip, monitorWidthDip, visibleIslandWidthDip);
+    }
+
+    public static MonitorDescriptor? ResolveMonitorByIndex(IReadOnlyList<MonitorDescriptor> monitors, int monitorIndex)
+    {
+        if (monitors.Count == 0) return null;
+        if (monitorIndex >= 0 && monitorIndex < monitors.Count)
+            return monitors[monitorIndex];
+        return monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors[0];
+    }
+
     public static SnapEvaluationResult EvaluateSnap(
         double proposedVisibleLeft,
         double monitorLeftDip,
@@ -129,14 +147,16 @@ public sealed class IslandPositioningService : IDisposable
         IReadOnlyList<MonitorDescriptor> monitors,
         double visibleIslandWidthDip,
         int activeFollowMonitorIndex = 0,
-        double shadowMargin = 14.0)
+        double shadowMargin = 14.0,
+        double? shadowTopMargin = null)
     {
+        double topMargin = shadowTopMargin ?? (profile.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line ? 0.0 : shadowMargin);
         if (monitors.Count == 0)
         {
             double left = ComputeVisibleLeftFromPercent(profile.HorizontalPositionPercent, 0, 1920, visibleIslandWidthDip);
             double topOffset = profile.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line ? 0 : profile.IslandOffsetY;
             var fallbackMon = new MonitorDescriptor(0, "PRIMARY", new System.Windows.Rect(0, 0, 1920, 1080), new System.Windows.Rect(0, 0, 1920, 1040), 1.0, true);
-            return new ResolvedIslandPlacement(fallbackMon, 0, left, left - shadowMargin, topOffset - shadowMargin, profile.HorizontalPositionPercent, false);
+            return new ResolvedIslandPlacement(fallbackMon, 0, left, left - shadowMargin, topOffset - topMargin, profile.HorizontalPositionPercent, false);
         }
 
         int resolvedIdx = 0;
@@ -197,6 +217,14 @@ public sealed class IslandPositioningService : IDisposable
             mon.BoundsDip.Width,
             visibleIslandWidthDip);
 
+        // Apply IslandOffsetX directly when HorizontalPositionPercent is at centre default (50%)
+        if (Math.Abs(targetPct - 50.0) < 0.01 && Math.Abs(profile.IslandOffsetX) > 0.01)
+        {
+            var (minX, maxX) = ComputeUsableRange(mon.BoundsDip.Left, mon.BoundsDip.Width, visibleIslandWidthDip);
+            visibleLeft = Math.Clamp(visibleLeft + profile.IslandOffsetX, minX, maxX);
+            targetPct = ComputePercentFromVisibleLeft(visibleLeft, mon.BoundsDip.Left, mon.BoundsDip.Width, visibleIslandWidthDip);
+        }
+
         double monTop = profile.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line
             ? mon.BoundsDip.Top
             : mon.WorkAreaDip.Top;
@@ -209,7 +237,7 @@ public sealed class IslandPositioningService : IDisposable
             resolvedIdx,
             visibleLeft,
             visibleLeft - shadowMargin,
-            clampedTop - shadowMargin,
+            clampedTop - topMargin,
             Math.Clamp(targetPct, 0.0, 100.0),
             fallbackUsed);
     }

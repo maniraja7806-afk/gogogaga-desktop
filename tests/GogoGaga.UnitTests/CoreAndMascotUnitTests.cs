@@ -76,7 +76,7 @@ public sealed class MascotEngineControllerTests
         Assert.Equal(14, eyes.Count);
         var expectedNames = new[]
         {
-            "Vayli", "Bubble", "Honey", "Jade", "Galaxy", "Neon", "Anime",
+            "Lumi", "Bubble", "Honey", "Jade", "Galaxy", "Neon", "Anime",
             "Pixel", "Cyber", "Crystal", "Heart", "Flame", "Ocean", "Shadow"
         };
         Assert.Equal(expectedNames, eyes.Select(e => e.Name).ToArray());

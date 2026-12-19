@@ -2,6 +2,16 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.2.0] - 2026-12-19
+
+### Fixed & Upgraded (Complete Bug Fix, UI Polish & Interaction Release)
+- **Dark & Light Mode Text/Input Visibility**: Added complete, theme-synchronized WPF control templates (`ComboBox`, `ComboBoxItem`, `TextBox`, `PasswordBox`, `CheckBox`, `RadioButton`, `Slider`, `ListBox`, `ListView`, `DataGrid`, `MenuItem`, `ContextMenu`, `ToolTip`, `Calendar`, `DatePicker`) and `SystemColors` popup overrides in `ThemeManager` & `SharedStyles.xaml`.
+- **Single-Click Notch Opening & Drag Separation**: Implemented `FloatingIslandInteractionController` so a normal single left-click immediately expands/collapses the island, horizontal drag past system drag threshold repositions without triggering expansion, right-click opens context menu, and double-click deduplicates cleanly.
+- **Renamed Eye Style Vayli -> Lumi**: Added `EyeStyleRegistry` and SQLite Migration V4 renaming built-in `Vayli` to **Lumi** while keeping full backward compatibility with saved `builtin-vayli` / `Vayli` presets and profiles.
+- **Real-Time Floating Island Live Preview & Save/Cancel/Reset**: Added `ApplyLivePreview`/`CancelPreview` to `SettingsService` and `FloatingIslandSettingsService` so every slider/toggle (`CompactWidth`, `CompactHeight`, `CornerRadius`, `Transparency`, `OffsetX`, `OffsetY`, `MonitorIndex`, `EyesEnabled`, `AlwaysOnTop`, `ExpandOnHover`, `AutoCollapse`, and all 7 compact widgets) updates the live `IslandWindow` immediately without writing to SQLite until Save.
+- **14 Animated Edge Light Effects**: Implemented `EdgeLightAnimationService` + `NotchEdgeLightControl` rendering all 14 effects (`Breathing`, `Comet`, `Rainbow`, `Running Border`, `Aurora`, `Neon Pulse`, `Color Cycle`, `Sparkle`, `Gradient Flow`, `Wave`, `Scanner`, `Double Comet`, `Static Glow`, `Color Breathing`), 4 speeds (`Slow`, `Normal`, `Fast`, `Very Fast`), 5 triggers (`Always`, `Hover & Activity`, `Hover`, `Interaction`, `Activity`), hex validation, and all 9 preset colours.
+- **Smooth 500 ms Collapse & Hover Boundary Detection**: Added `FloatingIslandAnimationController` with 300 ms Cubic Ease-Out expansion, 500 ms Cubic Ease-In collapse, pointer-bounds grace checking (`HoverExitGraceMs = 75ms`), smooth re-entry reversal, and Pin support.
+
 ## [2.1.0] - 2026-12-18
 
 ### Added (Free Horizontal Positioning & Natural Eye Movement Engine)

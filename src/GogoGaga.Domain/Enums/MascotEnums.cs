@@ -182,20 +182,35 @@ public enum EdgeLightEffect
 {
     Comet = 0,
     TwinComets = 1,
-    Breathe = 2
+    Breathe = 2,
+    Rainbow = 3,
+    RunningBorder = 4,
+    Aurora = 5,
+    NeonPulse = 6,
+    ColorCycle = 7,
+    Sparkle = 8,
+    GradientFlow = 9,
+    Wave = 10,
+    Scanner = 11,
+    StaticGlow = 12,
+    ColorBreathing = 13
 }
 
 public enum EdgeLightSpeed
 {
     Slow = 0,
     Normal = 1,
-    Fast = 2
+    Fast = 2,
+    VeryFast = 3
 }
 
 public enum EdgeLightTrigger
 {
     Always = 0,
-    EventsAndHover = 1
+    EventsAndHover = 1,
+    Hover = 2,
+    Interaction = 3,
+    Activity = 4
 }
 
 public enum IslandMonitorLayout

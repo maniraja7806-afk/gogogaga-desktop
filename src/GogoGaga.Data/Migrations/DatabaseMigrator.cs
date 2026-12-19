@@ -44,6 +44,14 @@ public static class DatabaseMigrator
         {
             await ApplyMigrationV3Async(connection);
         }
+        if (currentVersion < 4)
+        {
+            await ApplyMigrationV4Async(connection);
+        }
+        if (currentVersion < 5)
+        {
+            await ApplyMigrationV5Async(connection);
+        }
     }
 
     private static async Task ApplyMigrationV1Async(SqliteConnection connection)
@@ -354,6 +362,79 @@ public static class DatabaseMigrator
             cmd.CommandText = sql;
             cmd.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
             await cmd.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV4Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+
+        // 1. Rename built-in eye style display name Vayli -> Lumi while preserving internal ID 'builtin-vayli'
+        await using (var updateEye = connection.CreateCommand())
+        {
+            updateEye.Transaction = (SqliteTransaction)tx;
+            updateEye.CommandText = """
+                UPDATE eye_presets
+                SET name = 'Lumi',
+                    json_data = REPLACE(json_data, '"name":"Vayli"', '"name":"Lumi"')
+                WHERE id = 'builtin-vayli' AND is_built_in = 1;
+                """;
+            await updateEye.ExecuteNonQueryAsync();
+        }
+
+        // 2. Migrate existing profiles from old double-click default to single-click notch expansion
+        await using (var updateProfiles = connection.CreateCommand())
+        {
+            updateProfiles.Transaction = (SqliteTransaction)tx;
+            updateProfiles.CommandText = """
+                UPDATE customization_profiles
+                SET json_data = REPLACE(json_data, '"gestureDoubleClickExpandEnabled":true', '"gestureDoubleClickExpandEnabled":false')
+                WHERE json_data LIKE '%"gestureDoubleClickExpandEnabled":true%';
+                """;
+            await updateProfiles.ExecuteNonQueryAsync();
+        }
+
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = (SqliteTransaction)tx;
+            mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (4, @now);";
+            mark.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
+            await mark.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV5Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+
+        // Upgrade default profile to flush top-edge Notch style and Bento expanded dimensions
+        await using (var updateDefault = connection.CreateCommand())
+        {
+            updateDefault.Transaction = (SqliteTransaction)tx;
+            updateDefault.CommandText = """
+                UPDATE customization_profiles
+                SET json_data = REPLACE(
+                    REPLACE(
+                        REPLACE(
+                            REPLACE(json_data, '"notchStyle":0', '"notchStyle":1'),
+                            '"islandExpandedWidth":640', '"islandExpandedWidth":760'),
+                        '"islandExpandedHeight":340', '"islandExpandedHeight":384'),
+                    '"islandOffsetY":6', '"islandOffsetY":0')
+                WHERE id = 'default';
+                """;
+            await updateDefault.ExecuteNonQueryAsync();
+        }
+
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = (SqliteTransaction)tx;
+            mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (5, @now);";
+            mark.Parameters.AddWithValue("@now", DateTime.UtcNow.ToString("O"));
+            await mark.ExecuteNonQueryAsync();
         }
 
         await tx.CommitAsync();

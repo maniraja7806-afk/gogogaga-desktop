@@ -5,7 +5,7 @@ namespace GogoGaga.Domain.Models;
 public sealed class EyePreset
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "Vayli";
+    public string Name { get; set; } = "Lumi";
     public string Description { get; set; } = "Two vertical rounded pill-shaped eyes with a minimalist appearance.";
     public EyeStyle Style { get; set; } = EyeStyle.Vayli;
     public CustomEyeShape CustomShape { get; set; } = CustomEyeShape.Auto;
@@ -62,12 +62,12 @@ public sealed class CustomizationProfile
     public string AccentColorHex { get; set; } = "#6366F1";
     public double IslandCompactWidth { get; set; } = 390;
     public double IslandCompactHeight { get; set; } = 48;
-    public double IslandExpandedWidth { get; set; } = 640;
-    public double IslandExpandedHeight { get; set; } = 340;
+    public double IslandExpandedWidth { get; set; } = 760;
+    public double IslandExpandedHeight { get; set; } = 384;
     public double IslandCornerRadius { get; set; } = 24;
     public double IslandTransparency { get; set; } = 0.90;
     public double IslandOffsetX { get; set; } = 0;
-    public double IslandOffsetY { get; set; } = 10;
+    public double IslandOffsetY { get; set; } = 0;
     public int MonitorIndex { get; set; } = 0;
     public bool AlwaysOnTop { get; set; } = true;
     public bool AutoCollapse { get; set; } = true;
@@ -81,7 +81,7 @@ public sealed class CustomizationProfile
     public NotchOpenTrigger OpenTrigger { get; set; } = NotchOpenTrigger.Hover;
     public DisplaySelectionMode DisplayMode { get; set; } = DisplaySelectionMode.Primary;
     public NotchVisibilityMode VisibilityMode { get; set; } = NotchVisibilityMode.Always;
-    public NotchVisualStyle NotchStyle { get; set; } = NotchVisualStyle.Island;
+    public NotchVisualStyle NotchStyle { get; set; } = NotchVisualStyle.Notch;
 
     // Edge Light Customization
     public bool EdgeLightEnabled { get; set; } = false;
@@ -148,7 +148,7 @@ public sealed class CustomizationProfile
     public bool IntegrationScreenCaptureEnabled { get; set; } = true;
 
     public bool GestureTopEdgeRevealEnabled { get; set; } = true;
-    public bool GestureDoubleClickExpandEnabled { get; set; } = true;
+    public bool GestureDoubleClickExpandEnabled { get; set; } = false;
     public bool GestureVolumeScrollEnabled { get; set; } = true;
     public bool GestureDragFileOpenShelfEnabled { get; set; } = true;
     public bool GestureHoldQuickActionsEnabled { get; set; } = true;

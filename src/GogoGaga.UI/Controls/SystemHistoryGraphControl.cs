@@ -53,7 +53,12 @@ public sealed class SystemHistoryGraphControl : FrameworkElement
     {
         MouseMove += OnGraphMouseMove;
         MouseLeave += (_, _) => { _hoverIndex = -1; InvalidateVisual(); };
+        Loaded += (_, _) => Theming.ThemeManager.ThemeApplied += OnThemeApplied;
+        Unloaded += (_, _) => Theming.ThemeManager.ThemeApplied -= OnThemeApplied;
     }
+
+    private void OnThemeApplied(object? sender, GogoGaga.Domain.Enums.AppThemeMode _)
+        => InvalidateVisual();
 
     private void OnGraphMouseMove(object sender, MouseEventArgs e)
     {
@@ -82,7 +87,8 @@ public sealed class SystemHistoryGraphControl : FrameworkElement
         double plotW = w - padL - padR;
         double plotH = h - padT - padB;
 
-        var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(26, 255, 255, 255)), 1);
+        var gridBrush = TryFindResource("GlassBorderBrush") as Brush ?? new SolidColorBrush(Color.FromArgb(26, 255, 255, 255));
+        var gridPen = new Pen(gridBrush, 1);
         for (int g = 0; g <= 4; g++)
         {
             double gy = padT + plotH * g / 4.0;
@@ -91,7 +97,7 @@ public sealed class SystemHistoryGraphControl : FrameworkElement
 
         // Time axis labels
         var typeface = new Typeface("Segoe UI");
-        var labelBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184));
+        var labelBrush = TryFindResource("TextSecondaryBrush") as Brush ?? new SolidColorBrush(Color.FromRgb(148, 163, 184));
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         DrawText(dc, "-60s", padL, h - 16, typeface, labelBrush, dpi);
         DrawText(dc, "-30s", padL + plotW * 0.48, h - 16, typeface, labelBrush, dpi);

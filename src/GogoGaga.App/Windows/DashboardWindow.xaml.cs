@@ -26,6 +26,17 @@ public partial class DashboardWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         e.Cancel = true;
+        var settings = _sp.GetService<ISettingsService>();
+        if (settings != null && settings.HasActivePreview)
+        {
+            settings.CancelPreview();
+            var notchVm = _sp.GetService<NotchStudioViewModel>();
+            if (notchVm != null && notchVm.HasUnsavedChanges)
+                notchVm.LoadFromSettings();
+            var customVm = _sp.GetService<CustomizationStudioViewModel>();
+            if (customVm != null && customVm.HasUnsavedChanges)
+                _ = customVm.LoadAsync();
+        }
         Hide();
     }
 

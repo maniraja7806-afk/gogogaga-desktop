@@ -17,5 +17,7 @@
     <ProjectReference Include="..\..\src\GogoGaga.Mascot\GogoGaga.Mascot.csproj" />
     <ProjectReference Include="..\..\src\GogoGaga.FileTransfer\GogoGaga.FileTransfer.csproj" />
     <ProjectReference Include="..\..\src\GogoGaga.Modules\GogoGaga.Modules.csproj" />
+    <ProjectReference Include="..\..\src\GogoGaga.UI\GogoGaga.UI.csproj" />
+    <ProjectReference Include="..\..\src\GogoGaga.Animations\GogoGaga.Animations.csproj" />
   </ItemGroup>
 </Project>

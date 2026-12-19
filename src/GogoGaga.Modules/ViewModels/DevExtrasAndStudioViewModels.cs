@@ -383,6 +383,8 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     private readonly ISettingsService _settings;
     private readonly IStorageRepository _repository;
     private readonly GlobalHotkeyService _hotkeyService;
+    private readonly FloatingIslandSettingsService _islandSettings;
+    private bool _suppressLivePreview;
 
     public ObservableCollection<CustomizationProfile> Profiles { get; } = new();
     public IReadOnlyList<AppThemeMode> ThemeModes { get; } = Enum.GetValues<AppThemeMode>();
@@ -392,6 +394,24 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     [ObservableProperty] private bool _hasUnsavedChanges;
     [ObservableProperty] private string _newProfileName = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
+    [ObservableProperty] private string _accentColorError = string.Empty;
+    [ObservableProperty] private string _monitorWarning = string.Empty;
+
+    // Live-previewed Floating Island & Appearance properties
+    [ObservableProperty] private double _compactWidth = 390;
+    [ObservableProperty] private double _compactHeight = 48;
+    [ObservableProperty] private double _cornerRadius = 24;
+    [ObservableProperty] private double _transparency = 0.90;
+    [ObservableProperty] private double _offsetX = 0;
+    [ObservableProperty] private double _offsetY = 10;
+    [ObservableProperty] private int _monitorIndex = 0;
+    [ObservableProperty] private MonitorDescriptor? _selectedMonitor;
+    [ObservableProperty] private bool _eyesEnabled = true;
+    [ObservableProperty] private bool _alwaysOnTop = true;
+    [ObservableProperty] private bool _expandOnHover = true;
+    [ObservableProperty] private bool _autoCollapse = true;
+    [ObservableProperty] private AppThemeMode _themeMode = AppThemeMode.Dark;
+    [ObservableProperty] private string _accentColorHex = "#6366F1";
 
     // Compact widget toggles
     [ObservableProperty] private bool _showWidgetMascot = true;
@@ -405,42 +425,265 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     public CustomizationStudioViewModel(
         ISettingsService settings,
         IStorageRepository repository,
-        GlobalHotkeyService hotkeyService)
+        GlobalHotkeyService hotkeyService,
+        FloatingIslandSettingsService? islandSettings = null)
     {
         _settings = settings;
         _repository = repository;
         _hotkeyService = hotkeyService;
+        _islandSettings = islandSettings ?? new FloatingIslandSettingsService(settings);
     }
 
     public async Task LoadAsync()
     {
         Monitors = DesktopWindowHelper.GetMonitors();
-        EditableProfile = _settings.Current.Clone();
-        SyncWidgetFlagsFromCsv(EditableProfile.CompactWidgetsCsv);
+        OnPropertyChanged(nameof(Monitors));
+        var source = _settings.LastSaved.Clone();
+        SyncFromProfile(source);
 
         var list = await _settings.GetProfilesAsync();
         Profiles.Clear();
         foreach (var p in list) Profiles.Add(p);
         HasUnsavedChanges = false;
+        AccentColorError = string.Empty;
     }
 
-    public void MarkDirty() => HasUnsavedChanges = true;
+    private void SyncFromProfile(CustomizationProfile profile)
+    {
+        _suppressLivePreview = true;
+        try
+        {
+            EditableProfile = profile.Clone();
+            CompactWidth = EditableProfile.IslandCompactWidth;
+            CompactHeight = EditableProfile.IslandCompactHeight;
+            CornerRadius = EditableProfile.IslandCornerRadius;
+            Transparency = EditableProfile.IslandTransparency;
+            OffsetX = EditableProfile.IslandOffsetX;
+            OffsetY = EditableProfile.IslandOffsetY;
+
+            if (Monitors.Count > 0)
+            {
+                var matched = Monitors.FirstOrDefault(m =>
+                        !string.IsNullOrWhiteSpace(EditableProfile.SelectedMonitorId) &&
+                        string.Equals(m.DeviceName, EditableProfile.SelectedMonitorId, StringComparison.OrdinalIgnoreCase))
+                    ?? IslandPositioningService.ResolveMonitorByIndex(Monitors, EditableProfile.MonitorIndex);
+                SelectedMonitor = matched;
+                MonitorIndex = matched?.Index ?? 0;
+            }
+            else
+            {
+                MonitorIndex = 0;
+                SelectedMonitor = null;
+            }
+
+            EyesEnabled = EditableProfile.EyesEnabled;
+            AlwaysOnTop = EditableProfile.AlwaysOnTop;
+            ExpandOnHover = EditableProfile.ExpandOnHover;
+            AutoCollapse = EditableProfile.AutoCollapse;
+            ThemeMode = EditableProfile.ThemeMode;
+            AccentColorHex = EditableProfile.AccentColorHex;
+            SyncWidgetFlagsFromCsv(EditableProfile.CompactWidgetsCsv);
+        }
+        finally
+        {
+            _suppressLivePreview = false;
+        }
+    }
+
+    partial void OnCompactWidthChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.IslandCompactWidth = Math.Clamp(value, 56, 680);
+        if (EditableProfile.RestingLayout == NotchRestingLayout.EyesOnly)
+            EditableProfile.RestingLayout = NotchRestingLayout.Custom;
+        TriggerLivePreview();
+    }
+
+    partial void OnCompactHeightChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.IslandCompactHeight = Math.Clamp(value, 10, 76);
+        TriggerLivePreview();
+    }
+
+    partial void OnCornerRadiusChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.IslandCornerRadius = Math.Clamp(value, 4, 38);
+        TriggerLivePreview();
+    }
+
+    partial void OnTransparencyChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.IslandTransparency = Math.Clamp(value, 0.45, 1.0);
+        TriggerLivePreview();
+    }
+
+    partial void OnOffsetXChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        double clamped = Math.Clamp(value, -500, 500);
+        EditableProfile.IslandOffsetX = clamped;
+        var mon = SelectedMonitor ?? Monitors.FirstOrDefault();
+        double monLeft = mon?.BoundsDip.Left ?? 0;
+        double monW = mon?.BoundsDip.Width ?? 1920;
+        double visW = Math.Round(EditableProfile.IslandCompactWidth * Math.Clamp(EditableProfile.NotchScale, 0.7, 1.4));
+        EditableProfile.HorizontalPositionPercent = IslandPositioningService.ComputePercentFromCenterOffset(
+            clamped, monLeft, monW, visW);
+        TriggerLivePreview();
+    }
+
+    partial void OnOffsetYChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.IslandOffsetY = Math.Clamp(value, 0, 120);
+        if (EditableProfile.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line && value > 0)
+            EditableProfile.NotchStyle = NotchVisualStyle.Island;
+        TriggerLivePreview();
+    }
+
+    partial void OnMonitorIndexChanged(int value)
+    {
+        if (_suppressLivePreview) return;
+        Monitors = DesktopWindowHelper.GetMonitors();
+        OnPropertyChanged(nameof(Monitors));
+        if (Monitors.Count == 0)
+        {
+            EditableProfile.MonitorIndex = 0;
+            MonitorWarning = "No monitors reported; using primary fallback.";
+            TriggerLivePreview();
+            return;
+        }
+
+        if (value < 0 || value >= Monitors.Count)
+        {
+            var fallback = IslandPositioningService.ResolveMonitorByIndex(Monitors, value);
+            MonitorWarning = $"Monitor {value} unavailable. Falling back to Monitor {fallback?.Index ?? 0}.";
+            EditableProfile.MonitorIndex = fallback?.Index ?? 0;
+            EditableProfile.SelectedMonitorId = fallback?.DeviceName ?? string.Empty;
+            _suppressLivePreview = true;
+            SelectedMonitor = fallback;
+            _suppressLivePreview = false;
+        }
+        else
+        {
+            var mon = Monitors[value];
+            MonitorWarning = string.Empty;
+            EditableProfile.MonitorIndex = mon.Index;
+            EditableProfile.SelectedMonitorId = mon.DeviceName;
+            _suppressLivePreview = true;
+            SelectedMonitor = mon;
+            _suppressLivePreview = false;
+        }
+        TriggerLivePreview();
+    }
+
+    partial void OnSelectedMonitorChanged(MonitorDescriptor? value)
+    {
+        if (_suppressLivePreview || value == null) return;
+        MonitorWarning = string.Empty;
+        EditableProfile.MonitorIndex = value.Index;
+        EditableProfile.SelectedMonitorId = value.DeviceName;
+        _suppressLivePreview = true;
+        MonitorIndex = value.Index;
+        _suppressLivePreview = false;
+        TriggerLivePreview();
+    }
+
+    partial void OnEyesEnabledChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.EyesEnabled = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnAlwaysOnTopChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.AlwaysOnTop = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnExpandOnHoverChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.ExpandOnHover = value;
+        EditableProfile.OpenTrigger = value ? NotchOpenTrigger.Hover : NotchOpenTrigger.Click;
+        TriggerLivePreview();
+    }
+
+    partial void OnAutoCollapseChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.AutoCollapse = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnThemeModeChanged(AppThemeMode value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.ThemeMode = value;
+        TriggerLivePreview();
+    }
+
+    partial void OnAccentColorHexChanged(string value)
+    {
+        if (_suppressLivePreview) return;
+        if (IsValidHexColor(value))
+        {
+            AccentColorError = string.Empty;
+            EditableProfile.AccentColorHex = value.Trim();
+            TriggerLivePreview();
+        }
+        else
+        {
+            AccentColorError = "Enter a valid hex colour (e.g. #6366F1).";
+            HasUnsavedChanges = true;
+        }
+    }
+
+    partial void OnShowWidgetMascotChanged(bool value) => OnWidgetSwitchChanged();
+    partial void OnShowWidgetTimeChanged(bool value) => OnWidgetSwitchChanged();
+    partial void OnShowWidgetWeatherChanged(bool value) => OnWidgetSwitchChanged();
+    partial void OnShowWidgetMusicChanged(bool value) => OnWidgetSwitchChanged();
+    partial void OnShowWidgetTimerChanged(bool value) => OnWidgetSwitchChanged();
+    partial void OnShowWidgetTransferChanged(bool value) => OnWidgetSwitchChanged();
+    partial void OnShowWidgetSystemChanged(bool value) => OnWidgetSwitchChanged();
+
+    private void OnWidgetSwitchChanged()
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.CompactWidgetsCsv = BuildWidgetCsv();
+        if (EditableProfile.RestingLayout == NotchRestingLayout.EyesOnly)
+            EditableProfile.RestingLayout = NotchRestingLayout.Custom;
+        TriggerLivePreview();
+    }
+
+    private void TriggerLivePreview()
+    {
+        HasUnsavedChanges = true;
+        _islandSettings.ApplyLivePreview(EditableProfile);
+    }
+
+    public void MarkDirty() => TriggerLivePreview();
 
     [RelayCommand]
-    public async Task ApplyOnlyAsync()
+    public Task ApplyOnlyAsync()
     {
         EditableProfile.CompactWidgetsCsv = BuildWidgetCsv();
-        WindowsControlService.SetStartWithWindows(EditableProfile.StartWithWindows);
-        _hotkeyService.Register(EditableProfile.GlobalHotkey);
-        await _settings.SaveAsync(EditableProfile);
-        StatusMessage = "Applied settings.";
+        _islandSettings.ApplyLivePreview(EditableProfile);
+        HasUnsavedChanges = true;
+        StatusMessage = "Live preview applied (click Save Changes to persist).";
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
     public async Task CancelAsync()
     {
+        _islandSettings.CancelPreview();
         await LoadAsync();
-        StatusMessage = "Reverted changes.";
+        StatusMessage = "Reverted unsaved changes.";
     }
 
     [RelayCommand]
@@ -449,7 +692,7 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         EditableProfile.CompactWidgetsCsv = BuildWidgetCsv();
         WindowsControlService.SetStartWithWindows(EditableProfile.StartWithWindows);
         _hotkeyService.Register(EditableProfile.GlobalHotkey);
-        await _settings.SaveAsync(EditableProfile);
+        await _islandSettings.SaveAsync(EditableProfile);
         await LoadAsync();
         HasUnsavedChanges = false;
         StatusMessage = "Configuration saved and applied.";
@@ -479,11 +722,29 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     }
 
     [RelayCommand]
-    public async Task ResetDefaultsAsync()
+    public Task ResetDefaultsAsync()
     {
-        await _settings.ResetToDefaultsAsync();
-        await LoadAsync();
-        StatusMessage = "Reset profile to defaults.";
+        var def = _islandSettings.CreateDefaultDraft(EditableProfile);
+        SyncFromProfile(def);
+        _islandSettings.ApplyLivePreview(def);
+        HasUnsavedChanges = true;
+        StatusMessage = "Reset preview to defaults. Click Save Changes to persist.";
+        return Task.CompletedTask;
+    }
+
+    private static bool IsValidHexColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return false;
+        var t = hex.Trim();
+        if (!t.StartsWith('#') || (t.Length != 4 && t.Length != 7 && t.Length != 9))
+            return false;
+        for (int i = 1; i < t.Length; i++)
+        {
+            char c = t[i];
+            bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!ok) return false;
+        }
+        return true;
     }
 
     public string ExportProfileJson() => _settings.ExportProfileJson(EditableProfile);
@@ -516,7 +777,7 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         ShowWidgetMusic = set.Contains("Music");
         ShowWidgetTimer = set.Contains("Timer");
         ShowWidgetTransfer = set.Contains("Transfer");
-        ShowWidgetSystem = set.Contains("System");
+        ShowWidgetSystem = set.Contains("System") || set.Contains("CPU");
     }
 
     private string BuildWidgetCsv()

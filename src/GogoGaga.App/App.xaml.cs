@@ -72,6 +72,7 @@ public partial class App : System.Windows.Application
         await _services.GetRequiredService<MiniWidgetsViewModel>().LoadAsync();
         _ = _services.GetRequiredService<WeatherViewModel>().LoadAsync();
         _ = _services.GetRequiredService<ConverterViewModel>().LoadAsync();
+        _ = _services.GetRequiredService<FocusRadarViewModel>().LoadAsync();
 
         // Start Windows hooks & background companion services
         _services.GetRequiredService<MascotReactionService>();
@@ -113,6 +114,7 @@ public partial class App : System.Windows.Application
     {
         services.AddSingleton<IStorageRepository>(_ => new SqliteStorageRepository(AppPaths.DatabasePath));
         services.AddSingleton<ISettingsService, SettingsService>();
+        services.AddSingleton<FloatingIslandSettingsService>();
         services.AddSingleton<IActivityBus, ActivityBus>();
         services.AddSingleton<SmartNotificationService>();
         services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<SmartNotificationService>());

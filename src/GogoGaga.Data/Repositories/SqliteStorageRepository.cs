@@ -2,6 +2,7 @@ using System.Text.Json;
 using GogoGaga.Core.Interfaces;
 using GogoGaga.Data.Migrations;
 using GogoGaga.Data.Seed;
+using GogoGaga.Domain;
 using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
 using Microsoft.Data.Sqlite;
@@ -259,7 +260,10 @@ public sealed class SqliteStorageRepository : IStorageRepository
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT json_data FROM customization_profiles ORDER BY is_active DESC, updated_at_utc DESC LIMIT 1;";
         var json = await cmd.ExecuteScalarAsync() as string;
-        return json == null ? null : JsonSerializer.Deserialize<CustomizationProfile>(json, JsonOpts);
+        var profile = json == null ? null : JsonSerializer.Deserialize<CustomizationProfile>(json, JsonOpts);
+        if (profile != null)
+            profile.EyePresetId = EyeStyleRegistry.NormalizePresetId(profile.EyePresetId);
+        return profile;
     }
 
     public async Task<IReadOnlyList<CustomizationProfile>> GetAllProfilesAsync()
@@ -272,7 +276,11 @@ public sealed class SqliteStorageRepository : IStorageRepository
         while (await r.ReadAsync())
         {
             var p = JsonSerializer.Deserialize<CustomizationProfile>(r.GetString(0), JsonOpts);
-            if (p != null) list.Add(p);
+            if (p != null)
+            {
+                p.EyePresetId = EyeStyleRegistry.NormalizePresetId(p.EyePresetId);
+                list.Add(p);
+            }
         }
         return list;
     }
@@ -327,7 +335,7 @@ public sealed class SqliteStorageRepository : IStorageRepository
         while (await r.ReadAsync())
         {
             var p = JsonSerializer.Deserialize<EyePreset>(r.GetString(0), JsonOpts);
-            if (p != null) list.Add(p);
+            if (p != null) list.Add(EyeStyleRegistry.NormalizePreset(p));
         }
         return list;
     }

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using GogoGaga.Core.Events;
 using GogoGaga.Core.Interfaces;
 using GogoGaga.Data.Seed;
+using GogoGaga.Domain;
 using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
 
@@ -85,19 +86,25 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         EyesEnabled = _settings.Current.EyesEnabled;
 
         var eyes = await _repository.GetEyePresetsAsync();
+        var activeEyeId = EyeStyleRegistry.NormalizePresetId(_settings.Current.EyePresetId);
         EyePresets.Clear();
         EyeCards.Clear();
         foreach (var e in eyes)
         {
+            EyeStyleRegistry.NormalizePreset(e);
             EyePresets.Add(e);
-            EyeCards.Add(new EyeCardItemViewModel(e, e.Id == _settings.Current.EyePresetId));
+            EyeCards.Add(new EyeCardItemViewModel(e, e.Id == activeEyeId));
         }
 
         var mascots = await _repository.GetMascotPresetsAsync();
         MascotPresets.Clear();
-        foreach (var m in mascots) MascotPresets.Add(m);
+        foreach (var m in mascots)
+        {
+            m.EyePresetId = EyeStyleRegistry.NormalizePresetId(m.EyePresetId);
+            MascotPresets.Add(m);
+        }
 
-        var selectedEye = EyePresets.FirstOrDefault(e => e.Id == _settings.Current.EyePresetId)
+        var selectedEye = EyePresets.FirstOrDefault(e => e.Id == activeEyeId)
             ?? EyePresets.FirstOrDefault() ?? new EyePreset();
         var selectedMascot = MascotPresets.FirstOrDefault(m => m.Id == _settings.Current.MascotPresetId)
             ?? MascotPresets.FirstOrDefault() ?? new MascotPreset();
@@ -407,12 +414,17 @@ public sealed partial class MascotStudioViewModel : ObservableObject
 
         await ReloadListsKeepingSelectionAsync();
         NotifyVisualChanged();
-        StatusMessage = "Restored default eye design (Vayli) and mascot settings.";
+        StatusMessage = "Restored default eye design (Lumi) and mascot settings.";
     }
 
     public string ExportActivePresetJson()
-        => JsonSerializer.Serialize(new { Eye = ActiveEyePreset, Mascot = ActiveMascotPreset },
-            new JsonSerializerOptions { WriteIndented = true });
+        => JsonSerializer.Serialize(new
+        {
+            Eye = ActiveEyePreset,
+            Mascot = ActiveMascotPreset,
+            EyeStyleDisplayName = EyeStyleRegistry.GetDisplayName(ActiveEyePreset.Style)
+        },
+        new JsonSerializerOptions { WriteIndented = true });
 
     public async Task<bool> ImportPresetJsonAsync(string json)
     {
@@ -424,6 +436,13 @@ public sealed partial class MascotStudioViewModel : ObservableObject
                 var eye = JsonSerializer.Deserialize<EyePreset>(eyeEl.GetRawText());
                 if (eye != null)
                 {
+                    if (eye.Name.Equals("Vayli", StringComparison.OrdinalIgnoreCase))
+                        eye.Name = "Lumi";
+                    if (doc.RootElement.TryGetProperty("EyeStyleDisplayName", out var styleDispEl) &&
+                        EyeStyleRegistry.TryParseStyle(styleDispEl.GetString(), out var parsedStyle))
+                    {
+                        eye.Style = parsedStyle;
+                    }
                     eye.Id = "imported-eye-" + Guid.NewGuid().ToString("N")[..8];
                     eye.IsBuiltIn = false;
                     await _repository.UpsertEyePresetAsync(eye);
@@ -468,6 +487,7 @@ public sealed partial class MascotStudioViewModel : ObservableObject
         EyeCards.Clear();
         foreach (var e in eyes)
         {
+            EyeStyleRegistry.NormalizePreset(e);
             EyePresets.Add(e);
             EyeCards.Add(new EyeCardItemViewModel(e, e.Id == ActiveEyePreset.Id));
         }

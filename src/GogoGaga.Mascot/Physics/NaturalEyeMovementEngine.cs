@@ -329,9 +329,9 @@ public sealed class NaturalEyeMovementEngine
             }
         }
 
-        // Subtle fixation micro-saccades (minimized in Focused expression and scaled gently)
+        // Subtle fixation micro-saccades (minimized in Focused expression and disabled when both tracking & idle gaze are off)
         double microFactor = activeExpression == MascotExpression.Focused ? 0.15 : 1.0;
-        if (CursorSpeedPxPerSec < 55.0 && naturalScale > 0.01 && options.MicroMovementIntensity > 0.01)
+        if ((options.CursorTrackingEnabled || options.IdleGazeEnabled) && CursorSpeedPxPerSec < 55.0 && naturalScale > 0.01 && options.MicroMovementIntensity > 0.01)
         {
             _microTimerSeconds += dtSeconds;
             if (_microTimerSeconds >= 0.42 + _rng.NextDouble() * 0.65)

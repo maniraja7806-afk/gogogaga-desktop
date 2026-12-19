@@ -5,7 +5,13 @@
         <StackPanel>
             <DockPanel Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Customization Studio &amp; Settings" FontSize="22" FontWeight="Bold" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Customization Studio &amp; Settings" FontSize="22" FontWeight="Bold" Margin="0,0,10,0" />
+                        <Border Background="#33F59E0B" CornerRadius="8" Padding="8,3" VerticalAlignment="Center"
+                                Visibility="{Binding HasUnsavedChanges, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Live Preview (Unsaved)" FontSize="11" FontWeight="SemiBold" Foreground="#FBBF24" />
+                        </Border>
+                    </StackPanel>
                     <TextBlock Text="{Binding StatusMessage}" FontSize="12" Foreground="{DynamicResource AccentBrush}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -32,39 +38,49 @@
                         <TextBlock Text="Floating Island Settings" FontWeight="Bold" FontSize="15" Margin="0,0,0,10" />
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,8,8">
-                                <TextBlock Text="{Binding EditableProfile.IslandCompactWidth, StringFormat=Compact Width: {0:0}px}" FontSize="12" />
-                                <Slider Minimum="280" Maximum="680" Value="{Binding EditableProfile.IslandCompactWidth}" />
+                                <TextBlock Text="{Binding CompactWidth, StringFormat=Compact Width: {0:0}px}" FontSize="12" />
+                                <Slider Minimum="280" Maximum="680" Value="{Binding CompactWidth}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,8">
-                                <TextBlock Text="{Binding EditableProfile.IslandCompactHeight, StringFormat=Compact Height: {0:0}px}" FontSize="12" />
-                                <Slider Minimum="38" Maximum="72" Value="{Binding EditableProfile.IslandCompactHeight}" />
+                                <TextBlock Text="{Binding CompactHeight, StringFormat=Compact Height: {0:0}px}" FontSize="12" />
+                                <Slider Minimum="38" Maximum="72" Value="{Binding CompactHeight}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,8,8">
-                                <TextBlock Text="{Binding EditableProfile.IslandCornerRadius, StringFormat=Corner Radius: {0:0}px}" FontSize="12" />
-                                <Slider Minimum="10" Maximum="36" Value="{Binding EditableProfile.IslandCornerRadius}" />
+                                <TextBlock Text="{Binding CornerRadius, StringFormat=Corner Radius: {0:0}px}" FontSize="12" />
+                                <Slider Minimum="10" Maximum="36" Value="{Binding CornerRadius}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,8">
-                                <TextBlock Text="{Binding EditableProfile.IslandTransparency, StringFormat=Transparency: {0:0.00}}" FontSize="12" />
-                                <Slider Minimum="0.45" Maximum="1.0" Value="{Binding EditableProfile.IslandTransparency}" />
+                                <TextBlock Text="{Binding Transparency, StringFormat=Transparency: {0:0.00}}" FontSize="12" />
+                                <Slider Minimum="0.45" Maximum="1.0" Value="{Binding Transparency}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,8,8">
-                                <TextBlock Text="{Binding EditableProfile.IslandOffsetX, StringFormat=Horizontal Offset: {0:0}px}" FontSize="12" />
-                                <Slider Minimum="-500" Maximum="500" Value="{Binding EditableProfile.IslandOffsetX}" />
+                                <TextBlock Text="{Binding OffsetX, StringFormat=Horizontal Offset: {0:0}px}" FontSize="12" />
+                                <Slider Minimum="-500" Maximum="500" Value="{Binding OffsetX}" />
                             </StackPanel>
                             <StackPanel Margin="0,0,0,8">
-                                <TextBlock Text="{Binding EditableProfile.IslandOffsetY, StringFormat=Top Offset: {0:0}px}" FontSize="12" />
-                                <Slider Minimum="0" Maximum="120" Value="{Binding EditableProfile.IslandOffsetY}" />
+                                <TextBlock Text="{Binding OffsetY, StringFormat=Top Offset: {0:0}px}" FontSize="12" />
+                                <Slider Minimum="0" Maximum="120" Value="{Binding OffsetY}" />
                             </StackPanel>
                         </UniformGrid>
 
-                        <TextBlock Text="Monitor Index (0 = Primary)" FontSize="12" />
-                        <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.MonitorIndex}" Margin="0,2,0,8" />
+                        <UniformGrid Columns="2" Margin="0,0,0,4">
+                            <StackPanel Margin="0,0,8,0">
+                                <TextBlock Text="Monitor Index (0 = Primary)" FontSize="12" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding MonitorIndex, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,4" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Target Monitor" FontSize="12" />
+                                <ComboBox ItemsSource="{Binding Monitors}" SelectedItem="{Binding SelectedMonitor}" DisplayMemberPath="DisplayLabel" Margin="0,2,0,4" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="{Binding MonitorWarning}" FontSize="11" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,0,6"
+                                   Visibility="{Binding MonitorWarning, Converter={StaticResource NullOrEmptyToVis}}" />
 
                         <WrapPanel>
-                            <CheckBox Content="Mascot Eyes ON" IsChecked="{Binding EditableProfile.EyesEnabled}" Margin="0,0,12,6" />
-                            <CheckBox Content="Always On Top" IsChecked="{Binding EditableProfile.AlwaysOnTop}" Margin="0,0,12,6" />
-                            <CheckBox Content="Expand on Hover" IsChecked="{Binding EditableProfile.ExpandOnHover}" Margin="0,0,12,6" />
-                            <CheckBox Content="Auto-Collapse" IsChecked="{Binding EditableProfile.AutoCollapse}" Margin="0,0,12,6" />
+                            <CheckBox Content="Mascot Eyes ON" IsChecked="{Binding EyesEnabled}" Margin="0,0,12,6" />
+                            <CheckBox Content="Always On Top" IsChecked="{Binding AlwaysOnTop}" Margin="0,0,12,6" />
+                            <CheckBox Content="Expand on Hover" IsChecked="{Binding ExpandOnHover}" Margin="0,0,12,6" />
+                            <CheckBox Content="Auto-Collapse" IsChecked="{Binding AutoCollapse}" Margin="0,0,12,6" />
                         </WrapPanel>
 
                         <TextBlock Text="Compact Island Widgets" FontWeight="SemiBold" Margin="0,8,0,6" />
@@ -87,11 +103,13 @@
                         <UniformGrid Columns="2" Margin="0,0,0,8">
                             <StackPanel Margin="0,0,8,0">
                                 <TextBlock Text="Theme Mode" FontSize="12" />
-                                <ComboBox ItemsSource="{Binding ThemeModes}" SelectedItem="{Binding EditableProfile.ThemeMode}" />
+                                <ComboBox ItemsSource="{Binding ThemeModes}" SelectedItem="{Binding ThemeMode}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock Text="Accent Colour (Hex)" FontSize="12" />
-                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding EditableProfile.AccentColorHex, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding AccentColorHex, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="{Binding AccentColorError}" FontSize="11" Foreground="{DynamicResource ErrorBrush}" Margin="0,2,0,0"
+                                           Visibility="{Binding AccentColorError, Converter={StaticResource NullOrEmptyToVis}}" />
                             </StackPanel>
                         </UniformGrid>
 
