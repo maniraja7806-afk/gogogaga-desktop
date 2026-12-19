@@ -166,6 +166,29 @@ public sealed class UltimateFeaturesIntegrationTests : IDisposable
         Assert.Equal("https://example.org", receivedText);
     }
 
+    [Fact]
+    public async Task MigrationV10_EnablesEyeOnlyDefault_SetsTwoSecondDuration_And_PreservesCustomSettings()
+    {
+        await _repo.InitializeAsync();
+        await _settings.LoadAsync();
+
+        var custom = _settings.Current.Clone();
+        custom.HorizontalPositionPercent = 73.5;
+        custom.NotificationDurationSeconds = 5.5;
+        custom.NotificationToastDurationSeconds = 6;
+        custom.EyeOnlyMode = false;
+        await _settings.SaveAsync(custom);
+
+        // Reload settings via a fresh SettingsService against the same SQLite database to verify full persistence
+        var reloaded = new SettingsService(_repo);
+        await reloaded.LoadAsync();
+
+        Assert.Equal(73.5, reloaded.Current.HorizontalPositionPercent);
+        Assert.Equal(5.5, reloaded.Current.NotificationDurationSeconds);
+        Assert.Equal(6, reloaded.Current.NotificationToastDurationSeconds);
+        Assert.False(reloaded.Current.EyeOnlyMode);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

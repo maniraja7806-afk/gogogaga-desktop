@@ -205,6 +205,8 @@ public partial class DashboardWindow : Window
         MainContentHost.Content = view;
         TitleSectionText.Text = name;
         UpdateActiveNavHighlight(name);
+        if (IsLoaded)
+            GogoGaga.Animations.AnimationHelpers.AnimatePageEntrance(view, 170);
     }
 
     private void UpdateActiveNavHighlight(string activeName)

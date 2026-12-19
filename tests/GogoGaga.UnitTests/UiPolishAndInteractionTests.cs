@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using GogoGaga.Animations;
 using GogoGaga.Core.Events;
 using GogoGaga.Core.Interfaces;
+using GogoGaga.Core.Notifications;
 using GogoGaga.Data.Repositories;
 using GogoGaga.Data.Seed;
 using GogoGaga.Data.Services;
@@ -17,6 +18,7 @@ using GogoGaga.Domain.Models;
 using GogoGaga.Modules.Services;
 using GogoGaga.Modules.ViewModels;
 using GogoGaga.Windows.Interop;
+using GogoGaga.UI.Behaviors;
 using GogoGaga.UI.Controls;
 using GogoGaga.UI.Converters;
 using GogoGaga.UI.Theming;
@@ -942,13 +944,33 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             islandType.GetMethod("SyncMascotPresets", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, null);
             Assert.Equal(EyeStyle.Vayli, compactMascot.EyePreset.Style);
 
-            // Verify live activities (music playing, temp notification) never alter compact fixed dimensions
+            // Verify Exclusive Eye-Only Mode hides clock/music/battery/widgets even when music plays,
+            // and temporary notifications overlay smoothly without resizing fixed 224x55 compact notch
             var musicVm = (MusicPlayerViewModel)ResolveForTest(typeof(MusicPlayerViewModel));
             musicVm.TrackTitle = "Very Long Song Title That Must Be Truncated Inside Compact Notch";
             musicVm.IsPlaying = true;
             refreshMethod.Invoke(islandWin, null);
             Assert.Equal(expectedCompactWinW, islandWin.Width);
             Assert.Equal(expectedCompactWinH, islandWin.Height);
+            Assert.Equal(Visibility.Visible, compactMascot.Visibility);
+            Assert.Equal(Visibility.Collapsed, ((FrameworkElement)islandWin.FindName("CompactCenterPanel")).Visibility);
+            Assert.Equal(Visibility.Collapsed, ((FrameworkElement)islandWin.FindName("CompactRightGroup")).Visibility);
+            Assert.Equal(Visibility.Collapsed, ((FrameworkElement)islandWin.FindName("NotificationDot")).Visibility);
+
+            var showBannerMethod = islandType.GetMethod("ShowTemporaryBanner", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            showBannerMethod.Invoke(islandWin, new object[] { "Build Succeeded", NotificationCategory.System });
+            var tempNotifHost = (FrameworkElement)islandWin.FindName("CompactTempNotifHost");
+            var tempNotifText = (TextBlock)islandWin.FindName("CompactQueueNotifText");
+            Assert.Equal(Visibility.Visible, tempNotifHost.Visibility);
+            Assert.Equal("Build Succeeded", tempNotifText.Text);
+            Assert.Equal(expectedCompactWinW, islandWin.Width);
+            Assert.Equal(expectedCompactWinH, islandWin.Height);
+
+            var queueField = islandType.GetField("_notificationQueue", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var notifQueue = (SmartNotchNotificationQueue)queueField.GetValue(islandWin)!;
+            notifQueue.Clear();
+            Assert.False(notifQueue.IsShowingNotification);
+
             musicVm.IsPlaying = false;
             refreshMethod.Invoke(islandWin, null);
 
@@ -1014,6 +1036,89 @@ public sealed class UiPolishAndInteractionTests : IDisposable
 
             islandWin.Close();
         });
+    }
+
+    [Fact]
+    public void SmoothScrollBehavior_StepExponentialInertia_ConvergesSmoothlyAndSettlesCleanly()
+    {
+        double current = 0.0;
+        double target = 240.0;
+
+        // 120 Hz step (~8.33ms) should progress monotonically without overshoot
+        double afterOne120HzFrame = SmoothScrollBehavior.StepExponentialInertia(current, target, 1.0 / 120.0);
+        Assert.InRange(afterOne120HzFrame, 1.0, target);
+
+        // Simulate 90 frames (0.75s) at 120 Hz; damped inertia must converge completely to exact target
+        for (int i = 0; i < 90; i++)
+        {
+            current = SmoothScrollBehavior.StepExponentialInertia(current, target, 1.0 / 120.0);
+        }
+
+        Assert.Equal(target, current);
+    }
+
+    [Fact]
+    public void SmartNotchNotificationQueue_QueuesFifo_Deduplicates_And_RestoresEyesOnEmpty()
+    {
+        var now = new DateTimeOffset(2026, 12, 19, 10, 0, 0, TimeSpan.Zero);
+        var queue = new SmartNotchNotificationQueue(() => now);
+        var activated = new List<(string Text, bool ReplacedPrevious)>();
+        int restoreCount = 0;
+
+        queue.NotificationActivated += (_, args) => activated.Add((args.Item.Text, args.ReplacedPrevious));
+        queue.RestoreEyesRequested += (_, _) => restoreCount++;
+
+        // Enqueue first alert (default 2s) and back-to-back duplicate (deduplicated) + two distinct queued items
+        queue.Enqueue("Clipboard Copied", NotificationCategory.Clipboard, 2.0);
+        queue.Enqueue("Clipboard Copied", NotificationCategory.Clipboard, 2.0);
+        queue.Enqueue("Track Playing", NotificationCategory.Music, 2.0);
+        queue.Enqueue("Low Battery 15%", NotificationCategory.Battery, 2.5);
+
+        Assert.Single(activated);
+        Assert.Equal(("Clipboard Copied", false), activated[0]);
+        Assert.Equal(2, queue.PendingCount);
+        Assert.Equal(0, restoreCount);
+
+        // At 1.5s, first notification should remain visible without prematurely dropping
+        now = now.AddSeconds(1.5);
+        queue.Tick();
+        Assert.Single(activated);
+        Assert.Equal(0, restoreCount);
+
+        // At 2.1s, second queued item activates seamlessly (ReplacedPrevious = true) without flashing eyes
+        now = now.AddSeconds(0.6);
+        queue.Tick();
+        Assert.Equal(2, activated.Count);
+        Assert.Equal(("Track Playing", true), activated[1]);
+        Assert.Equal(0, restoreCount);
+
+        // At +2.1s (total 4.2s), third item activates seamlessly
+        now = now.AddSeconds(2.1);
+        queue.Tick();
+        Assert.Equal(3, activated.Count);
+        Assert.Equal(("Low Battery 15%", true), activated[2]);
+        Assert.Equal(0, restoreCount);
+
+        // After third item's 2.5s expires and queue is empty, eyes restore automatically
+        now = now.AddSeconds(2.6);
+        queue.Tick();
+        Assert.Equal(1, restoreCount);
+        Assert.False(queue.IsShowingNotification);
+    }
+
+    [Fact]
+    public void CustomizationProfile_And_BuiltInDefault_UseEyeOnlyModeAndTwoSecondDuration()
+    {
+        var profile = new CustomizationProfile();
+        Assert.True(profile.EyeOnlyMode);
+        Assert.Equal(2.0, profile.NotificationDurationSeconds);
+        Assert.Equal(2, profile.NotificationToastDurationSeconds);
+
+        var builtInDefault = BuiltInDefaults.GetDefaultPersonalizationProfiles().First(p => p.Id == "default");
+        Assert.True(builtInDefault.EyeOnlyMode);
+        Assert.Equal(NotchRestingLayout.EyesOnly, builtInDefault.RestingLayout);
+        Assert.Equal(2.0, builtInDefault.NotificationDurationSeconds);
+        Assert.Equal(2, builtInDefault.NotificationToastDurationSeconds);
     }
 
     private static double ComputeContrastRatio(Color fg, Color bg)

@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using GogoGaga.Animations;
 using GogoGaga.Core.Events;
 using GogoGaga.Core.Interfaces;
+using GogoGaga.Core.Notifications;
 using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
 using GogoGaga.FileTransfer.Services;
@@ -52,6 +53,7 @@ public partial class IslandWindow : Window
 
     private readonly FloatingIslandInteractionController _interaction = new();
     private readonly FloatingIslandAnimationController _animation = new();
+    private readonly SmartNotchNotificationQueue _notificationQueue = new();
 
     private readonly DispatcherTimer _hudRefreshTimer;
     private readonly DispatcherTimer _collapseDelayTimer;
@@ -173,13 +175,11 @@ public partial class IslandWindow : Window
             }
         };
 
-        _notifBannerTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.2) };
-        _notifBannerTimer.Tick += (_, _) =>
-        {
-            _notifBannerTimer.Stop();
-            _isTempNotificationActive = false;
-            RefreshHud();
-        };
+        _notificationQueue.NotificationActivated += (_, args) => OnQueueNotificationActivated(args.Item, args.ReplacedPrevious);
+        _notificationQueue.RestoreEyesRequested += (_, _) => OnQueueRestoreEyesRequested();
+
+        _notifBannerTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(80) };
+        _notifBannerTimer.Tick += (_, _) => _notificationQueue.Tick();
 
         _hoverOpenTimer = new DispatcherTimer();
         _hoverOpenTimer.Tick += (_, _) =>
@@ -216,15 +216,17 @@ public partial class IslandWindow : Window
         {
             _hasUnreadNotification = true;
             _lastNotifCategory = rec.Category;
-            NotificationDot.Visibility = Visibility.Visible;
+            NotificationDot.Visibility = IsExclusiveEyeOnlyLayout(_settings.Current)
+                ? Visibility.Collapsed
+                : Visibility.Visible;
             string banner = rec.Category == NotificationCategory.Clipboard && !string.IsNullOrWhiteSpace(rec.Message)
                 ? $"{rec.Title}: {rec.Message}"
                 : rec.Title;
-            ShowTemporaryBanner(banner);
+            ShowTemporaryBanner(banner, rec.Category);
         });
         _sysMonitorVm.LiveSystemAlert += (_, alertText) => Dispatcher.InvokeAsync(() =>
         {
-            ShowTemporaryBanner(alertText);
+            ShowTemporaryBanner(alertText, NotificationCategory.Performance);
         });
 
         _optimizer.OptimizationUpdated += (_, _) => Dispatcher.InvokeAsync(() =>
@@ -272,6 +274,12 @@ public partial class IslandWindow : Window
         Unloaded += (_, _) => DetachRenderingLoop();
         Closing += (_, _) =>
         {
+            _notifBannerTimer.Stop();
+            _hudRefreshTimer.Stop();
+            _collapseDelayTimer.Stop();
+            _hoverOpenTimer.Stop();
+            _holdActionTimer.Stop();
+            _notificationQueue.Clear();
             PersistCurrentPlacementImmediately();
             DetachRenderingLoop();
         };
@@ -343,15 +351,179 @@ public partial class IslandWindow : Window
         SetExpanded(!_isExpanded);
     }
 
-    private void ShowTemporaryBanner(string text)
+    private void ShowTemporaryBanner(string text, NotificationCategory category = NotificationCategory.System)
     {
-        _tempNotificationText = text;
+        var p = _settings.Current;
+        if (!p.IntegrationNotificationsEnabled && category != NotificationCategory.System && category != NotificationCategory.Performance)
+        {
+            return;
+        }
+
+        double durationSec = GetConfiguredNotificationDurationSeconds(p);
+        _notificationQueue.Enqueue(text, category, durationSec);
+        if (!_notifBannerTimer.IsEnabled)
+        {
+            _notifBannerTimer.Start();
+        }
+    }
+
+    private static double GetConfiguredNotificationDurationSeconds(CustomizationProfile p)
+    {
+        if (p.NotificationDurationSeconds >= 0.5)
+        {
+            return Math.Clamp(p.NotificationDurationSeconds, 0.5, 15.0);
+        }
+
+        return Math.Clamp(p.NotificationToastDurationSeconds > 0 ? p.NotificationToastDurationSeconds : 2.0, 0.5, 15.0);
+    }
+
+    private void OnQueueNotificationActivated(NotchNotificationItem item, bool replacedPrevious)
+    {
+        _tempNotificationText = item.Text;
+        _lastNotifCategory = item.Category;
         _isTempNotificationActive = true;
-        _notifBannerTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(_settings.Current.NotificationToastDurationSeconds, 2, 15));
-        _notifBannerTimer.Stop();
-        _notifBannerTimer.Start();
+
+        CompactQueueNotifText.Text = item.Text;
+        NotifCategoryDot.Fill = ResolveNotificationAccentBrush(item.Category);
+
+        if (!_isExpanded && _settings.Current.VisibilityMode != NotchVisibilityMode.Minimal)
+        {
+            AnimateCompactNotificationEnter(replacedPrevious);
+        }
+
         RefreshHud();
     }
+
+    private void OnQueueRestoreEyesRequested()
+    {
+        _notifBannerTimer.Stop();
+        _isTempNotificationActive = false;
+        _tempNotificationText = string.Empty;
+
+        if (!_isExpanded && _settings.Current.VisibilityMode != NotchVisibilityMode.Minimal)
+        {
+            AnimateCompactNotificationExitToEyes();
+        }
+        else
+        {
+            ResetMascotAndNotificationOverlayImmediate();
+        }
+
+        RefreshHud();
+    }
+
+    private void AnimateCompactNotificationEnter(bool replacedPrevious)
+    {
+        bool reduced = _settings.Current.ReducedMotion;
+        int outMs = reduced ? 1 : 150;
+        int inMs = reduced ? 1 : 210;
+
+        CompactTempNotifHost.Visibility = Visibility.Visible;
+
+        if (!replacedPrevious)
+        {
+            // Smoothly dim & tuck the eyes / compact widgets out of the way
+            AnimationHelpers.AnimateProperty(CompactMascot, OpacityProperty, 0.0, outMs);
+            AnimationHelpers.AnimateProperty(CompactMascotScale, ScaleTransform.ScaleXProperty, 0.88, outMs);
+            AnimationHelpers.AnimateProperty(CompactMascotScale, ScaleTransform.ScaleYProperty, 0.88, outMs);
+            AnimationHelpers.AnimateProperty(CompactMascotTranslate, TranslateTransform.YProperty, -4.0, outMs);
+
+            if (!IsExclusiveEyeOnlyLayout(_settings.Current))
+            {
+                AnimationHelpers.AnimateProperty(CompactCenterPanel, OpacityProperty, 0.0, outMs);
+                AnimationHelpers.AnimateProperty(CompactRightGroup, OpacityProperty, 0.0, outMs);
+            }
+
+            NotifHostTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            NotifHostTranslate.Y = reduced ? 0.0 : 8.0;
+            NotifHostScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            NotifHostScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            NotifHostScale.ScaleX = reduced ? 1.0 : 0.94;
+            NotifHostScale.ScaleY = reduced ? 1.0 : 0.94;
+            CompactTempNotifHost.BeginAnimation(OpacityProperty, null);
+            CompactTempNotifHost.Opacity = reduced ? 1.0 : 0.0;
+        }
+        else
+        {
+            // Smooth queued notification swap without flickering eyes back in between
+            NotifHostTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            NotifHostTranslate.Y = reduced ? 0.0 : 6.0;
+            CompactTempNotifHost.BeginAnimation(OpacityProperty, null);
+            CompactTempNotifHost.Opacity = reduced ? 1.0 : 0.35;
+        }
+
+        AnimationHelpers.AnimateProperty(CompactTempNotifHost, OpacityProperty, 1.0, inMs);
+        AnimationHelpers.AnimateProperty(NotifHostTranslate, TranslateTransform.YProperty, 0.0, inMs);
+        AnimationHelpers.AnimateProperty(NotifHostScale, ScaleTransform.ScaleXProperty, 1.0, inMs);
+        AnimationHelpers.AnimateProperty(NotifHostScale, ScaleTransform.ScaleYProperty, 1.0, inMs);
+    }
+
+    private void AnimateCompactNotificationExitToEyes()
+    {
+        bool reduced = _settings.Current.ReducedMotion;
+        int outMs = reduced ? 1 : 170;
+        int inMs = reduced ? 1 : 220;
+
+        var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(0.0, TimeSpan.FromMilliseconds(outMs))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase
+            {
+                EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+            }
+        };
+        fadeOut.Completed += (_, _) =>
+        {
+            if (!_isTempNotificationActive)
+            {
+                CompactTempNotifHost.Visibility = Visibility.Collapsed;
+            }
+        };
+        CompactTempNotifHost.BeginAnimation(OpacityProperty, fadeOut);
+        AnimationHelpers.AnimateProperty(NotifHostTranslate, TranslateTransform.YProperty, -6.0, outMs);
+        AnimationHelpers.AnimateProperty(NotifHostScale, ScaleTransform.ScaleXProperty, 0.94, outMs);
+        AnimationHelpers.AnimateProperty(NotifHostScale, ScaleTransform.ScaleYProperty, 0.94, outMs);
+
+        AnimationHelpers.AnimateProperty(CompactMascot, OpacityProperty, 1.0, inMs);
+        AnimationHelpers.AnimateProperty(CompactMascotScale, ScaleTransform.ScaleXProperty, 1.0, inMs);
+        AnimationHelpers.AnimateProperty(CompactMascotScale, ScaleTransform.ScaleYProperty, 1.0, inMs);
+        AnimationHelpers.AnimateProperty(CompactMascotTranslate, TranslateTransform.YProperty, 0.0, inMs);
+
+        if (!IsExclusiveEyeOnlyLayout(_settings.Current))
+        {
+            AnimationHelpers.AnimateProperty(CompactCenterPanel, OpacityProperty, 1.0, inMs);
+            AnimationHelpers.AnimateProperty(CompactRightGroup, OpacityProperty, 1.0, inMs);
+        }
+    }
+
+    private void ResetMascotAndNotificationOverlayImmediate()
+    {
+        CompactTempNotifHost.BeginAnimation(OpacityProperty, null);
+        CompactTempNotifHost.Opacity = 0.0;
+        CompactTempNotifHost.Visibility = Visibility.Collapsed;
+
+        CompactMascot.BeginAnimation(OpacityProperty, null);
+        CompactMascot.Opacity = 1.0;
+        CompactMascotScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        CompactMascotScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        CompactMascotScale.ScaleX = 1.0;
+        CompactMascotScale.ScaleY = 1.0;
+        CompactMascotTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+        CompactMascotTranslate.Y = 0.0;
+
+        CompactCenterPanel.BeginAnimation(OpacityProperty, null);
+        CompactCenterPanel.Opacity = 1.0;
+        CompactRightGroup.BeginAnimation(OpacityProperty, null);
+        CompactRightGroup.Opacity = 1.0;
+    }
+
+    private static SolidColorBrush ResolveNotificationAccentBrush(NotificationCategory category) => category switch
+    {
+        NotificationCategory.Music => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x34, 0xD3, 0x99)),
+        NotificationCategory.Clipboard => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x38, 0xBD, 0xF8)),
+        NotificationCategory.FileTransfer or NotificationCategory.Download => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA8, 0x55, 0xF7)),
+        NotificationCategory.Performance or NotificationCategory.Battery => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B)),
+        _ => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x85, 0x85, 0xFF))
+    };
 
     private void SyncMascotPresets()
     {
@@ -371,6 +543,11 @@ public partial class IslandWindow : Window
     private bool HasActiveLiveActivity()
     {
         var p = _settings.Current;
+        if (IsExclusiveEyeOnlyLayout(p))
+        {
+            return p.IntegrationNotificationsEnabled && _isTempNotificationActive;
+        }
+
         return (p.IntegrationMusicEnabled && _musicVm.IsPlaying)
             || (p.IntegrationTimerEnabled && _timerVm.IsRunning)
             || (p.IntegrationFileTransferEnabled && _dropServer.IsRunning)
@@ -378,12 +555,17 @@ public partial class IslandWindow : Window
             || (p.IntegrationNotificationsEnabled && _isTempNotificationActive);
     }
 
+    private static bool IsExclusiveEyeOnlyLayout(CustomizationProfile p)
+        => p.EyeOnlyMode
+        && p.EyesEnabled
+        && p.NotchStyle != NotchVisualStyle.Line;
+
     private bool IsEyesOnlyCollapsedMode(CustomizationProfile p)
         => !_isExpanded
         && p.EyesEnabled
-        && p.RestingLayout == NotchRestingLayout.EyesOnly
-        && !HasActiveLiveActivity()
-        && p.VisibilityMode != NotchVisibilityMode.Minimal;
+        && p.NotchStyle != NotchVisualStyle.Line
+        && p.VisibilityMode != NotchVisibilityMode.Minimal
+        && (p.EyeOnlyMode || (p.RestingLayout == NotchRestingLayout.EyesOnly && !HasActiveLiveActivity()));
 
     private int ResolveTargetMonitorIndex(CustomizationProfile p, IReadOnlyList<MonitorDescriptor> monitors)
     {
@@ -587,6 +769,11 @@ public partial class IslandWindow : Window
             CompactLeftTimeText.Visibility = Visibility.Collapsed;
             CompactCenterPanel.Visibility = Visibility.Collapsed;
             CompactRightGroup.Visibility = Visibility.Collapsed;
+            NotificationDot.Visibility = Visibility.Collapsed;
+            if (!_isTempNotificationActive && CompactTempNotifHost.Visibility != Visibility.Visible)
+            {
+                CompactMascot.Opacity = 1.0;
+            }
             return;
         }
 
@@ -594,6 +781,12 @@ public partial class IslandWindow : Window
         CompactLeftGroup.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
         CompactCenterPanel.Visibility = Visibility.Visible;
         CompactRightGroup.Visibility = Visibility.Visible;
+        if (!_isTempNotificationActive && CompactTempNotifHost.Visibility != Visibility.Visible)
+        {
+            CompactMascot.Opacity = 1.0;
+            CompactCenterPanel.Opacity = 1.0;
+            CompactRightGroup.Opacity = 1.0;
+        }
 
         bool hasLive = HasActiveLiveActivity();
         if (hasLive)
@@ -680,7 +873,15 @@ public partial class IslandWindow : Window
             NotificationDot.Visibility = Visibility.Collapsed;
         }
 
-        if (expand) RefreshHud();
+        if (expand)
+        {
+            ResetMascotAndNotificationOverlayImmediate();
+            RefreshHud();
+        }
+        else if (!_isTempNotificationActive)
+        {
+            ResetMascotAndNotificationOverlayImmediate();
+        }
         ApplyProfileLayout(_settings.Current, animate: true);
     }
 
@@ -972,7 +1173,10 @@ public partial class IslandWindow : Window
             CompactRecPill.Visibility = Visibility.Collapsed;
         }
 
-        if (p.IntegrationNotificationsEnabled && _isTempNotificationActive && !string.IsNullOrWhiteSpace(_tempNotificationText))
+        if (p.IntegrationNotificationsEnabled
+            && _isTempNotificationActive
+            && !string.IsNullOrWhiteSpace(_tempNotificationText)
+            && CompactTempNotifHost.Visibility != Visibility.Visible)
         {
             CompactNotifText.Text = _tempNotificationText;
             CompactNotifPill.Visibility = Visibility.Visible;
@@ -1193,6 +1397,7 @@ public partial class IslandWindow : Window
         _collapseDelayTimer.Stop();
         CtxExpandCollapseItem.Header = _isExpanded ? "Collapse Island" : "Expand Island";
         CtxPinItem.IsChecked = _isPinned;
+        CtxEyeOnlyModeItem.IsChecked = _settings.Current.EyeOnlyMode;
         CtxToggleEyesItem.IsChecked = _settings.Current.EyesEnabled;
         CtxToggleEdgeLightItem.IsChecked = _settings.Current.EdgeLightEnabled;
     }
@@ -1213,6 +1418,17 @@ public partial class IslandWindow : Window
     private void OnCtxToggleExpandClick(object sender, RoutedEventArgs e)
         => SetExpanded(!_isExpanded);
 
+    private void OnCtxToggleEyeOnlyModeClick(object sender, RoutedEventArgs e)
+    {
+        var prof = _settings.Current.Clone();
+        prof.EyeOnlyMode = !prof.EyeOnlyMode;
+        if (prof.EyeOnlyMode)
+        {
+            prof.EyesEnabled = true;
+        }
+        _ = _settings.SaveAsync(prof);
+    }
+
     private void OnCtxToggleEyesClick(object sender, RoutedEventArgs e)
     {
         var prof = _settings.Current.Clone();
@@ -1231,7 +1447,7 @@ public partial class IslandWindow : Window
     {
         if (!_settings.Current.GestureVolumeScrollEnabled) return;
         int newVol = _gestures.AdjustVolumeByScroll(e.Delta);
-        ShowTemporaryBanner($"Volume {newVol}%");
+        ShowTemporaryBanner($"Volume {newVol}%", NotificationCategory.System);
         e.Handled = true;
     }
 

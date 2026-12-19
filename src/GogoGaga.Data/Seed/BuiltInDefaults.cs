@@ -214,7 +214,8 @@ public static class BuiltInDefaults
             Id = "default", Name = "Default", ThemeMode = AppThemeMode.Dark, AccentColorHex = "#8585FF",
             CompactNotchMode = CompactNotchMode.HorizontalStatus,
             NotchShape = NotchShapePreset.Default, NotchStyle = NotchVisualStyle.Notch, VisibilityMode = NotchVisibilityMode.Always,
-            RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-vayli",
+            RestingLayout = NotchRestingLayout.EyesOnly, EyePresetId = "builtin-vayli", EyeOnlyMode = true,
+            NotificationToastDurationSeconds = 2, NotificationDurationSeconds = 2.0,
             IslandOffsetY = 0, IslandExpandedWidth = 760, IslandExpandedHeight = 384
         },
         new()

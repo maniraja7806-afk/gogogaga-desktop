@@ -77,6 +77,27 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
             child.SetResourceReference(BorderBrushProperty, active ? "AccentBrush" : "GlassBorderBrush");
             child.SetResourceReference(BackgroundProperty, active ? "AccentSoftBrush" : "SurfaceAltBrush");
         }
+
+        if (IsLoaded)
+        {
+            var visiblePanel = category switch
+            {
+                "Appearance" => PanelAppearance,
+                "Floating Notch" => PanelFloatingNotch,
+                "Mascot & Eyes" => PanelMascotAndEyes,
+                "Music & Media" => PanelMusicAndMedia,
+                "Clipboard" => PanelClipboard,
+                "Notifications" => PanelNotifications,
+                "System Monitor" => PanelSystemMonitor,
+                "Screen Time" => PanelScreenTime,
+                "Modules" => PanelModules,
+                "Animations" => PanelAnimations,
+                "Edge Light" => PanelEdgeLight,
+                "Privacy" => PanelPrivacy,
+                _ => PanelAbout
+            };
+            GogoGaga.Animations.AnimationHelpers.AnimatePageEntrance(visiblePanel, 165);
+        }
     }
 
     private void OnFieldChanged(object sender, RoutedEventArgs e)

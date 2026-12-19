@@ -133,6 +133,7 @@
                     <MenuItem Header="Mascot &amp; Eye Studio" Click="OnQuickToolClick" Tag="Mascot Studio" />
                     <MenuItem Header="Settings" Click="OnQuickToolClick" Tag="Settings" />
                     <Separator />
+                    <MenuItem x:Name="CtxEyeOnlyModeItem" Header="Eye-Only Notch Mode" IsCheckable="True" Click="OnCtxToggleEyeOnlyModeClick" />
                     <MenuItem x:Name="CtxToggleEyesItem" Header="Mascot Eyes ON" IsCheckable="True" Click="OnCtxToggleEyesClick" />
                     <MenuItem x:Name="CtxToggleEdgeLightItem" Header="Edge Light ON" IsCheckable="True" Click="OnCtxToggleEdgeLightClick" />
                 </ContextMenu>
@@ -178,8 +179,16 @@
                                                   Width="60" Height="32"
                                                   ScaleMultiplier="1.0"
                                                   ShowMascotBody="True"
+                                                  RenderTransformOrigin="0.5,0.5"
                                                   VerticalAlignment="Center"
-                                                  HorizontalAlignment="Center" />
+                                                  HorizontalAlignment="Center">
+                            <mascot:GogoMascotControl.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="CompactMascotScale" ScaleX="1" ScaleY="1" />
+                                    <TranslateTransform x:Name="CompactMascotTranslate" X="0" Y="0" />
+                                </TransformGroup>
+                            </mascot:GogoMascotControl.RenderTransform>
+                        </mascot:GogoMascotControl>
                     </StackPanel>
 
                     <!-- Compact Status & Contextual Live Activity Slot (strictly truncated inside 196px) -->
@@ -219,6 +228,43 @@
                         <TextBlock x:Name="CompactRightBatteryText" Text="100%" FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" />
                         <Ellipse x:Name="NotificationDot" Width="5" Height="5" Fill="#8585FF" Visibility="Collapsed" VerticalAlignment="Center" />
                     </StackPanel>
+
+                    <!-- Smart Temporary Queued Notification Overlay (smooth cross-fade & slide without resizing the 196x38 notch) -->
+                    <Grid x:Name="CompactTempNotifHost"
+                          Grid.Column="0" Grid.ColumnSpan="3"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          Visibility="Collapsed"
+                          Opacity="0"
+                          Panel.ZIndex="8"
+                          RenderTransformOrigin="0.5,0.5"
+                          Cursor="Hand"
+                          MouseLeftButtonDown="OnNotifPillClick">
+                        <Grid.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="NotifHostScale" ScaleX="0.94" ScaleY="0.94" />
+                                <TranslateTransform x:Name="NotifHostTranslate" X="0" Y="8" />
+                            </TransformGroup>
+                        </Grid.RenderTransform>
+                        <Border Background="#EB141B29"
+                                BorderBrush="#408585FF"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="10,4"
+                                MaxWidth="172">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="NotifCategoryDot" Width="6" Height="6" Fill="#8585FF" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CompactQueueNotifText"
+                                           Text="Notification"
+                                           Foreground="#F5F7FC"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           MaxWidth="138"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </Grid>
 
                 <!-- MINIMALIST EXPANDED COMMAND CENTRE VIEW (Section 4) -->

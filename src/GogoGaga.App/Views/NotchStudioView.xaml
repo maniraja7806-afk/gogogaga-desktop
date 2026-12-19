@@ -24,6 +24,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <CheckBox Content="Eye-Only Mode" IsChecked="{Binding Draft.EyeOnlyMode}" Click="OnToggleOrFieldChanged" Margin="0,0,12,0" />
                     <CheckBox Content="Show Notch" IsChecked="{Binding Draft.ShowNotch}" Click="OnToggleOrFieldChanged" Margin="0,0,12,0" />
                     <Button Content="Reset Default" Style="{StaticResource GhostButtonStyle}" Command="{Binding ResetDefaultsCommand}" Margin="0,0,6,0" />
                     <Button Content="Cancel" Style="{StaticResource GhostButtonStyle}" Command="{Binding CancelChangesCommand}" Margin="0,0,6,0" />

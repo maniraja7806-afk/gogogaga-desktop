@@ -32,4 +32,35 @@ public static class AnimationHelpers
             animatable.BeginAnimation(property, anim, HandoffBehavior.SnapshotAndReplace);
         }
     }
+
+    public static void AnimatePageEntrance(UIElement? element, int durationMs = 175)
+    {
+        if (element == null) return;
+        var translate = element.RenderTransform as System.Windows.Media.TranslateTransform;
+        if (translate == null)
+        {
+            translate = new System.Windows.Media.TranslateTransform();
+            element.RenderTransform = translate;
+        }
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        element.Opacity = 0.0;
+        translate.Y = 7.0;
+
+        element.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation
+        {
+            From = 0.0,
+            To = 1.0,
+            Duration = TimeSpan.FromMilliseconds(durationMs),
+            EasingFunction = ease
+        }, HandoffBehavior.SnapshotAndReplace);
+
+        translate.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new DoubleAnimation
+        {
+            From = 7.0,
+            To = 0.0,
+            Duration = TimeSpan.FromMilliseconds(durationMs),
+            EasingFunction = ease
+        }, HandoffBehavior.SnapshotAndReplace);
+    }
 }

@@ -192,7 +192,10 @@
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <CheckBox Content="Mascot Eyes ON" IsChecked="{Binding EyesEnabled}" Margin="0,0,0,12" />
+                                <CheckBox Content="Mascot Eyes ON" IsChecked="{Binding EyesEnabled}" Margin="0,0,0,8" />
+                                <CheckBox Content="Eye-Only Mode (Default — Hide clock, music &amp; widgets; temporary 2s notifications restore eyes)"
+                                          IsChecked="{Binding EyeOnlyMode}"
+                                          Margin="0,0,0,12" />
                                 <UniformGrid Columns="2" Margin="0,0,0,12">
                                     <StackPanel Margin="0,0,12,0">
                                         <TextBlock Text="Active Eye Style (14 Styles incl. Lumi)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
@@ -287,8 +290,9 @@
                                 </WrapPanel>
                                 <UniformGrid Columns="3" Margin="0,0,0,10">
                                     <StackPanel Margin="0,0,10,0">
-                                        <TextBlock Text="{Binding EditableProfile.NotificationToastDurationSeconds, StringFormat=Toast Duration: {0} s}" FontSize="12" />
-                                        <Slider Minimum="2" Maximum="15" Value="{Binding EditableProfile.NotificationToastDurationSeconds}" ValueChanged="OnSliderFieldChanged" />
+                                        <TextBlock Text="{Binding NotificationDurationSeconds, StringFormat=Notification Duration: {0:0.0} s}" FontSize="12" />
+                                        <Slider Minimum="1" Maximum="15" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                                Value="{Binding NotificationDurationSeconds}" />
                                     </StackPanel>
                                     <StackPanel Margin="0,0,10,0">
                                         <TextBlock Text="{Binding EditableProfile.QuietHoursStartHour, StringFormat=Quiet Start Hour: {0}:00}" FontSize="12" />
@@ -528,8 +532,8 @@
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="GogoGaga Desktop Companion — v2.8.0" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V9)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
+                                <TextBlock Text="GogoGaga Desktop Companion — v2.9.0" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V10)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
                                 <TextBlock Text="Privacy Commitment: Cursor tracking uses mouse screen coordinates only — never camera, webcam, keystrokes, or biometrics." FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <TextBlock Text="Repository: https://github.com/maniraja7806-afk/gogogaga-desktop" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 <TextBlock Text="License: MIT License • Copyright (c) 2026 maniraja7806-afk" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,12" />

@@ -415,6 +415,8 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     [ObservableProperty] private MonitorDescriptor? _selectedMonitor;
     [ObservableProperty] private bool _showNotch = true;
     [ObservableProperty] private bool _eyesEnabled = true;
+    [ObservableProperty] private bool _eyeOnlyMode = true;
+    [ObservableProperty] private double _notificationDurationSeconds = 2.0;
     [ObservableProperty] private bool _alwaysOnTop = true;
     [ObservableProperty] private bool _expandOnHover = true;
     [ObservableProperty] private bool _autoCollapse = true;
@@ -487,6 +489,10 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
 
             ShowNotch = EditableProfile.ShowNotch;
             EyesEnabled = EditableProfile.EyesEnabled;
+            EyeOnlyMode = EditableProfile.EyeOnlyMode;
+            NotificationDurationSeconds = EditableProfile.NotificationDurationSeconds >= 0.5
+                ? EditableProfile.NotificationDurationSeconds
+                : Math.Max(1.0, EditableProfile.NotificationToastDurationSeconds);
             AlwaysOnTop = EditableProfile.AlwaysOnTop;
             ExpandOnHover = EditableProfile.ExpandOnHover;
             AutoCollapse = EditableProfile.AutoCollapse;
@@ -619,6 +625,42 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         if (_suppressLivePreview) return;
         EditableProfile.EyesEnabled = value;
         TriggerLivePreview();
+    }
+
+    partial void OnEyeOnlyModeChanged(bool value)
+    {
+        if (_suppressLivePreview) return;
+        EditableProfile.EyeOnlyMode = value;
+        if (value && !EyesEnabled)
+        {
+            _suppressLivePreview = true;
+            EyesEnabled = true;
+            EditableProfile.EyesEnabled = true;
+            _suppressLivePreview = false;
+        }
+        TriggerLivePreview();
+        _ = PersistEyeAndNotificationSettingsAsync();
+    }
+
+    partial void OnNotificationDurationSecondsChanged(double value)
+    {
+        if (_suppressLivePreview) return;
+        double clamped = Math.Round(Math.Clamp(value, 1.0, 15.0), 1);
+        EditableProfile.NotificationDurationSeconds = clamped;
+        EditableProfile.NotificationToastDurationSeconds = Math.Max(1, (int)Math.Round(clamped));
+        TriggerLivePreview();
+        _ = PersistEyeAndNotificationSettingsAsync();
+    }
+
+    private async Task PersistEyeAndNotificationSettingsAsync()
+    {
+        try
+        {
+            await _islandSettings.SaveAsync(EditableProfile);
+            HasUnsavedChanges = false;
+            StatusMessage = "Settings saved automatically.";
+        }
+        catch { }
     }
 
     partial void OnAlwaysOnTopChanged(bool value)

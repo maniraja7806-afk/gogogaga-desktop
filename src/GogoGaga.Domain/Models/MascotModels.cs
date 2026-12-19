@@ -118,6 +118,7 @@ public sealed class CustomizationProfile
     public string MascotPresetId { get; set; } = "mascot-futuristic";
     public string EyePresetId { get; set; } = "builtin-vayli";
     public bool EyesEnabled { get; set; } = true;
+    public bool EyeOnlyMode { get; set; } = true;
     public string GlobalHotkey { get; set; } = "Ctrl+Alt+G";
     public string CommandPaletteHotkey { get; set; } = "Ctrl+Space";
     public bool StartWithWindows { get; set; } = false;
@@ -232,7 +233,8 @@ public sealed class CustomizationProfile
     public bool NotifyFileTransferEnabled { get; set; } = true;
     public bool NotifyProductivityEnabled { get; set; } = true;
     public bool NotifyDesktopBatteryEnabled { get; set; } = true;
-    public int NotificationToastDurationSeconds { get; set; } = 4;
+    public int NotificationToastDurationSeconds { get; set; } = 2;
+    public double NotificationDurationSeconds { get; set; } = 2.0;
     public bool QuietHoursEnabled { get; set; } = false;
     public int QuietHoursStartHour { get; set; } = 22;
     public int QuietHoursEndHour { get; set; } = 7;

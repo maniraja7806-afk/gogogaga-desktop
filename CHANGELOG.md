@@ -2,6 +2,13 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [2.9.0] - 2026-12-19
+
+### Added & Upgraded (Ultra-Smooth Scrolling, Exclusive Eye-Only Notch Mode & Smart Queued Notifications)
+- **Ultra-Smooth 60/120 Hz Scrolling & Transitions (`SmoothScrollBehavior` + `AnimationHelpers`)**: Attached frame-rate-independent damped exponential inertia scrolling synced to `CompositionTarget.Rendering` across all application `ScrollViewer`s (`MouseWheel` + precision touchpad panning, excluding text/dropdown popups) plus subtle fade/slide entrance transitions (`AnimatePageEntrance`) when switching Dashboard sections or Settings categories.
+- **Exclusive `Eye-Only` Notch Mode (Default ON)**: Added `CustomizationProfile.EyeOnlyMode` (default `true` and enabled via SQLite Schema Migration V10) so the resting `196 × 38` compact notch displays ONLY centered animated mascot eyes — hiding clock, battery, music, timer, weather, CPU, file drop, and notification dot widgets — controllable via **Settings → Mascot & Eyes**, **Notch Studio**, and the **Notch Context Menu**.
+- **Smart Temporary Notification Priority Queue (`SmartNotchNotificationQueue` + `IslandWindow`)**: Incoming notifications smoothly replace the animated eyes via fade/slide/scale animations inside `CompactTempNotifHost` (keeping the fixed `196 × 38` notch dimensions constant), stay visible for a customizable duration (**2.0 s default**, configurable **1.0–15.0 s** in **Settings → Notifications** and auto-saved), queue sequentially without overlapping or flickering, and automatically restore the selected animated eyes once the queue drains.
+
 ## [2.8.0] - 2026-12-19
 
 ### Fixed (Smooth Rounded Notch Corners & Instant 14-Style Eye Design Switching)
