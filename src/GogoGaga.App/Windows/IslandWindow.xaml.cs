@@ -176,8 +176,25 @@ public partial class IslandWindow : Window
 
         _animation.TransitionCompleted += (_, isExpandedNow) =>
         {
+            ExpandedView.Width = double.NaN;
+            ExpandedView.Height = double.NaN;
             if (!isExpandedNow)
             {
+                var p = _settings.Current;
+                bool isMin = p.VisibilityMode == NotchVisibilityMode.Minimal && !HasActiveLiveActivity();
+                bool eyes = IsEyesOnlyCollapsedMode(p);
+                double cw = isMin ? 110 : (p.NotchStyle == NotchVisualStyle.Line ? CustomizationProfile.FixedCompactWidth : (eyes ? CustomizationProfile.EyeModeCompactWidth : CustomizationProfile.FixedCompactWidth));
+                double ch = isMin ? 12 : (p.NotchStyle == NotchVisualStyle.Line ? 14 : (eyes ? CustomizationProfile.EyeModeCompactHeight : CustomizationProfile.FixedCompactHeight));
+                double shadowTop = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line ? 0.0 : 12.0;
+                var monitors = DesktopWindowHelper.GetMonitors();
+                var placement = _positioning.ResolvePlacement(p, monitors, cw, _activeFollowMonitorIndex, 14.0, shadowTop);
+                UnlockWindowBounds();
+                Width = cw + 28.0;
+                Height = ch + shadowTop + 14.0;
+                Left = placement.WindowLeftDip;
+                Top = placement.WindowTopDip;
+                _lastSettledCompactWindowW = Width;
+                _lastSettledCompactWindowH = Height;
                 LockCompactBounds();
             }
         };
@@ -709,8 +726,9 @@ public partial class IslandWindow : Window
         ExpandedMascot.Appearance = p.MascotAppearance;
 
         double visibleW = _isExpanded ? p.IslandExpandedWidth : compactW;
+        double visibleH = _isExpanded ? p.IslandExpandedHeight : compactH;
         double targetW = visibleW + 28;
-        double targetH = (_isExpanded ? p.IslandExpandedHeight : compactH) + shadowTopMargin + 14.0;
+        double targetH = visibleH + shadowTopMargin + 14.0;
         if (!_isExpanded)
         {
             _lastSettledCompactWindowW = targetW;
@@ -722,32 +740,66 @@ public partial class IslandWindow : Window
         double targetLeft = placement.WindowLeftDip;
         double targetTop = placement.WindowTopDip;
 
-        bool animatingWindowSize = animate && (_isExpanded || Math.Abs(Width - targetW) > 1.0 || Math.Abs(Height - targetH) > 1.0);
+        bool sizeDiffers = _isExpanded || Math.Abs(Width - targetW) > 1.0 || Math.Abs(Height - targetH) > 1.0 ||
+                           _animation.State is IslandTransitionState.Expanding or IslandTransitionState.Collapsing;
+        bool shouldAnimateMorph = animate && !p.ReducedMotion && sizeDiffers;
         UnlockWindowBounds();
 
-        if (animate)
+        if (shouldAnimateMorph)
         {
-            _animation.AnimateTransition(
+            // Keep ExpandedView inner layout fixed to target expanded size so cards never re-wrap/stretch during morph
+            ExpandedView.Width = Math.Max(200, p.IslandExpandedWidth - 32);
+            ExpandedView.Height = Math.Max(180, p.IslandExpandedHeight - 20);
+
+            var expandedPlacement = _positioning.ResolvePlacement(p, monitors, p.IslandExpandedWidth, _activeFollowMonitorIndex, 14.0, shadowTopMargin);
+            double canvasWinW = p.IslandExpandedWidth + 28.0;
+            double canvasWinH = p.IslandExpandedHeight + shadowTopMargin + 14.0;
+
+            double curShellW = IslandShell.ActualWidth > 4 ? IslandShell.ActualWidth : (Width > 28 ? Width - 28 : compactW);
+            double curShellH = IslandShell.ActualHeight > 4 ? IslandShell.ActualHeight : (Height > shadowTopMargin + 14 ? Height - shadowTopMargin - 14 : compactH);
+            double curShellScreenX = Left + 14.0 + IslandShellTranslate.X;
+
+            // Anchor transparent host Window cleanly to expanded bounds so HWND never flickers per-frame
+            Width = canvasWinW;
+            Height = canvasWinH;
+            Left = expandedPlacement.WindowLeftDip;
+            Top = expandedPlacement.WindowTopDip;
+
+            IslandShell.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+            IslandShell.VerticalAlignment = System.Windows.VerticalAlignment.Top;
+            IslandShell.Width = curShellW;
+            IslandShell.Height = curShellH;
+            IslandShellTranslate.X = curShellScreenX - expandedPlacement.VisibleLeftDip;
+            if (_isExpanded && ExpandedView.Visibility != Visibility.Visible)
+            {
+                ExpandedView.Opacity = 0.0;
+                ExpandedViewScale.ScaleX = 0.86;
+                ExpandedViewScale.ScaleY = 0.86;
+            }
+
+            double endTranslateX = placement.VisibleLeftDip - expandedPlacement.VisibleLeftDip;
+
+            _animation.AnimateShellMorph(
                 this,
                 AnimatedCornerRadiusProperty,
-                targetW,
-                targetH,
-                targetLeft,
-                targetTop,
+                IslandShell,
+                IslandShellTranslate,
+                visibleW,
+                visibleH,
+                endTranslateX,
                 targetCornerRadius,
                 CompactView,
                 ExpandedView,
                 MinimalBarView,
+                CompactViewScale,
+                ExpandedViewScale,
                 _isExpanded,
-                isMinimalCollapsed,
-                reducedMotion: p.ReducedMotion || !animatingWindowSize);
+                isMinimalCollapsed);
         }
-        else
+        else if (animate && p.ReducedMotion)
         {
-            // Keep smooth transition intact if currently mid-animation unless layout explicitly snaps
-            if (_animation.State is IslandTransitionState.Expanding or IslandTransitionState.Collapsing)
-                return;
-
+            ExpandedView.Width = double.NaN;
+            ExpandedView.Height = double.NaN;
             _animation.SnapToState(
                 this,
                 AnimatedCornerRadiusProperty,
@@ -760,10 +812,40 @@ public partial class IslandWindow : Window
                 ExpandedView,
                 MinimalBarView,
                 _isExpanded,
-                isMinimalCollapsed);
+                isMinimalCollapsed,
+                IslandShell,
+                IslandShellTranslate,
+                CompactViewScale,
+                ExpandedViewScale);
+        }
+        else
+        {
+            // Keep smooth transition intact if currently mid-animation unless layout explicitly snaps
+            if (_animation.State is IslandTransitionState.Expanding or IslandTransitionState.Collapsing)
+                return;
+
+            ExpandedView.Width = double.NaN;
+            ExpandedView.Height = double.NaN;
+            _animation.SnapToState(
+                this,
+                AnimatedCornerRadiusProperty,
+                targetW,
+                targetH,
+                targetLeft,
+                targetTop,
+                targetCornerRadius,
+                CompactView,
+                ExpandedView,
+                MinimalBarView,
+                _isExpanded,
+                isMinimalCollapsed,
+                IslandShell,
+                IslandShellTranslate,
+                CompactViewScale,
+                ExpandedViewScale);
         }
 
-        if (!_isExpanded && !animatingWindowSize)
+        if (!_isExpanded && !shouldAnimateMorph)
         {
             LockCompactBounds();
         }
@@ -1521,6 +1603,8 @@ public partial class IslandWindow : Window
 
     private void OnIslandMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        // Only adjust master volume over the compact notch; never intercept wheel scrolling inside the expanded panel
+        if (_isExpanded || _animation.State is IslandTransitionState.Expanding or IslandTransitionState.Expanded) return;
         if (!_settings.Current.GestureVolumeScrollEnabled) return;
         int newVol = _gestures.AdjustVolumeByScroll(e.Delta);
         ShowTemporaryBanner($"Volume {newVol}%", NotificationCategory.System);

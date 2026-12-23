@@ -411,6 +411,8 @@ public sealed class UiPolishAndInteractionTests : IDisposable
                 Source = new Uri("pack://application:,,,/GogoGaga.UI;component/Themes/SharedStyles.xaml", UriKind.Absolute)
             };
 
+            var lbStyle = (Style)dict[typeof(ListBox)];
+            Assert.Contains(lbStyle.Setters.OfType<Setter>(), s => s.Property == SmoothScrollBehavior.BubbleNestedWheelProperty && Equals(s.Value, true));
             Assert.True(dict.Contains(typeof(ComboBox)));
             Assert.True(dict.Contains(typeof(ComboBoxItem)));
             Assert.True(dict.Contains(typeof(TextBox)));
@@ -678,29 +680,39 @@ public sealed class UiPolishAndInteractionTests : IDisposable
     // =========================================================================
 
     [Fact]
-    public void AnimationController_Uses_500ms_Collapse_And_300ms_Expand_And_Handles_Reentry()
+    public void AnimationController_Uses_Coordinated_260_280ms_Morph_With_Simultaneous_Width_Height_And_Safe_Reentry()
     {
-        Assert.Equal(500, FloatingIslandAnimationController.CollapseDurationMs);
-        Assert.Equal(300, FloatingIslandAnimationController.ExpandDurationMs);
+        Assert.InRange(FloatingIslandAnimationController.CollapseDurationMs, 250, 350);
+        Assert.InRange(FloatingIslandAnimationController.ExpandDurationMs, 250, 350);
+        Assert.Equal(260, FloatingIslandAnimationController.CollapseDurationMs);
+        Assert.Equal(280, FloatingIslandAnimationController.ExpandDurationMs);
 
         RunInSta(() =>
         {
-            var win = new Window { Width = 160, Height = 70, Left = 400, Top = 10, ShowActivated = false };
+            var win = new Window { Width = 788, Height = 398, Left = 200, Top = 0, ShowActivated = false };
+            var shell = new Border { Width = 118, Height = 36, CornerRadius = new CornerRadius(0, 0, 18, 18) };
+            var shellTx = new TranslateTransform(321, 0);
             var compact = new Grid { Visibility = Visibility.Visible, Opacity = 1.0 };
             var expanded = new Grid { Visibility = Visibility.Collapsed, Opacity = 0.0 };
             var minimal = new Border { Visibility = Visibility.Collapsed };
+            var compactScale = new ScaleTransform(1, 1);
+            var expandedScale = new ScaleTransform(0.86, 0.86);
             var anim = new FloatingIslandAnimationController();
 
-            anim.AnimateTransition(win, null, 668, 368, 250, 10, 28, compact, expanded, minimal, expand: true, isMinimalCollapsed: false);
+            anim.AnimateShellMorph(win, null, shell, shellTx, 760, 384, 0, 22,
+                compact, expanded, minimal, compactScale, expandedScale, expand: true, isMinimalCollapsed: false);
             Assert.Equal(IslandTransitionState.Expanding, anim.State);
             Assert.Equal(Visibility.Visible, expanded.Visibility);
 
-            anim.AnimateTransition(win, null, 160, 70, 400, 10, 22, compact, expanded, minimal, expand: false, isMinimalCollapsed: false);
+            // Rapid reversal mid-expand snapshots live values cleanly and enters Collapsing without throwing or jumping
+            anim.AnimateShellMorph(win, null, shell, shellTx, 118, 36, 321, 18,
+                compact, expanded, minimal, compactScale, expandedScale, expand: false, isMinimalCollapsed: false);
             Assert.Equal(IslandTransitionState.Collapsing, anim.State);
             Assert.Equal(Visibility.Visible, compact.Visibility);
 
-            // Re-entry mid-collapse cancels collapse smoothly
-            anim.AnimateTransition(win, null, 668, 368, 250, 10, 28, compact, expanded, minimal, expand: true, isMinimalCollapsed: false);
+            // Re-entry back to expand safely reverses again
+            anim.AnimateShellMorph(win, null, shell, shellTx, 760, 384, 0, 22,
+                compact, expanded, minimal, compactScale, expandedScale, expand: true, isMinimalCollapsed: false);
             Assert.Equal(IslandTransitionState.Expanding, anim.State);
         });
     }

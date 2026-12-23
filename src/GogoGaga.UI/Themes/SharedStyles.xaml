@@ -642,7 +642,7 @@
         </Setter>
     </Style>
 
-    <!-- ListBox & ListBoxItem (Virtualized Smooth Defaults) -->
+    <!-- ListBox & ListBoxItem (Virtualized Smooth Defaults + Auto-Bubbling Nested Wheel) -->
     <Style TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
@@ -654,6 +654,7 @@
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly" />
         <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="False" />
+        <Setter Property="behaviors:SmoothScrollBehavior.BubbleNestedWheel" Value="True" />
     </Style>
 
     <Style TargetType="ListBoxItem">
@@ -694,6 +695,12 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly" />
+        <Setter Property="behaviors:SmoothScrollBehavior.BubbleNestedWheel" Value="True" />
     </Style>
 
     <Style TargetType="ListViewItem">
@@ -894,7 +901,7 @@
     <!-- Native Responsive Precision Touchpad & Mouse-Wheel ScrollViewer (no software inertia blocking) -->
     <Style TargetType="ScrollViewer">
         <Setter Property="PanningMode" Value="VerticalOnly" />
-        <Setter Property="PanningDeceleration" Value="0.002" />
+        <Setter Property="PanningDeceleration" Value="0.001" />
         <Setter Property="IsDeferredScrollingEnabled" Value="False" />
     </Style>
 
