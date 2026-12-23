@@ -2,6 +2,16 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [3.1.0] - 2026-12-23
+
+### Upgraded (Phase 3–15 Polish: Unclipped Mascot Outline, Exact Notch Shape, Skin Customization, In-Place Music & Clipboard, Notification Sound Toggle, Universal File Converter & Flat Sidebar)
+- **Mascot Eye Outline, Skin Rendering & Eye-Only Fixes (`GogoMascotControl` + `MascotStudioView` + `IslandWindow`)**: Reserved outer stroke/bubble breathing room in `ComputeReferenceScale` and removed `CompactView` vertical clipping (`Margin="10,2"`, `ClipToBounds` removed) so rose/pink/cyan oval outlines stay symmetrical top and bottom when Edge Lighting is OFF; applied `EyeBrightness` and `EyeSpacing` in reference rendering; wired `MascotSkin` enum selector (`Cute`, `Minimal`, `Futuristic`, `Robot`, `Neon`, `Cyber`, `Playful`, `Pro`) and live `Apply` / `Cancel` / `Save Changes` / `Reset Default` actions; and hid `CompactMascot` unconditionally across all layouts when `EyeOnlyMode` is disabled.
+- **Exact Top-Edge Notch Shape Symmetry (`IslandWindow` + `NotchEdgeLightControl` + `NotchStudioView`)**: Shared `NotchEdgeLightControl.BuildRoundedRectPath` between the live studio preview and desktop `IslandWindow` so `NotchVisualStyle.Notch` and `Line` render crisp flush `CornerRadius(0, 0, R, R)` top edges matching Preview while `Island` renders uniform rounded corners.
+- **Expanded Music Dock & Full In-Place Clipboard Manager (`IslandWindow`)**: Added elapsed/duration labels and volume control slider inside the expanded `Music` page alongside live SMTC artwork/controls, and added **Pin/Unpin**, **Category filtering**, **Monitor Pause/Resume**, **Hide Secrets**, and relative timestamp badges directly inside the expanded `Clipboard` page.
+- **Dedicated Notification Sound Toggle (`CustomizationProfile` + Schema V12 + `SmartNotificationService`)**: Added global persistent `NotificationSoundEnabled` setting respected across `SmartNotificationService`, `MascotReactionService`, `TimerProductivityViewModel`, Settings, Notification Center, and inline notch Settings.
+- **Minimalist Flat Navigation & Focused Toolset (`DashboardWindow` + `App` + `ModuleManagerViewModel`)**: Replaced 6 nested `<Expander>` categories with one clean vertical scrollable sidebar and removed unused modules (*Links & Search*, *Command Palette*, *Game Mode*, *Custom Banners*, *Settings & Studio* duplicate hub, *AI Coding Monitor*, *Analytics & Revenue*, *Capture & System*, *Files, Apps & Extras*).
+- **Universal File Converter (`ImageConverterService` + `FileConverterView`)**: Expanded real non-destructive conversion across **Images** (`PNG`, `JPG`, `BMP`, `TIFF`, `GIF`), **Documents** (`TXT`, `MD`, `HTML`, `RTF`, `DOCX` extraction), and **Structured Data** (`CSV`, `JSON`, `XML`, `XLSX` extraction) with per-source compatibility validation, folder browser, and output opener.
+
 ## [3.0.0] - 2026-12-23
 
 ### Upgraded (Complete Desktop Companion Reliability, Telemetry, Dynamic Compact Modes & In-Place Navigation)

@@ -15,22 +15,92 @@ public sealed partial class FileConverterViewModel : ObservableObject
 {
     public ObservableCollection<string> QueuedFiles { get; } = new();
     public ObservableCollection<ImageConversionResult> Results { get; } = new();
-    public IReadOnlyList<string> TargetFormats { get; } = ["png", "jpg"];
+    public ObservableCollection<string> TargetFormats { get; } = new(ImageConverterService.SupportedTargets);
 
     [ObservableProperty] private string _selectedTargetFormat = "png";
     [ObservableProperty] private string _outputDirectory = string.Empty;
     [ObservableProperty] private int _jpegQuality = 92;
     [ObservableProperty] private double _progressPercent;
-    [ObservableProperty] private string _statusMessage = "Drop PNG, JPG, WebP, or BMP files to convert safely.";
+    [ObservableProperty] private bool _isJpegTarget;
+    [ObservableProperty] private string _compatibilitySummary = "Images: PNG, JPG, BMP, TIFF, GIF  •  Docs: TXT, MD, HTML, RTF, DOCX  •  Data: CSV, JSON, XML, XLSX";
+    [ObservableProperty] private string _statusMessage = "Drop images, documents, or data files to convert safely without overwriting originals.";
+
+    partial void OnSelectedTargetFormatChanged(string value)
+        => IsJpegTarget = string.Equals(value, "jpg", StringComparison.OrdinalIgnoreCase);
 
     public void AddFiles(IEnumerable<string> paths)
     {
+        int added = 0;
         foreach (var p in paths.Where(File.Exists))
         {
+            if (ImageConverterService.GetSupportedTargetsForSource(p).Count == 0)
+            {
+                StatusMessage = $"Skipped unsupported format: {Path.GetFileName(p)}";
+                continue;
+            }
             if (!QueuedFiles.Contains(p, StringComparer.OrdinalIgnoreCase))
+            {
                 QueuedFiles.Add(p);
+                added++;
+            }
         }
-        StatusMessage = $"{QueuedFiles.Count} file(s) queued.";
+        RefreshAvailableTargets();
+        if (QueuedFiles.Count > 0)
+            StatusMessage = $"{QueuedFiles.Count} file(s) ready (+{added} added).";
+    }
+
+    [RelayCommand]
+    public void RemoveFile(string? path)
+    {
+        if (path != null && QueuedFiles.Remove(path))
+            RefreshAvailableTargets();
+    }
+
+    private void RefreshAvailableTargets()
+    {
+        var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (QueuedFiles.Count == 0)
+        {
+            foreach (var t in ImageConverterService.SupportedTargets) targets.Add(t);
+            CompatibilitySummary = "Images: PNG, JPG, BMP, TIFF, GIF  •  Docs: TXT, MD, HTML, RTF, DOCX  •  Data: CSV, JSON, XML, XLSX";
+        }
+        else
+        {
+            bool first = true;
+            foreach (var f in QueuedFiles)
+            {
+                var supported = ImageConverterService.GetSupportedTargetsForSource(f);
+                if (first)
+                {
+                    foreach (var s in supported) targets.Add(s);
+                    first = false;
+                }
+                else
+                {
+                    targets.IntersectWith(supported);
+                }
+            }
+            if (targets.Count == 0)
+            {
+                foreach (var f in QueuedFiles)
+                    foreach (var s in ImageConverterService.GetSupportedTargetsForSource(f))
+                        targets.Add(s);
+                CompatibilitySummary = "Mixed file types queued: incompatible pairs will be reported safely.";
+            }
+            else
+            {
+                CompatibilitySummary = $"Compatible targets for queued files: {string.Join(", ", targets.Select(t => t.ToUpperInvariant()))}";
+            }
+        }
+
+        string prev = SelectedTargetFormat;
+        TargetFormats.Clear();
+        foreach (var t in ImageConverterService.SupportedTargets.Where(targets.Contains))
+            TargetFormats.Add(t);
+
+        SelectedTargetFormat = TargetFormats.Contains(prev)
+            ? prev
+            : (TargetFormats.FirstOrDefault() ?? "png");
     }
 
     [RelayCommand]
@@ -38,6 +108,7 @@ public sealed partial class FileConverterViewModel : ObservableObject
     {
         QueuedFiles.Clear();
         ProgressPercent = 0;
+        RefreshAvailableTargets();
         StatusMessage = "Queue cleared.";
     }
 
@@ -46,7 +117,7 @@ public sealed partial class FileConverterViewModel : ObservableObject
     {
         if (QueuedFiles.Count == 0)
         {
-            StatusMessage = "Add image files first.";
+            StatusMessage = "Add supported files first.";
             return;
         }
 
@@ -58,7 +129,7 @@ public sealed partial class FileConverterViewModel : ObservableObject
         for (int i = 0; i < total; i++)
         {
             string src = QueuedFiles[i];
-            var res = await Task.Run(() => ImageConverterService.ConvertImageFile(src, SelectedTargetFormat, OutputDirectory, JpegQuality));
+            var res = await Task.Run(() => ImageConverterService.ConvertFile(src, SelectedTargetFormat, OutputDirectory, JpegQuality));
             Results.Insert(0, res);
             if (res.Success) okCount++;
             ProgressPercent = Math.Round((i + 1) * 100.0 / total, 0);

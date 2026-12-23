@@ -166,8 +166,8 @@ public partial class IslandWindow : Window
             {
                 _holdActionTriggered = true;
                 _interaction.CancelPress();
-                _gestures.Report("Hold Quick Actions", "Summoned Command Palette");
-                ((App)System.Windows.Application.Current).OpenCommandPalette();
+                _gestures.Report("Hold Quick Actions", "Expanded Floating Island");
+                SetExpanded(true);
             }
         };
 
@@ -315,7 +315,10 @@ public partial class IslandWindow : Window
     {
         double clamped = Math.Clamp(radius, 4.0, 32.0);
         _currentShellRadius = clamped;
-        var shellRadius = new CornerRadius(clamped);
+        bool flushTop = _settings.Current.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line;
+        var shellRadius = flushTop
+            ? new CornerRadius(0, 0, clamped, clamped)
+            : new CornerRadius(clamped);
 
         IslandShell.CornerRadius = shellRadius;
         EdgeLightOverlay.CornerRadiusValue = shellRadius;
@@ -331,7 +334,11 @@ public partial class IslandWindow : Window
         double h = IslandShell.ActualHeight;
         if (w <= 2 || h <= 2) return;
         double r = Math.Min(_currentShellRadius, Math.Min(w, h) * 0.5);
-        IslandShell.Clip = new RectangleGeometry(new Rect(0, 0, w, h), r, r);
+        bool flushTop = _settings.Current.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line;
+        var cr = flushTop ? new CornerRadius(0, 0, r, r) : new CornerRadius(r);
+        var clipGeo = NotchEdgeLightControl.BuildRoundedRectPath(new Rect(0, 0, w, h), cr, isFilled: true);
+        clipGeo.Freeze();
+        IslandShell.Clip = clipGeo;
     }
 
     private void AttachRenderingLoop()
@@ -695,8 +702,8 @@ public partial class IslandWindow : Window
         }
 
         bool hasCompactPillBesideEyes = !eyesOnly || HasActiveLiveActivity();
-        CompactMascot.Width = hasCompactPillBesideEyes ? 46 : 60;
-        CompactMascot.Height = hasCompactPillBesideEyes ? 26 : 32;
+        CompactMascot.Width = hasCompactPillBesideEyes ? 52 : 60;
+        CompactMascot.Height = hasCompactPillBesideEyes ? 28 : 30;
         CompactMascot.ScaleMultiplier = 1.0;
         CompactMascot.Appearance = p.MascotAppearance;
         ExpandedMascot.Appearance = p.MascotAppearance;
@@ -787,8 +794,7 @@ public partial class IslandWindow : Window
         var set = p.CompactWidgetsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        bool mascotAllowed = set.Contains("Mascot") || p.RestingLayout != NotchRestingLayout.Custom;
-        bool eyesOn = p.EyesEnabled && mascotAllowed && p.NotchStyle != NotchVisualStyle.Line;
+        bool eyesOn = p.EyesEnabled && p.EyeOnlyMode && p.NotchStyle != NotchVisualStyle.Line && p.VisibilityMode != NotchVisibilityMode.Minimal;
         ExpandedMascot.Visibility = p.EyesEnabled ? Visibility.Visible : Visibility.Collapsed;
         CompactMascot.Visibility = eyesOn ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetColumnSpan(CompactLeftGroup, 1);
@@ -1885,11 +1891,17 @@ public partial class IslandWindow : Window
             InlineMusicPageArt.Source = _musicVm.AlbumArt;
             InlineMusicPageSource.Text = _musicVm.SourceAppName;
             InlineMusicPageTitle.Text = _musicVm.TrackTitle;
-            InlineMusicPageArtist.Text = _musicVm.TrackArtist;
+            InlineMusicPageArtist.Text = string.IsNullOrWhiteSpace(_musicVm.AlbumTitle)
+                ? _musicVm.TrackArtist
+                : $"{_musicVm.TrackArtist} • {_musicVm.AlbumTitle}";
             InlineMusicPagePlayBtn.Content = _musicVm.IsPlaying ? "⏸" : "▶";
             InlineMusicPageSlider.Maximum = Math.Max(1, _musicVm.DurationSeconds);
             if (!InlineMusicPageSlider.IsMouseCaptureWithin)
                 InlineMusicPageSlider.Value = Math.Clamp(_musicVm.PositionSeconds, 0, Math.Max(1, _musicVm.DurationSeconds));
+            InlineMusicPageElapsedText.Text = _musicVm.ElapsedText;
+            InlineMusicPageDurationText.Text = _musicVm.DurationText;
+            if (!InlineMusicPageVolSlider.IsMouseCaptureWithin)
+                InlineMusicPageVolSlider.Value = Math.Clamp(_musicVm.Volume, 0, 1);
         }
         else if (_activeExpandedRoute == "Weather")
         {
@@ -2023,20 +2035,68 @@ public partial class IslandWindow : Window
     }
 
     // Inline Clipboard handlers
+    private void SyncInlineClipboardControls()
+    {
+        if (InlineClipCategoryCombo != null && InlineClipCategoryCombo.ItemsSource == null)
+        {
+            _inlineComboInitializing = true;
+            try
+            {
+                InlineClipCategoryCombo.ItemsSource = new[] { "All", "Pinned", "Text", "Links", "Snippet", "Images", "Files" };
+                InlineClipCategoryCombo.SelectedIndex = 0;
+            }
+            finally { _inlineComboInitializing = false; }
+        }
+        if (InlineClipMonitorToggle != null) InlineClipMonitorToggle.IsChecked = _clipboardVm.MonitoringEnabled;
+        if (InlineClipSensitiveToggle != null) InlineClipSensitiveToggle.IsChecked = _clipboardVm.ExcludeSensitive;
+    }
+
     private void RefreshInlineClipboardItems()
     {
+        SyncInlineClipboardControls();
         string q = InlineClipSearchBox?.Text?.Trim() ?? string.Empty;
-        var filtered = string.IsNullOrEmpty(q)
-            ? _clipboardVm.Entries.Take(40).ToList()
-            : _clipboardVm.Entries
-                .Where(x => (!string.IsNullOrEmpty(x.PreviewText) && x.PreviewText.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
-                            x.Content.Contains(q, StringComparison.OrdinalIgnoreCase))
-                .Take(40)
-                .ToList();
+        string cat = InlineClipCategoryCombo?.SelectedItem as string ?? "All";
+        var filtered = _clipboardVm.Entries
+            .Where(x =>
+                (cat == "All" ||
+                 (cat == "Pinned" && x.IsPinned) ||
+                 string.Equals(x.Category, cat, StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrEmpty(q) ||
+                 (!string.IsNullOrEmpty(x.PreviewText) && x.PreviewText.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
+                 x.Content.Contains(q, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(x => x.IsPinned)
+            .ThenByDescending(x => x.CreatedAtUtc)
+            .Take(50)
+            .ToList();
         InlineClipList.ItemsSource = filtered;
     }
 
     private void OnInlineClipSearchChanged(object sender, TextChangedEventArgs e) => RefreshInlineClipboardItems();
+    private void OnInlineClipCategoryChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_inlineComboInitializing) RefreshInlineClipboardItems();
+    }
+
+    private async void OnInlineClipPinClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is ClipboardEntry entry)
+        {
+            await _clipboardVm.TogglePinAsync(entry);
+            RefreshInlineClipboardItems();
+        }
+    }
+
+    private async void OnInlineClipMonitorToggleClick(object sender, RoutedEventArgs e)
+    {
+        _clipboardVm.MonitoringEnabled = InlineClipMonitorToggle.IsChecked == true;
+        await _clipboardVm.SavePrivacyOptionsAsync();
+    }
+
+    private async void OnInlineClipSensitiveToggleClick(object sender, RoutedEventArgs e)
+    {
+        _clipboardVm.ExcludeSensitive = InlineClipSensitiveToggle.IsChecked == true;
+        await _clipboardVm.SavePrivacyOptionsAsync();
+    }
 
     private void OnInlineClipCopyClick(object sender, RoutedEventArgs e)
     {
@@ -2138,6 +2198,12 @@ public partial class IslandWindow : Window
     private void OnInlineMusicSeekMouseUp(object sender, MouseButtonEventArgs e)
         => _musicVm.SeekToSeconds(InlineMusicPageSlider.Value);
 
+    private void OnInlineMusicVolChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_musicVm != null && InlineMusicPageVolSlider != null && IsLoaded)
+            _musicVm.Volume = Math.Clamp(InlineMusicPageVolSlider.Value, 0.0, 1.0);
+    }
+
     private void OnInlineWeatherRefreshClick(object sender, RoutedEventArgs e)
         => _ = _weatherVm.LoadAsync();
 
@@ -2154,6 +2220,7 @@ public partial class IslandWindow : Window
             InlineOpenTriggerCombo.ItemsSource = Enum.GetValues<NotchOpenTrigger>();
             InlineOpenTriggerCombo.SelectedItem = p.OpenTrigger;
             InlineThemeToggle.IsChecked = p.ThemeMode == AppThemeMode.Dark;
+            InlineNotifSoundToggle.IsChecked = p.NotificationSoundEnabled;
 
             InlineModeEyesBtn.BorderBrush = new SolidColorBrush(p.EyeOnlyMode
                 ? System.Windows.Media.Color.FromRgb(0x85, 0x85, 0xFF)
@@ -2218,6 +2285,13 @@ public partial class IslandWindow : Window
     {
         var prof = _settings.Current.Clone();
         prof.ThemeMode = InlineThemeToggle.IsChecked == true ? AppThemeMode.Dark : AppThemeMode.Light;
+        await _settings.SaveAsync(prof);
+    }
+
+    private async void OnInlineNotifSoundToggleClick(object sender, RoutedEventArgs e)
+    {
+        var prof = _settings.Current.Clone();
+        prof.NotificationSoundEnabled = InlineNotifSoundToggle.IsChecked == true;
         await _settings.SaveAsync(prof);
     }
 
@@ -2338,9 +2412,6 @@ public partial class IslandWindow : Window
 
     private void OnOpenDashboardClick(object sender, RoutedEventArgs e)
         => ((App)System.Windows.Application.Current).OpenDashboardTab("Overview");
-
-    private void OnOpenCommandPaletteClick(object sender, RoutedEventArgs e)
-        => ((App)System.Windows.Application.Current).OpenCommandPalette();
 
     private void OnQuickToolClick(object sender, RoutedEventArgs e)
     {

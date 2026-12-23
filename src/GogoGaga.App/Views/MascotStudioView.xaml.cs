@@ -173,6 +173,13 @@ public partial class MascotStudioView : System.Windows.Controls.UserControl
             await _vm.SelectMascotPresetAsync(m);
     }
 
+    private async void OnMascotSkinEnumChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _vm == null || e.AddedItems.Count == 0 || e.AddedItems[0] is not MascotSkin skin)
+            return;
+        await _vm.SelectMascotSkinAsync(skin);
+    }
+
     private async void OnVisualControlChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!IsLoaded || _vm == null) return;

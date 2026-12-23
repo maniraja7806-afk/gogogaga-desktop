@@ -122,18 +122,18 @@ public sealed partial class ModuleManagerViewModel : ObservableObject
         ("Calendar", "Calendar & Reminders", "Productivity"),
         ("File Shelf", "File Shelf 2.0", "Files"),
         ("GogoGaga Drop", "GogoGaga Drop (LAN)", "Files"),
-        ("File Converter", "Image File Converter", "Files"),
-        ("Custom Banners", "Custom Message Banner", "Companion"),
-        ("AI Coding Monitor", "AI Coding Activity", "Developer"),
-        ("Game Mode", "Game Mode HUD", "System"),
-        ("Analytics & Revenue", "Website & Revenue", "Business"),
+        ("File Converter", "Universal File Converter", "Files"),
         ("Developer Utilities", "Developer Utilities", "Developer"),
         ("Weather & Converter", "Weather & Unit Converter", "Productivity"),
-        ("Calculator & Timer", "Calculator & Timers", "Productivity"),
-        ("Links & Search", "Bookmarks & Quick Search", "Productivity"),
-        ("Capture & System", "Capture & Controls", "System"),
-        ("Smart Desktop Search", "Smart Desktop Search", "Files")
+        ("Calculator & Timer", "Calculator & Timers", "Productivity")
     ];
+
+    private static readonly HashSet<string> RemovedModuleIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Custom Banners", "AI Coding Monitor", "Game Mode", "Analytics & Revenue",
+        "Links & Search", "Capture & System", "Smart Desktop Search",
+        "Files, Apps & Extras", "Command Palette", "Additional Modules"
+    };
 
     public ModuleManagerViewModel(IStorageRepository repository, ISettingsService settings)
     {
@@ -166,7 +166,7 @@ public sealed partial class ModuleManagerViewModel : ObservableObject
         }
         else
         {
-            foreach (var m in saved) Modules.Add(m);
+            foreach (var m in saved.Where(x => !RemovedModuleIds.Contains(x.Id))) Modules.Add(m);
             foreach (var (id, title, cat) in DefaultCatalog)
             {
                 if (Modules.All(x => !string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)))

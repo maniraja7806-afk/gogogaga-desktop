@@ -116,16 +116,11 @@ public sealed class UiPolishAndInteractionTests : IDisposable
     }
 
     [Fact]
-    public void Minimalist_Views_ModulesHub_And_13_Settings_Categories_Instantiate_Cleanly()
+    public void FlatSidebar_ExcludesRemovedRoutes_And_13_Settings_Categories_Instantiate_Cleanly()
     {
         RunInSta(() =>
         {
             var gogoAsm = LoadBuiltAppAssembly();
-
-            var hubType = gogoAsm.GetType("GogoGaga.App.Views.ModulesHubView")!;
-            var hub = (UserControl)Activator.CreateInstance(hubType)!;
-            var modulesIc = (ItemsControl)hub.FindName("ModulesItemsControl");
-            Assert.True(modulesIc.Items.Count >= 24);
 
             var studioVm = new CustomizationStudioViewModel(
                 _settings, _repo, new GlobalHotkeyService(), new FloatingIslandSettingsService(_settings));
@@ -135,11 +130,19 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             Assert.Equal(13, navStack.Children.Count);
 
             Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.FileConverterView"));
-            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.CustomBannersView"));
             Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.ModuleManagerView"));
-            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.AiCodingMonitorView"));
-            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.GameModeView"));
-            Assert.NotNull(gogoAsm.GetType("GogoGaga.App.Views.AnalyticsAndRevenueView"));
+
+            // Ensure removed views are excluded from the compiled assembly
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.CustomBannersView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.AiCodingMonitorView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.GameModeView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.AnalyticsAndRevenueView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.CommandPaletteView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.LinksSearchView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.DesktopSearchView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.CaptureAndSystemView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.FilesAppsClockExtrasView"));
+            Assert.Null(gogoAsm.GetType("GogoGaga.App.Views.ModulesHubView"));
         });
     }
 
@@ -301,6 +304,23 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             Assert.Same(btnMin, btnPanel.Children[0]);
             Assert.Same(btnMax, btnPanel.Children[1]);
             Assert.Same(btnClose, btnPanel.Children[2]);
+
+            // Verify flat vertical sidebar (zero Expander groups, zero removed routes, single Settings entry)
+            var navStack = (StackPanel)dash.FindName("NavStack");
+            Assert.NotNull(navStack);
+            Assert.Empty(navStack.Children.OfType<Expander>());
+            Assert.True(navStack.Children.OfType<Button>().Count() >= 20);
+            var navLabels = navStack.Children.OfType<Button>().Select(b => b.CommandParameter?.ToString()).ToList();
+            Assert.DoesNotContain("Links & Search", navLabels);
+            Assert.DoesNotContain("Command Palette", navLabels);
+            Assert.DoesNotContain("Game Mode", navLabels);
+            Assert.DoesNotContain("Custom Banners", navLabels);
+            Assert.DoesNotContain("AI Coding Monitor", navLabels);
+            Assert.DoesNotContain("Analytics & Revenue", navLabels);
+            Assert.DoesNotContain("Capture & System", navLabels);
+            Assert.DoesNotContain("Files, Apps & Extras", navLabels);
+            Assert.DoesNotContain("Settings & Studio", navLabels);
+            Assert.Contains("Settings", navLabels);
 
             // Minimize & Restore Normal
             dashType.GetMethod("MinimizeDashboard")!.Invoke(dash, null);
@@ -693,14 +713,9 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         RunInSta(() =>
         {
             var appAsm = LoadBuiltAppAssembly();
-            var app = Application.Current;
-            if (app == null)
-            {
-                var appType = appAsm.GetType("GogoGaga.App.App")!;
-                app = (Application)Activator.CreateInstance(appType)!;
-                appType.GetMethod("InitializeComponent")!.Invoke(app, null);
-            }
-            else if (!app.Resources.Contains("WindowBgBrush"))
+            var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (!app.Resources.Contains("WindowBgBrush"))
             {
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary
                 {
@@ -929,8 +944,9 @@ public sealed class UiPolishAndInteractionTests : IDisposable
 
             var shellBorder = (Border)islandWin.FindName("IslandShell");
             Assert.Equal(new Thickness(1), shellBorder.BorderThickness);
-            Assert.Equal(18, shellBorder.CornerRadius.TopLeft);
-            Assert.Equal(18, shellBorder.CornerRadius.TopRight);
+            // NotchVisualStyle.Notch attaches flush to the display top edge (TopLeft=0, TopRight=0, rounded lower corners)
+            Assert.Equal(0, shellBorder.CornerRadius.TopLeft);
+            Assert.Equal(0, shellBorder.CornerRadius.TopRight);
             Assert.Equal(18, shellBorder.CornerRadius.BottomLeft);
             Assert.Equal(18, shellBorder.CornerRadius.BottomRight);
 
@@ -979,16 +995,29 @@ public sealed class UiPolishAndInteractionTests : IDisposable
 
             musicVm.IsPlaying = false;
 
-            // Verify switching from Eye Mode to System Status Mode displays clock + battery and snaps cleanly
+            // Verify switching from Eye Mode to System Status Mode displays clock + battery and hides eyes across all layouts
             var statusProf = _settings.Current.Clone();
             statusProf.EyeOnlyMode = false;
-            statusProf.RestingLayout = NotchRestingLayout.Corners;
+            statusProf.RestingLayout = NotchRestingLayout.Centered;
             _settings.SaveAsync(statusProf).GetAwaiter().GetResult();
             animCtrl.SnapToState(islandWin, cornerDepProp, expectedStatusWinW, expectedStatusWinH, 100, 0, 18, compactGrid, expandedGrid, minimalBar, isExpanded: false, isMinimalCollapsed: false);
             refreshMethod.Invoke(islandWin, null);
             Assert.Equal(Visibility.Collapsed, compactMascot.Visibility);
+
+            statusProf.RestingLayout = NotchRestingLayout.Corners;
+            _settings.SaveAsync(statusProf).GetAwaiter().GetResult();
+            refreshMethod.Invoke(islandWin, null);
+            Assert.Equal(Visibility.Collapsed, compactMascot.Visibility);
             Assert.Equal(Visibility.Visible, ((FrameworkElement)islandWin.FindName("CompactLeftTimeText")).Visibility);
             Assert.Equal(Visibility.Visible, ((FrameworkElement)islandWin.FindName("CompactBatteryCluster")).Visibility);
+
+            // Switch to Island style and verify uniform rounded corners match preview
+            var islandStyleProf = prof.Clone();
+            islandStyleProf.NotchStyle = NotchVisualStyle.Island;
+            _settings.SaveAsync(islandStyleProf).GetAwaiter().GetResult();
+            animCtrl.SnapToState(islandWin, cornerDepProp, expectedEyeWinW, expectedEyeWinH, 100, 10, 18, compactGrid, expandedGrid, minimalBar, isExpanded: false, isMinimalCollapsed: false);
+            Assert.Equal(18, shellBorder.CornerRadius.TopLeft);
+            Assert.Equal(18, shellBorder.CornerRadius.BottomRight);
 
             // Switch back to Eye Mode for clean screenshot render
             _settings.SaveAsync(prof).GetAwaiter().GetResult();
@@ -1273,6 +1302,108 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         Assert.Contains(recoveryAlerts, a => a.Key == "AppRecovered:FrozenApp");
     }
 
+    [Fact]
+    public async Task UniversalFileConverter_ConvertsImagesDocsData_AndRejectsIncompatiblePairs()
+    {
+        RunInSta(() =>
+        {
+            string srcPng = Path.Combine(_tempDir, "conv_src.png");
+            var wb = new WriteableBitmap(24, 24, 96, 96, PixelFormats.Bgra32, null);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(wb));
+            using (var fs = File.Create(srcPng)) enc.Save(fs);
+
+            foreach (var imgFmt in new[] { "jpg", "bmp", "tiff", "gif" })
+            {
+                var r = ImageConverterService.ConvertFile(srcPng, imgFmt, _tempDir);
+                Assert.True(r.Success, r.Message);
+                Assert.True(File.Exists(r.OutputPath!));
+            }
+        });
+
+        string mdFile = Path.Combine(_tempDir, "notes.md");
+        await File.WriteAllTextAsync(mdFile, "# Heading\n\nHello **World**");
+        var htmlRes = ImageConverterService.ConvertFile(mdFile, "html", _tempDir);
+        Assert.True(htmlRes.Success);
+        Assert.Contains("<h1>Heading</h1>", await File.ReadAllTextAsync(htmlRes.OutputPath!));
+
+        var rtfRes = ImageConverterService.ConvertFile(mdFile, "rtf", _tempDir);
+        Assert.True(rtfRes.Success);
+        var txtBack = ImageConverterService.ConvertFile(rtfRes.OutputPath!, "txt", _tempDir);
+        Assert.True(txtBack.Success);
+        Assert.Contains("Hello", await File.ReadAllTextAsync(txtBack.OutputPath!));
+
+        string csvFile = Path.Combine(_tempDir, "data.csv");
+        await File.WriteAllTextAsync(csvFile, "Name,Score\nAda,98\nGrace,99");
+        var jsonRes = ImageConverterService.ConvertFile(csvFile, "json", _tempDir);
+        Assert.True(jsonRes.Success);
+        var xmlRes = ImageConverterService.ConvertFile(jsonRes.OutputPath!, "xml", _tempDir);
+        Assert.True(xmlRes.Success);
+        Assert.Contains("<Record>", await File.ReadAllTextAsync(xmlRes.OutputPath!));
+
+        // Incompatible conversion fails cleanly with an explicit compatibility error
+        var badRes = ImageConverterService.ConvertFile(mdFile, "png", _tempDir);
+        Assert.False(badRes.Success);
+        Assert.Contains("Cannot convert", badRes.Message);
+    }
+
+    [Fact]
+    public async Task NotificationSoundToggle_PersistsAndControlsPlaybackSetting_WithRoseOutlineUnclippedAndSkinsDistinct()
+    {
+        var p = _settings.Current.Clone();
+        p.NotificationSoundEnabled = false;
+        await _settings.SaveAsync(p);
+
+        var reloaded = new SettingsService(_repo);
+        await reloaded.LoadAsync();
+        Assert.False(reloaded.Current.NotificationSoundEnabled);
+
+        var app = new GogoGaga.Domain.Models.MascotAppearanceConfig
+        {
+            OvalBorderColorHex = "#EC4899",
+            OvalGlowIntensity = 0.0
+        };
+        byte[]? rosePixels = null;
+        byte[]? robotPixels = null;
+        RunInSta(() =>
+        {
+            var ctrl = new GogoGaga.Mascot.Rendering.GogoMascotControl
+            {
+                Width = 60,
+                Height = 30,
+                ShowMascotBody = true,
+                EyePreset = BuiltInDefaults.GetDefaultEyePresets()[0],
+                MascotPreset = BuiltInDefaults.GetDefaultMascotPresets().First(m => m.Skin == MascotSkin.Futuristic),
+                Appearance = app
+            };
+            ctrl.Measure(new Size(60, 30));
+            ctrl.Arrange(new Rect(0, 0, 60, 30));
+            ctrl.UpdateLayout();
+            var rtb1 = new RenderTargetBitmap(60, 30, 96, 96, PixelFormats.Pbgra32);
+            rtb1.Render(ctrl);
+            rosePixels = new byte[60 * 30 * 4];
+            rtb1.CopyPixels(rosePixels, 60 * 4, 0);
+
+            // Bottom outline band (y in 23..28, x = 30) must contain rose-pink pixels when Edge Light is OFF
+            bool foundBottomPink = false;
+            for (int y = 23; y < 29; y++)
+            {
+                int idx = (y * 60 + 30) * 4;
+                if (rosePixels[idx + 2] > 100 && rosePixels[idx] > 50 && rosePixels[idx + 2] > rosePixels[idx + 1]) foundBottomPink = true;
+            }
+            Assert.True(foundBottomPink, "Bottom rose/pink mascot oval outline clipped unexpectedly.");
+
+            ctrl.MascotPreset = BuiltInDefaults.GetDefaultMascotPresets().First(m => m.Skin == MascotSkin.Robot);
+            ctrl.InvalidateVisual();
+            ctrl.UpdateLayout();
+            var rtb2 = new RenderTargetBitmap(60, 30, 96, 96, PixelFormats.Pbgra32);
+            rtb2.Render(ctrl);
+            robotPixels = new byte[60 * 30 * 4];
+            rtb2.CopyPixels(robotPixels, 60 * 4, 0);
+            Assert.False(rosePixels.SequenceEqual(robotPixels), "Changing MascotSkin must produce distinct rendered output.");
+        });
+    }
+
     private static double ComputeContrastRatio(Color fg, Color bg)
     {
         double l1 = RelativeLuminance(fg);
@@ -1319,6 +1450,15 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         Exception? caught = null;
         SharedStaDispatcher.Value.Invoke(() =>
         {
+            var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (!app.Resources.Contains("WindowBgBrush"))
+            {
+                app.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri("pack://application:,,,/GogoGaga.UI;component/Themes/SharedStyles.xaml", UriKind.Absolute)
+                });
+            }
             try { action(); }
             catch (Exception ex) { caught = ex; }
         });

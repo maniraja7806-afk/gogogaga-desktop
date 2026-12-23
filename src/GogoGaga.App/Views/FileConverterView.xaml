@@ -6,8 +6,8 @@
         <StackPanel MaxWidth="920">
             <DockPanel Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="File Converter" FontSize="22" FontWeight="SemiBold" />
-                    <TextBlock Text="Safe local image conversion across PNG, JPG, WebP, and BMP without overwriting originals."
+                    <TextBlock Text="Universal File Converter" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CompatibilitySummary}"
                                FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
@@ -24,13 +24,16 @@
                             <TextBlock Text="Target Format" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <ComboBox ItemsSource="{Binding TargetFormats}" SelectedItem="{Binding SelectedTargetFormat}" Margin="0,4,0,0" />
                         </StackPanel>
-                        <StackPanel Margin="0,0,12,0">
+                        <StackPanel Margin="0,0,12,0" IsEnabled="{Binding IsJpegTarget}">
                             <TextBlock Text="{Binding JpegQuality, StringFormat=JPG Quality: {0}%}" FontSize="12" />
                             <Slider Minimum="20" Maximum="100" Value="{Binding JpegQuality}" Margin="0,8,0,0" />
                         </StackPanel>
                         <StackPanel>
-                            <TextBlock Text="Output Folder (blank = same folder)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding OutputDirectory, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" />
+                            <TextBlock Text="Output Folder (blank = source folder)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <DockPanel Margin="0,4,0,0">
+                                <Button DockPanel.Dock="Right" Content="Browse" Style="{StaticResource GhostButtonStyle}" Padding="10,5" Margin="6,0,0,0" Click="OnBrowseFolderClick" />
+                                <TextBox Style="{StaticResource ModernTextBoxStyle}" Text="{Binding OutputDirectory, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
                         </StackPanel>
                     </UniformGrid>
 
@@ -49,20 +52,35 @@
                 <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}">
                     <StackPanel>
                         <TextBlock Text="Queued Source Files (Drag &amp; Drop Here)" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,8" />
-                        <ListBox ItemsSource="{Binding QueuedFiles}" MaxHeight="260" Background="Transparent" BorderThickness="0" />
+                        <ListBox ItemsSource="{Binding QueuedFiles}" MaxHeight="260" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource GhostButtonStyle}" Padding="6,2" FontSize="11"
+                                                Click="OnRemoveQueueItemClick" Tag="{Binding}" />
+                                        <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
                     </StackPanel>
                 </Border>
 
                 <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}">
                     <StackPanel>
                         <TextBlock Text="Conversion Results" FontSize="14.5" FontWeight="SemiBold" Margin="0,0,0,8" />
-                        <ListBox ItemsSource="{Binding Results}" MaxHeight="260" Background="Transparent" BorderThickness="0">
+                        <ListBox ItemsSource="{Binding Results}" MaxHeight="260" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding Message}" FontWeight="SemiBold" FontSize="12.5" />
-                                        <TextBlock Text="{Binding OutputPath}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right" Content="Open" Style="{StaticResource GhostButtonStyle}" Padding="8,3" FontSize="11"
+                                                Visibility="{Binding OutputPath, Converter={StaticResource NullOrEmptyToVis}}"
+                                                Click="OnOpenResultClick" Tag="{Binding OutputPath}" />
+                                        <StackPanel Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Message}" FontWeight="SemiBold" FontSize="12.5" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding OutputPath}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

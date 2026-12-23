@@ -81,7 +81,7 @@ public sealed class MascotReactionService : IDisposable
                 _controller.TriggerReaction(e.SuggestedExpression.Value, scaledMs / 1000.0);
         }
 
-        if (p.MascotReactionSoundEnabled && e.SuggestedExpression is MascotExpression.Excited or MascotExpression.Happy)
+        if (p.MascotReactionSoundEnabled && p.NotificationSoundEnabled && e.SuggestedExpression is MascotExpression.Excited or MascotExpression.Happy)
         {
             try { System.Media.SystemSounds.Asterisk.Play(); } catch { }
         }

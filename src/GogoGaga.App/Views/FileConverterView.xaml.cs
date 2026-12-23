@@ -20,10 +20,34 @@ public partial class FileConverterView : System.Windows.Controls.UserControl
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
             Multiselect = true,
-            Filter = "Supported Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp)|*.png;*.jpg;*.jpeg;*.webp;*.bmp|All Files (*.*)|*.*"
+            Filter = "All Supported Files (*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.gif;*.ico;*.txt;*.md;*.html;*.htm;*.rtf;*.docx;*.csv;*.tsv;*.json;*.xml;*.xlsx)|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.gif;*.ico;*.txt;*.md;*.html;*.htm;*.rtf;*.docx;*.csv;*.tsv;*.json;*.xml;*.xlsx|Images (*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.gif;*.ico)|*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.gif;*.ico|Documents (*.txt;*.md;*.html;*.htm;*.rtf;*.docx)|*.txt;*.md;*.html;*.htm;*.rtf;*.docx|Data & Sheets (*.csv;*.tsv;*.json;*.xml;*.xlsx)|*.csv;*.tsv;*.json;*.xml;*.xlsx|All Files (*.*)|*.*"
         };
         if (dlg.ShowDialog() == true)
             _vm.AddFiles(dlg.FileNames);
+    }
+
+    private void OnBrowseFolderClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Select Converted Files Output Folder"
+        };
+        if (dlg.ShowDialog() == true)
+            _vm.OutputDirectory = dlg.FolderName;
+    }
+
+    private void OnRemoveQueueItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string path)
+            _vm.RemoveFile(path);
+    }
+
+    private void OnOpenResultClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string path && System.IO.File.Exists(path))
+        {
+            try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\""); } catch { }
+        }
     }
 
     private void OnDragOver(object sender, System.Windows.DragEventArgs e)

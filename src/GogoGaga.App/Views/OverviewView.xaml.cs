@@ -23,8 +23,7 @@ public partial class OverviewView : System.Windows.Controls.UserControl
         ["Notch Studio"] = ("Notch Studio", "▭"),
         ["Focus Radar"] = ("Focus Radar", "◎"),
         ["Weather & Converter"] = ("Weather", "☀"),
-        ["Calculator & Timer"] = ("Timer", "⏱"),
-        ["Links & Search"] = ("Links", "🌐")
+        ["Calculator & Timer"] = ("Timer", "⏱")
     };
 
     private readonly INotificationService _notifications;
@@ -156,9 +155,6 @@ public partial class OverviewView : System.Windows.Controls.UserControl
         if (sender is System.Windows.Controls.Button btn && btn.Tag is string tab)
             ((App)System.Windows.Application.Current).OpenDashboardTab(tab);
     }
-
-    private void OnOpenCommandPaletteClick(object sender, RoutedEventArgs e)
-        => ((App)System.Windows.Application.Current).OpenCommandPalette();
 
     private async void OnRefreshClick(object sender, RoutedEventArgs e) => await RefreshAsync();
 

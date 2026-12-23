@@ -76,6 +76,10 @@ public static class DatabaseMigrator
         {
             await ApplyMigrationV11Async(connection);
         }
+        if (currentVersion < 12)
+        {
+            await ApplyMigrationV12Async(connection);
+        }
     }
 
     private static async Task ApplyMigrationV1Async(SqliteConnection connection)
@@ -803,6 +807,88 @@ public static class DatabaseMigrator
         {
             mark.Transaction = (SqliteTransaction)tx;
             mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (11, @now);";
+            mark.Parameters.AddWithValue("@now", now);
+            await mark.ExecuteNonQueryAsync();
+        }
+
+        await tx.CommitAsync();
+    }
+
+    private static async Task ApplyMigrationV12Async(SqliteConnection connection)
+    {
+        await using var tx = await connection.BeginTransactionAsync();
+        var jsonOpts = new System.Text.Json.JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+        };
+
+        var rows = new List<(string Id, string Json)>();
+        await using (var select = connection.CreateCommand())
+        {
+            select.Transaction = (SqliteTransaction)tx;
+            select.CommandText = "SELECT id, json_data FROM customization_profiles;";
+            await using var reader = await select.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                rows.Add((reader.GetString(0), reader.GetString(1)));
+            }
+        }
+
+        string now = DateTime.UtcNow.ToString("O");
+        foreach (var (id, json) in rows)
+        {
+            try
+            {
+                var profile = System.Text.Json.JsonSerializer.Deserialize<Domain.Models.CustomizationProfile>(json, jsonOpts);
+                if (profile != null)
+                {
+                    profile.EnsureMascotAppearanceInitialized();
+                    // Preserve silence if user previously selected "None" sound
+                    if (string.Equals(profile.NotificationSoundName, "None", StringComparison.OrdinalIgnoreCase))
+                    {
+                        profile.NotificationSoundEnabled = false;
+                        profile.NotificationSoundName = "SystemAsterisk";
+                    }
+
+                    // Clean removed QuickAccess routes cleanly without breaking user's kept routes
+                    var keptQuick = profile.QuickAccessRoutesCsv
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                        .Where(r => !r.Equals("Links & Search", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Smart Desktop Search", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Capture & System", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Files, Apps & Extras", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Game Mode", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Custom Banners", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Command Palette", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("AI Coding Monitor", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Analytics & Revenue", StringComparison.OrdinalIgnoreCase)
+                                    && !r.Equals("Settings & Studio", StringComparison.OrdinalIgnoreCase))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+                    if (keptQuick.Count == 0)
+                        keptQuick.AddRange(["System Monitor", "Clipboard", "File Shelf", "GogoGaga Drop", "Notes", "Calendar", "Music Player", "Settings"]);
+                    profile.QuickAccessRoutesCsv = string.Join(",", keptQuick);
+
+                    string updatedJson = System.Text.Json.JsonSerializer.Serialize(profile, jsonOpts);
+                    await using var upd = connection.CreateCommand();
+                    upd.Transaction = (SqliteTransaction)tx;
+                    upd.CommandText = "UPDATE customization_profiles SET json_data = @json, updated_at_utc = @now WHERE id = @id;";
+                    upd.Parameters.AddWithValue("@json", updatedJson);
+                    upd.Parameters.AddWithValue("@now", now);
+                    upd.Parameters.AddWithValue("@id", id);
+                    await upd.ExecuteNonQueryAsync();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        await using (var mark = connection.CreateCommand())
+        {
+            mark.Transaction = (SqliteTransaction)tx;
+            mark.CommandText = "INSERT OR IGNORE INTO schema_migrations(version, applied_at_utc) VALUES (12, @now);";
             mark.Parameters.AddWithValue("@now", now);
             await mark.ExecuteNonQueryAsync();
         }

@@ -72,7 +72,10 @@ public sealed class SmartNotificationService : INotificationService
             Description = $"[{record.SourceApp}] {title}: {message}"
         });
 
-        PlaySound(p.NotificationSoundName);
+        if (p.NotificationSoundEnabled)
+        {
+            PlaySound(p.NotificationSoundName);
+        }
         NotificationAdded?.Invoke(this, record);
         _activityBus.Publish(new AppActivityEvent(
             category.ToString(),
@@ -138,6 +141,7 @@ public sealed partial class NotificationsCenterViewModel : ObservableObject
     [ObservableProperty] private string _selectedFilter = "All";
     [ObservableProperty] private string _searchQuery = string.Empty;
     [ObservableProperty] private bool _doNotDisturb;
+    [ObservableProperty] private bool _notificationSoundEnabled = true;
     [ObservableProperty] private string _selectedSound = "SystemAsterisk";
     [ObservableProperty] private int _unreadCount;
 
@@ -159,6 +163,14 @@ public sealed partial class NotificationsCenterViewModel : ObservableObject
         _ = _settings.SaveAsync(p);
     }
 
+    partial void OnNotificationSoundEnabledChanged(bool value)
+    {
+        if (_settings.Current.NotificationSoundEnabled == value) return;
+        var p = _settings.Current.Clone();
+        p.NotificationSoundEnabled = value;
+        _ = _settings.SaveAsync(p);
+    }
+
     partial void OnSelectedSoundChanged(string value)
     {
         if (_settings.Current.NotificationSoundName == value) return;
@@ -170,6 +182,7 @@ public sealed partial class NotificationsCenterViewModel : ObservableObject
     public async Task LoadAsync()
     {
         DoNotDisturb = _settings.Current.DoNotDisturb;
+        NotificationSoundEnabled = _settings.Current.NotificationSoundEnabled;
         SelectedSound = _settings.Current.NotificationSoundName;
         _all = (await _service.GetHistoryAsync(150)).ToList();
         UnreadCount = _all.Count(n => !n.IsRead);

@@ -500,6 +500,7 @@ public sealed partial class TimerProductivityViewModel : ObservableObject, IDisp
     private readonly IStorageRepository _repository;
     private readonly INotificationService _notifications;
     private readonly IActivityBus _activityBus;
+    private readonly ISettingsService? _settings;
     private readonly System.Timers.Timer _tickTimer;
 
     private TimeSpan _countdownRemaining = TimeSpan.FromMinutes(25);
@@ -521,11 +522,13 @@ public sealed partial class TimerProductivityViewModel : ObservableObject, IDisp
     public TimerProductivityViewModel(
         IStorageRepository repository,
         INotificationService notifications,
-        IActivityBus activityBus)
+        IActivityBus activityBus,
+        ISettingsService? settings = null)
     {
         _repository = repository;
         _notifications = notifications;
         _activityBus = activityBus;
+        _settings = settings;
 
         _tickTimer = new System.Timers.Timer(250);
         _tickTimer.Elapsed += (_, _) => OnTick();
@@ -632,7 +635,10 @@ public sealed partial class TimerProductivityViewModel : ObservableObject, IDisp
     {
         IsRunning = false;
         _tickTimer.Stop();
-        System.Media.SystemSounds.Exclamation.Play();
+        if (_settings?.Current.NotificationSoundEnabled ?? true)
+        {
+            System.Media.SystemSounds.Exclamation.Play();
+        }
 
         var durationSecs = ActiveMode == "Countdown"
             ? CountdownMinutes * 60

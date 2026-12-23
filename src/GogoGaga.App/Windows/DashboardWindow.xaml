@@ -118,7 +118,7 @@
         </Style>
     </Window.Resources>
 
-    <Grid x:Name="WindowRootGrid">
+    <Grid x:Name="WindowRootGrid" Background="{DynamicResource WindowBgBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="38" />
             <RowDefinition Height="*" />
@@ -199,146 +199,81 @@
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="NavStack">
-                        <!-- HOME -->
-                        <Expander Header="HOME" Style="{StaticResource NavGroupExpanderStyle}">
-                            <StackPanel Margin="0,4,0,0">
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Overview" ToolTip="Overview">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="◈" Width="24" FontSize="14" /><TextBlock Text="Overview" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Mascot Studio" ToolTip="Mascot &amp; Eye Studio">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="◉" Width="24" FontSize="14" /><TextBlock Text="Mascot Studio" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Mini Widgets" ToolTip="Mini Widget Studio">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⊞" Width="24" FontSize="14" /><TextBlock Text="Mini Widgets" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Additional Modules" ToolTip="All Additional Modules &amp; Tools">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="☷" Width="24" FontSize="14" /><TextBlock Text="Additional Modules" /></StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Expander>
-
-                        <!-- PRODUCTIVITY -->
-                        <Expander Header="PRODUCTIVITY" Style="{StaticResource NavGroupExpanderStyle}">
-                            <StackPanel Margin="0,4,0,0">
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Clipboard" ToolTip="Clipboard History">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="❏" Width="24" FontSize="14" /><TextBlock Text="Clipboard" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notes" ToolTip="Notes &amp; Checklists">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="✎" Width="24" FontSize="14" /><TextBlock Text="Notes" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Links &amp; Search" ToolTip="Links &amp; Quick Search">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="🌐" Width="24" FontSize="14" /><TextBlock Text="Links &amp; Search" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Focus Radar" ToolTip="Focus Radar &amp; Productivity">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="◎" Width="24" FontSize="14" /><TextBlock Text="Focus Radar" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Calendar" ToolTip="Calendar &amp; Reminders">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="▦" Width="24" FontSize="14" /><TextBlock Text="Calendar" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Command Palette" ToolTip="Command Palette (Ctrl+Space)">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⌘" Width="24" FontSize="14" /><TextBlock Text="Command Palette" /></StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Expander>
-
-                        <!-- FILES -->
-                        <Expander Header="FILES" Style="{StaticResource NavGroupExpanderStyle}">
-                            <StackPanel Margin="0,4,0,0">
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="File Shelf" ToolTip="Smart File Drop 2.0">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="▥" Width="24" FontSize="14" /><TextBlock Text="File Shelf" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="GogoGaga Drop" ToolTip="GogoGaga Drop (LAN Wi-Fi)">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⇅" Width="24" FontSize="14" /><TextBlock Text="GogoGaga Drop" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Cross-Device Clipboard" ToolTip="Cross-Device Clipboard &amp; Pairing">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="📱" Width="24" FontSize="14" /><TextBlock Text="Cross-Device Clip" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Smart Desktop Search" ToolTip="Smart Desktop Search">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="🔎" Width="24" FontSize="14" /><TextBlock Text="Smart Search" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Backup &amp; Restore" ToolTip="Backup &amp; Restore Centre">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="💾" Width="24" FontSize="14" /><TextBlock Text="Backup &amp; Restore" /></StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Expander>
-
-                        <!-- SYSTEM -->
-                        <Expander Header="SYSTEM" Style="{StaticResource NavGroupExpanderStyle}">
-                            <StackPanel Margin="0,4,0,0">
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="System Monitor" ToolTip="Live System Monitor">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="▤" Width="24" FontSize="14" /><TextBlock Text="System Monitor" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notifications" ToolTip="Smart Notification Center">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="🔔" Width="24" FontSize="14" /><TextBlock Text="Notifications" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Battery Saver" ToolTip="Battery &amp; Performance Saver">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="🔋" Width="24" FontSize="14" /><TextBlock Text="Battery Saver" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Desktop Integrations" ToolTip="Desktop Integrations">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⚡" Width="24" FontSize="14" /><TextBlock Text="Desktop Integrations" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Game Mode" ToolTip="Game Mode HUD">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="🎮" Width="24" FontSize="14" /><TextBlock Text="Game Mode" /></StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Expander>
-
-                        <!-- PERSONALIZATION -->
-                        <Expander Header="PERSONALIZATION" Style="{StaticResource NavGroupExpanderStyle}">
-                            <StackPanel Margin="0,4,0,0">
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notch Studio" ToolTip="Notch &amp; Edge Light Studio">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="▭" Width="24" FontSize="14" /><TextBlock Text="Notch Studio" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Custom Banners" ToolTip="Custom Message Banners">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⚑" Width="24" FontSize="14" /><TextBlock Text="Custom Banners" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Module Manager" ToolTip="Module Manager">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="◩" Width="24" FontSize="14" /><TextBlock Text="Module Manager" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Profiles" ToolTip="Personalization Profiles">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="◫" Width="24" FontSize="14" /><TextBlock Text="Profiles" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Edge Gestures" ToolTip="Desktop Edge Gestures">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="✋" Width="24" FontSize="14" /><TextBlock Text="Edge Gestures" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Settings" ToolTip="Settings &amp; Studio">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⚙" Width="24" FontSize="14" /><TextBlock Text="Settings &amp; Studio" /></StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Expander>
-
-                        <!-- UTILITIES -->
-                        <Expander Header="UTILITIES" Style="{StaticResource NavGroupExpanderStyle}">
-                            <StackPanel Margin="0,4,0,0">
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Music Player" ToolTip="Media &amp; Music Player">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="♫" Width="24" FontSize="14" /><TextBlock Text="Music Player" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="File Converter" ToolTip="Image File Converter">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⇄" Width="24" FontSize="14" /><TextBlock Text="File Converter" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Weather &amp; Converter" ToolTip="Weather &amp; Converter">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="☀" Width="24" FontSize="14" /><TextBlock Text="Weather &amp; Converter" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Calculator &amp; Timer" ToolTip="Calculator &amp; Timer">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⏱" Width="24" FontSize="14" /><TextBlock Text="Calculator &amp; Timer" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Developer Utilities" ToolTip="Developer Utilities">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="⌨" Width="24" FontSize="14" /><TextBlock Text="Developer Utilities" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="AI Coding Monitor" ToolTip="AI Coding Activity Monitor">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="✦" Width="24" FontSize="14" /><TextBlock Text="AI Coding Monitor" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Analytics &amp; Revenue" ToolTip="Website Analytics &amp; Revenue">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="📈" Width="24" FontSize="14" /><TextBlock Text="Analytics &amp; Revenue" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Capture &amp; System" ToolTip="Capture &amp; System Controls">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="📷" Width="24" FontSize="14" /><TextBlock Text="Capture &amp; System" /></StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Files, Apps &amp; Extras" ToolTip="Files, Apps &amp; Extras">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="✦" Width="24" FontSize="14" /><TextBlock Text="Files, Apps &amp; Extras" /></StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Expander>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Overview" ToolTip="Overview">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="◈" Width="24" FontSize="14" /><TextBlock Text="Overview" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Mascot Studio" ToolTip="Mascot &amp; Eye Studio">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="◉" Width="24" FontSize="14" /><TextBlock Text="Mascot Studio" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notch Studio" ToolTip="Notch &amp; Edge Light Studio">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="▭" Width="24" FontSize="14" /><TextBlock Text="Notch Studio" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Mini Widgets" ToolTip="Mini Widget Studio">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="⊞" Width="24" FontSize="14" /><TextBlock Text="Mini Widgets" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Clipboard" ToolTip="Clipboard History">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="❏" Width="24" FontSize="14" /><TextBlock Text="Clipboard" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notes" ToolTip="Notes &amp; Checklists">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="✎" Width="24" FontSize="14" /><TextBlock Text="Notes" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Focus Radar" ToolTip="Focus Radar &amp; Productivity">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="◎" Width="24" FontSize="14" /><TextBlock Text="Focus Radar" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Calendar" ToolTip="Calendar &amp; Reminders">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="▦" Width="24" FontSize="14" /><TextBlock Text="Calendar" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="File Shelf" ToolTip="Smart File Drop 2.0">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="▥" Width="24" FontSize="14" /><TextBlock Text="File Shelf" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="GogoGaga Drop" ToolTip="GogoGaga Drop (LAN Wi-Fi)">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="⇅" Width="24" FontSize="14" /><TextBlock Text="GogoGaga Drop" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="File Converter" ToolTip="Universal File Converter">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="⇄" Width="24" FontSize="14" /><TextBlock Text="File Converter" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Music Player" ToolTip="Media &amp; Music Player">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="♫" Width="24" FontSize="14" /><TextBlock Text="Music Player" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Weather &amp; Converter" ToolTip="Weather &amp; Converter">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="☀" Width="24" FontSize="14" /><TextBlock Text="Weather &amp; Converter" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Calculator &amp; Timer" ToolTip="Calculator &amp; Timer">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="⏱" Width="24" FontSize="14" /><TextBlock Text="Calculator &amp; Timer" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Developer Utilities" ToolTip="Developer Utilities">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="⌨" Width="24" FontSize="14" /><TextBlock Text="Developer Utilities" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="System Monitor" ToolTip="Live System Monitor">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="▤" Width="24" FontSize="14" /><TextBlock Text="System Monitor" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Notifications" ToolTip="Smart Notification Center">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="🔔" Width="24" FontSize="14" /><TextBlock Text="Notifications" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Cross-Device Clipboard" ToolTip="Cross-Device Clipboard &amp; Pairing">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="📱" Width="24" FontSize="14" /><TextBlock Text="Cross-Device Clip" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Battery Saver" ToolTip="Battery &amp; Performance Saver">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="🔋" Width="24" FontSize="14" /><TextBlock Text="Battery Saver" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Profiles" ToolTip="Personalization Profiles">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="◫" Width="24" FontSize="14" /><TextBlock Text="Profiles" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Edge Gestures" ToolTip="Desktop Edge Gestures">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="✋" Width="24" FontSize="14" /><TextBlock Text="Edge Gestures" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Desktop Integrations" ToolTip="Desktop Integrations">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="⚡" Width="24" FontSize="14" /><TextBlock Text="Desktop Integrations" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Module Manager" ToolTip="Module Manager">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="◩" Width="24" FontSize="14" /><TextBlock Text="Module Manager" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Backup &amp; Restore" ToolTip="Backup &amp; Restore Centre">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="💾" Width="24" FontSize="14" /><TextBlock Text="Backup &amp; Restore" /></StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SidebarNavBtnStyle}" Click="OnNavClick" CommandParameter="Settings" ToolTip="Settings">
+                            <StackPanel Orientation="Horizontal"><TextBlock Text="⚙" Width="24" FontSize="14" /><TextBlock Text="Settings" /></StackPanel>
+                        </Button>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>

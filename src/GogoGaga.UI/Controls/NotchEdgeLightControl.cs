@@ -494,7 +494,7 @@ public sealed class NotchEdgeLightControl : FrameworkElement
             pts[i0].Y + (pts[i1].Y - pts[i0].Y) * frac);
     }
 
-    private static Geometry BuildRoundedRectPath(Rect r, CornerRadius cr, bool isFilled = false)
+    public static Geometry BuildRoundedRectPath(Rect r, CornerRadius cr, bool isFilled = false)
     {
         double tl = Math.Min(cr.TopLeft, Math.Min(r.Width, r.Height) * 0.5);
         double tr = Math.Min(cr.TopRight, Math.Min(r.Width, r.Height) * 0.5);

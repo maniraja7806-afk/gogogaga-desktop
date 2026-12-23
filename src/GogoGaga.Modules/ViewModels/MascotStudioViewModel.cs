@@ -302,8 +302,40 @@ public sealed partial class MascotStudioViewModel : ObservableObject
     public async Task SyncActiveEyePresetLiveAsync()
     {
         await _repository.UpsertEyePresetAsync(ActiveEyePreset);
+        await _repository.UpsertMascotPresetAsync(ActiveMascotPreset);
         await ReloadListsKeepingSelectionAsync();
         NotifyVisualChanged();
+    }
+
+    [RelayCommand]
+    public async Task SelectMascotSkinAsync(MascotSkin skin)
+    {
+        var matchingPreset = MascotPresets.FirstOrDefault(p => p.Skin == skin);
+        if (matchingPreset != null && matchingPreset.Id != ActiveMascotPreset.Id)
+        {
+            await SelectMascotPresetAsync(matchingPreset);
+            return;
+        }
+        ActiveMascotPreset.Skin = skin;
+        await _repository.UpsertMascotPresetAsync(ActiveMascotPreset);
+        await ReloadListsKeepingSelectionAsync();
+        NotifyVisualChanged();
+        StatusMessage = $"Mascot skin updated to {skin}.";
+    }
+
+    [RelayCommand]
+    public void ApplyPreview()
+    {
+        NotifyVisualChanged();
+        StatusMessage = "Applied mascot changes to live desktop preview (click Save Changes to persist).";
+    }
+
+    [RelayCommand]
+    public async Task CancelChangesAsync()
+    {
+        await LoadAsync();
+        NotifyVisualChanged();
+        StatusMessage = "Reverted to last saved mascot & eye settings.";
     }
 
     [RelayCommand]

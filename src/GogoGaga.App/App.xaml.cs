@@ -23,9 +23,6 @@ public partial class App : System.Windows.Application
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private IslandWindow? _islandWindow;
     private DashboardWindow? _dashboardWindow;
-    private CommandPaletteWindow? _paletteWindow;
-    private CustomBannerWindow? _bannerWindow;
-    private GameModeOverlayWindow? _gameOverlayWindow;
 
     public IServiceProvider Services => _services!;
 
@@ -87,17 +84,6 @@ public partial class App : System.Windows.Application
         _ = _services.GetRequiredService<FocusRadarViewModel>().LoadAsync();
         _ = _services.GetRequiredService<ModuleManagerViewModel>().LoadAsync();
 
-        // Wire Floating Custom Message Banner & Anti-Cheat-Safe Game Mode Overlay
-        _bannerWindow = _services.GetRequiredService<CustomBannerWindow>();
-        var bannerVm = _services.GetRequiredService<CustomBannerViewModel>();
-        bannerVm.PreviewBannerRequested += (_, item) => Dispatcher.Invoke(() => _bannerWindow.ShowBanner(item));
-        bannerVm.DismissBannerRequested += (_, _) => Dispatcher.Invoke(() => _bannerWindow.Hide());
-        _bannerWindow.BannerClicked += (_, _) => Dispatcher.Invoke(() => OpenDashboardTab("Custom Banners"));
-
-        _gameOverlayWindow = _services.GetRequiredService<GameModeOverlayWindow>();
-        if (settings.Current.GameModeEnabled)
-            _gameOverlayWindow.Show();
-
         // Start Windows hooks & background companion services
         _services.GetRequiredService<MascotReactionService>();
         _services.GetRequiredService<FocusTrackingService>();
@@ -108,24 +94,12 @@ public partial class App : System.Windows.Application
         _services.GetRequiredService<BackupRestoreService>();
         _services.GetRequiredService<ClipboardMonitorService>().Start();
 
-        var paletteService = _services.GetRequiredService<CommandPaletteService>();
-        paletteService.NavigateFeature = route => Dispatcher.Invoke(() => OpenDashboardTab(route));
-        paletteService.StartQuickTimerMinutes = mins => Dispatcher.Invoke(() =>
-        {
-            var tvm = _services.GetRequiredService<TimerProductivityViewModel>();
-            tvm.CountdownMinutes = mins;
-            tvm.SelectMode("Countdown");
-            if (!tvm.IsRunning) tvm.StartPauseCommand.Execute(null);
-        });
-
         _services.GetRequiredService<FileShelfViewModel>().OpenDropRequested += (_, _) =>
             Dispatcher.Invoke(() => OpenDashboardTab("GogoGaga Drop"));
 
         var hotkey = _services.GetRequiredService<GlobalHotkeyService>();
         hotkey.HotkeyPressed += (_, _) => Dispatcher.Invoke(ToggleIslandOrDashboard);
-        hotkey.PaletteHotkeyPressed += (_, _) => Dispatcher.Invoke(OpenCommandPalette);
         hotkey.Register(settings.Current.GlobalHotkey);
-        hotkey.RegisterPalette(settings.Current.CommandPaletteHotkey);
 
         CreateTrayIcon();
 
@@ -164,7 +138,6 @@ public partial class App : System.Windows.Application
         services.AddSingleton<PerformanceOptimizationService>();
         services.AddSingleton<DevicePairingService>();
         services.AddSingleton<IslandPositioningService>();
-        services.AddSingleton<DesktopSearchService>();
         services.AddSingleton<BackupRestoreService>();
         services.AddSingleton<MiniWidgetService>();
 
@@ -177,15 +150,11 @@ public partial class App : System.Windows.Application
         services.AddSingleton<EdgeGesturesViewModel>();
         services.AddSingleton<BatterySaverViewModel>();
         services.AddSingleton<CrossDeviceClipboardViewModel>();
-        services.AddSingleton<DesktopSearchViewModel>();
         services.AddSingleton<BackupRestoreViewModel>();
         services.AddSingleton<MiniWidgetsViewModel>();
-        services.AddSingleton<CommandPaletteService>();
-        services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<MascotStudioViewModel>();
         services.AddSingleton<ClipboardViewModel>();
         services.AddSingleton<NotesViewModel>();
-        services.AddSingleton<LinksSearchViewModel>();
         services.AddSingleton<WeatherViewModel>();
         services.AddSingleton<ConverterViewModel>();
         services.AddSingleton<DropViewModel>();
@@ -196,23 +165,13 @@ public partial class App : System.Windows.Application
         services.AddSingleton<TimerProductivityViewModel>();
         services.AddSingleton<CalendarViewModel>();
         services.AddSingleton<DevUtilitiesViewModel>();
-        services.AddSingleton<FileUtilitiesViewModel>();
-        services.AddSingleton<AppLauncherViewModel>();
         services.AddSingleton<WorldClockViewModel>();
-        services.AddSingleton<ExtraUtilitiesViewModel>();
         services.AddSingleton<CustomizationStudioViewModel>();
-        services.AddSingleton<CustomBannerViewModel>();
         services.AddSingleton<ModuleManagerViewModel>();
         services.AddSingleton<FileConverterViewModel>();
-        services.AddSingleton<AiCodingMonitorViewModel>();
-        services.AddSingleton<GameModeViewModel>();
-        services.AddSingleton<AnalyticsAndRevenueViewModel>();
 
         services.AddSingleton<IslandWindow>();
         services.AddSingleton<DashboardWindow>();
-        services.AddSingleton<CommandPaletteWindow>();
-        services.AddSingleton<CustomBannerWindow>();
-        services.AddSingleton<GameModeOverlayWindow>();
     }
 
     public async void OpenClipboardEntryHighlight()
@@ -249,13 +208,6 @@ public partial class App : System.Windows.Application
         }
         if (!_islandWindow.IsVisible) _islandWindow.Show();
         _islandWindow.ToggleExpandFromHotkey();
-    }
-
-    public async void OpenCommandPalette()
-    {
-        if (_services == null) return;
-        _paletteWindow ??= _services.GetRequiredService<CommandPaletteWindow>();
-        await _paletteWindow.OpenAndFocusAsync();
     }
 
     private void CreateTrayIcon()

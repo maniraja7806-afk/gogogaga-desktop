@@ -24,7 +24,8 @@
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <CheckBox Content="Do Not Disturb" IsChecked="{Binding DoNotDisturb}" Margin="0,0,12,0" VerticalAlignment="Center" />
-                <ComboBox ItemsSource="{Binding SoundOptions}" SelectedItem="{Binding SelectedSound}" Width="140" Margin="0,0,10,0" />
+                <CheckBox Content="Notification Sound ON" IsChecked="{Binding NotificationSoundEnabled}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding SoundOptions}" SelectedItem="{Binding SelectedSound}" IsEnabled="{Binding NotificationSoundEnabled}" Width="140" Margin="0,0,10,0" />
                 <Button Content="Test Alert" Style="{StaticResource GhostButtonStyle}" Command="{Binding SendTestNotificationCommand}" Margin="0,0,8,0" />
                 <Button Content="Mark All Read" Style="{StaticResource GhostButtonStyle}" Command="{Binding MarkAllReadCommand}" Margin="0,0,8,0" />
                 <Button Content="Clear All" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding ClearAllCommand}" />

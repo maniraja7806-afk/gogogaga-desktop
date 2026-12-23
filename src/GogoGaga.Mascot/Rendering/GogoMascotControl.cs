@@ -65,7 +65,8 @@ public sealed class GogoMascotControl : FrameworkElement
 
     private static double ComputeReferenceScale(double w, double h)
     {
-        double fit = Math.Min(Math.Max(20, w) / 112.0, Math.Max(14, h) / 64.0);
+        // Reserve ~2 px outer breathing room on each edge so upper bubbles & bottom oval stroke never clip
+        double fit = Math.Min(Math.Max(16, w - 4.0) / 112.0, Math.Max(12, h - 4.0) / 62.0);
         return Math.Clamp(fit, 0.24, 4.5);
     }
 
@@ -80,7 +81,8 @@ public sealed class GogoMascotControl : FrameworkElement
         if (ShouldRenderReferenceDesign(eye, app))
         {
             double u = ComputeReferenceScale(w, h);
-            halfGap = 22.0 * u;
+            double spacingDelta = Math.Clamp((eye.EyeSpacing - 24.0) * 0.20, -3.5, 3.5);
+            halfGap = (22.0 + spacingDelta) * u;
         }
         else
         {
@@ -681,15 +683,21 @@ public sealed class GogoMascotControl : FrameworkElement
     {
         double u = ComputeReferenceScale(w, h);
         double cx = w * 0.5;
-        double cy = h * 0.5 + (ShowMascotBody ? 1.5 * u : 0);
+        double cy = h * 0.5 + (ShowMascotBody ? 1.0 * u : 0);
 
         double ovalW = 100.0 * u;
         double ovalH = 50.0 * u;
-        double ovalRadius = ovalH * 0.5;
+        double ovalRadius = mascot.Skin switch
+        {
+            MascotSkin.Robot => Math.Min(ovalH * 0.34, 14.0 * u),
+            MascotSkin.Cyber => Math.Min(ovalH * 0.32, 13.0 * u),
+            _ => ovalH * 0.5
+        };
         var ovalRect = new Rect(cx - ovalW * 0.5, cy - ovalH * 0.5, ovalW, ovalH);
 
-        double leftEyeCx = cx - 22.0 * u;
-        double rightEyeCx = cx + 22.0 * u;
+        double spacingDelta = Math.Clamp((eye.EyeSpacing - 24.0) * 0.20, -3.5, 3.5);
+        double leftEyeCx = cx - (22.0 + spacingDelta) * u;
+        double rightEyeCx = cx + (22.0 + spacingDelta) * u;
         double eyeD = 35.0 * u;
         double eyeR = eyeD * 0.5;
 
@@ -700,35 +708,50 @@ public sealed class GogoMascotControl : FrameworkElement
 
         if (ShowMascotBody)
         {
-            // Upper-left & upper-right decorative bubbles (drawn behind main oval shoulder)
-            double bubbleR = 7.4 * u;
+            // Upper-left & upper-right decorative bubbles (Minimal omits shoulder ears for clean capsule look)
+            double bubbleR = mascot.Skin is MascotSkin.Cute or MascotSkin.Playful ? 8.3 * u : 7.4 * u;
             var leftBubbleCenter = new Point(cx - 33.5 * u, cy - 20.5 * u);
             var rightBubbleCenter = new Point(cx + 33.5 * u, cy - 20.5 * u);
 
-            var bubbleGlowCol = ParseColor(app.BubbleGlowColorHex, Color.FromRgb(56, 189, 248));
-            double bubbleGlowI = Math.Clamp(app.BubbleGlowIntensity, 0, 1) * Math.Clamp(app.BubbleGlowOpacity, 0, 1);
-            if (bubbleGlowI > 0.01)
+            var skinAccent = ParseColor(mascot.AccentColorHex, Color.FromRgb(56, 189, 248));
+            if (mascot.Skin == MascotSkin.Robot)
             {
-                double bGlowR = bubbleR * (1.1 + 0.85 * Math.Clamp(app.BubbleGlowRadius, 0.3, 2.0));
-                byte bAlpha = (byte)Math.Clamp(bubbleGlowI * 145, 0, 200);
-                var bGlowBrush = new RadialGradientBrush(
-                    Color.FromArgb(bAlpha, bubbleGlowCol.R, bubbleGlowCol.G, bubbleGlowCol.B),
-                    Color.FromArgb(0, bubbleGlowCol.R, bubbleGlowCol.G, bubbleGlowCol.B));
-                dc.DrawEllipse(bGlowBrush, null, leftBubbleCenter, bGlowR, bGlowR);
-                dc.DrawEllipse(bGlowBrush, null, rightBubbleCenter, bGlowR, bGlowR);
+                var antPen = new Pen(new SolidColorBrush(skinAccent), Math.Max(0.9, 1.5 * u));
+                dc.DrawLine(antPen, new Point(cx, ovalRect.Top), new Point(cx, ovalRect.Top - 5.2 * u));
+                dc.DrawEllipse(new SolidColorBrush(skinAccent), null, new Point(cx, ovalRect.Top - 6.0 * u), 2.1 * u, 2.1 * u);
             }
 
-            var leftBubbleFill = ParseColor(app.LeftBubbleColorHex, Color.FromRgb(17, 26, 46));
-            var rightBubbleFill = ParseColor(app.EffectiveRightBubbleColorHex, leftBubbleFill);
-            var leftBubbleBorder = ParseColor(app.LeftBubbleBorderColorHex, Color.FromRgb(56, 189, 248));
-            var rightBubbleBorder = ParseColor(app.EffectiveRightBubbleBorderHex, leftBubbleBorder);
+            if (mascot.Skin != MascotSkin.Minimal)
+            {
+                var bubbleGlowCol = ParseColor(app.BubbleGlowColorHex, Color.FromRgb(56, 189, 248));
+                double bubbleGlowI = Math.Clamp(app.BubbleGlowIntensity, 0, 1) * Math.Clamp(app.BubbleGlowOpacity, 0, 1);
+                if (bubbleGlowI > 0.01)
+                {
+                    double bGlowR = bubbleR * (1.1 + 0.85 * Math.Clamp(app.BubbleGlowRadius, 0.3, 2.0));
+                    byte bAlpha = (byte)Math.Clamp(bubbleGlowI * 145, 0, 200);
+                    var bGlowBrush = new RadialGradientBrush(
+                        Color.FromArgb(bAlpha, bubbleGlowCol.R, bubbleGlowCol.G, bubbleGlowCol.B),
+                        Color.FromArgb(0, bubbleGlowCol.R, bubbleGlowCol.G, bubbleGlowCol.B));
+                    dc.DrawEllipse(bGlowBrush, null, leftBubbleCenter, bGlowR, bGlowR);
+                    dc.DrawEllipse(bGlowBrush, null, rightBubbleCenter, bGlowR, bGlowR);
+                }
 
-            dc.DrawEllipse(new SolidColorBrush(leftBubbleFill), new Pen(new SolidColorBrush(leftBubbleBorder), Math.Max(0.9, 1.55 * u)), leftBubbleCenter, bubbleR, bubbleR);
-            dc.DrawEllipse(new SolidColorBrush(rightBubbleFill), new Pen(new SolidColorBrush(rightBubbleBorder), Math.Max(0.9, 1.55 * u)), rightBubbleCenter, bubbleR, bubbleR);
+                var leftBubbleFill = ParseColor(app.LeftBubbleColorHex, Color.FromRgb(17, 26, 46));
+                var rightBubbleFill = ParseColor(app.EffectiveRightBubbleColorHex, leftBubbleFill);
+                var leftBubbleBorder = ParseColor(app.LeftBubbleBorderColorHex, Color.FromRgb(56, 189, 248));
+                var rightBubbleBorder = ParseColor(app.EffectiveRightBubbleBorderHex, leftBubbleBorder);
+
+                dc.DrawEllipse(new SolidColorBrush(leftBubbleFill), new Pen(new SolidColorBrush(leftBubbleBorder), Math.Max(0.9, 1.55 * u)), leftBubbleCenter, bubbleR, bubbleR);
+                dc.DrawEllipse(new SolidColorBrush(rightBubbleFill), new Pen(new SolidColorBrush(rightBubbleBorder), Math.Max(0.9, 1.55 * u)), rightBubbleCenter, bubbleR, bubbleR);
+            }
 
             // Subtle outer oval glow
-            var ovalGlowCol = ParseColor(app.OvalGlowColorHex, Color.FromRgb(56, 189, 248));
+            var ovalGlowCol = mascot.Skin == MascotSkin.Neon
+                ? skinAccent
+                : ParseColor(app.OvalGlowColorHex, Color.FromRgb(56, 189, 248));
             double ovalGlowI = Math.Clamp(app.OvalGlowIntensity, 0, 1) * Math.Clamp(app.OvalGlowOpacity, 0, 1);
+            if (mascot.Skin == MascotSkin.Neon)
+                ovalGlowI = Math.Max(ovalGlowI, 0.65);
             if (ovalGlowI > 0.01)
             {
                 double gRad = Math.Clamp(app.OvalGlowRadius, 0.3, 2.0);
@@ -741,9 +764,14 @@ public sealed class GogoMascotControl : FrameworkElement
                 }
             }
 
-            // Main horizontal pill/oval container
-            var ovalBg = ParseColor(app.OvalBackgroundColorHex, Color.FromRgb(14, 22, 39));
-            var ovalInner = ParseColor(app.OvalInnerGlowColorHex, Color.FromRgb(27, 44, 74));
+            // Main horizontal pill/oval container (preserve user OvalBackgroundColorHex if customized, else reflect selected mascot skin)
+            bool hasDefaultOvalBg = string.Equals(app.OvalBackgroundColorHex, "#0E1627", StringComparison.OrdinalIgnoreCase);
+            var ovalBg = hasDefaultOvalBg && mascot.Skin != MascotSkin.Futuristic
+                ? ParseColor(mascot.BodyColorHex, Color.FromRgb(14, 22, 39))
+                : ParseColor(app.OvalBackgroundColorHex, Color.FromRgb(14, 22, 39));
+            var ovalInner = hasDefaultOvalBg && mascot.Skin != MascotSkin.Futuristic
+                ? ParseColor(mascot.BodySecondaryColorHex, Color.FromRgb(27, 44, 74))
+                : ParseColor(app.OvalInnerGlowColorHex, Color.FromRgb(27, 44, 74));
             var ovalBorder = ParseColor(app.OvalBorderColorHex, Color.FromRgb(56, 189, 248));
             byte ovalBorderAlpha = (byte)Math.Clamp(Math.Round(Math.Clamp(app.OvalBorderOpacity, 0, 1) * 255), 0, 255);
             var ovalBorderBrush = new SolidColorBrush(Color.FromArgb(ovalBorderAlpha, ovalBorder.R, ovalBorder.G, ovalBorder.B));
@@ -753,7 +781,21 @@ public sealed class GogoMascotControl : FrameworkElement
                 RadiusX = 0.65,
                 RadiusY = 0.85
             };
-            dc.DrawRoundedRectangle(ovalFill, new Pen(ovalBorderBrush, Math.Max(0.9, 1.65 * u)), ovalRect, ovalRadius, ovalRadius);
+            double ovalStroke = mascot.Skin == MascotSkin.Minimal ? Math.Max(0.85, 1.2 * u) : Math.Max(0.95, 1.65 * u);
+            dc.DrawRoundedRectangle(ovalFill, new Pen(ovalBorderBrush, ovalStroke), ovalRect, ovalRadius, ovalRadius);
+
+            if (mascot.Skin == MascotSkin.Cyber)
+            {
+                var tickPen = new Pen(new SolidColorBrush(Color.FromArgb(190, skinAccent.R, skinAccent.G, skinAccent.B)), Math.Max(0.8, 1.15 * u));
+                dc.DrawLine(tickPen, new Point(cx - 10 * u, ovalRect.Top + 3 * u), new Point(cx + 10 * u, ovalRect.Top + 3 * u));
+                dc.DrawLine(tickPen, new Point(cx - 8 * u, ovalRect.Bottom - 3 * u), new Point(cx + 8 * u, ovalRect.Bottom - 3 * u));
+            }
+            else if (mascot.Skin is MascotSkin.Cute or MascotSkin.Playful)
+            {
+                var cheekBrush = new SolidColorBrush(Color.FromArgb(95, 244, 114, 182));
+                dc.DrawEllipse(cheekBrush, null, new Point(ovalRect.Left + 10.5 * u, cy + 12.0 * u), 4.2 * u, 2.3 * u);
+                dc.DrawEllipse(cheekBrush, null, new Point(ovalRect.Right - 10.5 * u, cy + 12.0 * u), 4.2 * u, 2.3 * u);
+            }
         }
 
         // Render Lumi reference circular eyes OR whichever of the 14 eye styles / custom shapes the user selected!
@@ -822,10 +864,11 @@ public sealed class GogoMascotControl : FrameworkElement
         string iris2Hex = isLeft ? app.LeftIrisSecondaryColorHex : app.EffectiveRightIrisSecondaryHex;
         string pupilHex = isLeft ? app.LeftPupilColorHex : app.EffectiveRightPupilHex;
 
+        double br = Math.Clamp(preset.EyeBrightness, 0.4, 1.5);
         var ringCol = ParseColor(ringHex, Colors.White);
         var haloCol = ParseColor(haloHex, Color.FromRgb(124, 196, 255));
-        var iris1 = ParseColor(iris1Hex, Color.FromRgb(99, 142, 255));
-        var iris2 = ParseColor(iris2Hex, Color.FromRgb(59, 102, 245));
+        var iris1 = ApplyBrightness(ParseColor(iris1Hex, Color.FromRgb(99, 142, 255)), br);
+        var iris2 = ApplyBrightness(ParseColor(iris2Hex, Color.FromRgb(59, 102, 245)), br);
         var pupilCol = ParseColor(pupilHex, Color.FromRgb(10, 17, 32));
         var highlightCol = ParseColor(app.EyeHighlightColorHex, Colors.White);
 

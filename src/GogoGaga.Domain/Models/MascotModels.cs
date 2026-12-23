@@ -198,6 +198,7 @@ public sealed class CustomizationProfile
 
     // Notifications & Do Not Disturb
     public bool DoNotDisturb { get; set; } = false;
+    public bool NotificationSoundEnabled { get; set; } = true;
     public string NotificationSoundName { get; set; } = "SystemAsterisk";
 
     // Dynamic Island Integrations & Gestures

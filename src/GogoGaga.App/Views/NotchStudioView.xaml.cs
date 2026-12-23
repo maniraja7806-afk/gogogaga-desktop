@@ -75,9 +75,10 @@ public partial class NotchStudioView : System.Windows.Controls.UserControl
 
         PreviewMascot.Visibility = p.EyesEnabled && p.NotchStyle != NotchVisualStyle.Line ? Visibility.Visible : Visibility.Collapsed;
         PreviewMascot.Width = 60;
-        PreviewMascot.Height = 32;
+        PreviewMascot.Height = 30;
         PreviewMascot.ScaleMultiplier = 1.0;
         PreviewMascot.EyePreset = _mascotVm.ActiveEyePreset;
+        PreviewMascot.MascotPreset = _mascotVm.ActiveMascotPreset;
         PreviewMascot.Appearance = _mascotVm.EyeAppearance.LiveConfig ?? p.MascotAppearance;
 
         // Reflect HorizontalPositionPercent inside the preview container
@@ -105,6 +106,8 @@ public partial class NotchStudioView : System.Windows.Controls.UserControl
         var (l, r) = PreviewMascot.GetEyeCentersScreen();
         _previewController.Step(dt, _mascotVm.ActiveEyePreset, l.X, l.Y, r.X, r.Y, cursor.X, cursor.Y);
         PreviewMascot.EyePreset = _mascotVm.ActiveEyePreset;
+        PreviewMascot.MascotPreset = _mascotVm.ActiveMascotPreset;
+        PreviewMascot.Appearance = _mascotVm.EyeAppearance.LiveConfig ?? d.MascotAppearance;
         PreviewMascot.InvalidateAnimationFrame();
     }
 

@@ -293,6 +293,7 @@
                             <StackPanel>
                                 <WrapPanel Margin="0,0,0,10">
                                     <CheckBox Content="Notifications Master ON" IsChecked="{Binding EditableProfile.NotificationsEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Notification Sound ON" IsChecked="{Binding EditableProfile.NotificationSoundEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
                                     <CheckBox Content="Do Not Disturb" IsChecked="{Binding EditableProfile.DoNotDisturb}" Click="OnFieldChanged" Margin="0,0,14,6" />
                                     <CheckBox Content="Quiet Hours ON" IsChecked="{Binding EditableProfile.QuietHoursEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
                                 </WrapPanel>
@@ -339,9 +340,7 @@
                             <StackPanel>
                                 <WrapPanel Margin="0,0,0,10">
                                     <CheckBox Content="System Monitor Polling ON" IsChecked="{Binding EditableProfile.SystemMonitorEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Show Alerts Inside Expanded Notch" IsChecked="{Binding EditableProfile.ShowAlertsInExpandedNotch}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Game Mode Overlay" IsChecked="{Binding EditableProfile.GameModeEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Click-Through Overlay" IsChecked="{Binding EditableProfile.GameModeClickThrough}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                    <CheckBox Content="Show Alerts Inside Expanded Notch" IsChecked="{Binding EditableProfile.ShowAlertsInExpandedNotch}" Click="OnFieldChanged" Margin="0,0,0,6" />
                                 </WrapPanel>
                                 <UniformGrid Columns="4">
                                     <StackPanel Margin="0,0,10,0">
@@ -499,8 +498,7 @@
                                 <TextBlock Text="Manage modules, dashboard Quick Access tiles, weather provider, and live integrations." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                                <Button Content="Module Manager →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Module Manager" Margin="0,0,8,0" />
-                                <Button Content="All Modules →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Additional Modules" />
+                                <Button Content="Module Manager →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="Module Manager" />
                             </StackPanel>
                         </DockPanel>
 
@@ -532,8 +530,7 @@
                                 </UniformGrid>
                                 <WrapPanel>
                                     <CheckBox Content="Use Celsius (°C)" IsChecked="{Binding EditableProfile.UseCelsius}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="24-Hour Clock" IsChecked="{Binding EditableProfile.Use24HourClock}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="AI Coding Activity Monitor" IsChecked="{Binding EditableProfile.AiCodingMonitorEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                    <CheckBox Content="24-Hour Clock" IsChecked="{Binding EditableProfile.Use24HourClock}" Click="OnFieldChanged" Margin="0,0,0,6" />
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -644,12 +641,11 @@
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="GogoGaga Desktop Companion — v3.0.0" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, Win32 GetSystemPowerStatus, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V11)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
+                                <TextBlock Text="GogoGaga Desktop Companion — v3.1.0" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, Win32 GetSystemPowerStatus, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V12)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
                                 <TextBlock Text="Privacy Commitment: Cursor tracking uses mouse screen coordinates only — never camera, webcam, keystrokes, or biometrics." FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <TextBlock Text="Repository: https://github.com/maniraja7806-afk/gogogaga-desktop" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="License: MIT License • Copyright (c) 2026 maniraja7806-afk" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,12" />
-                                <Button Content="Explore Additional Modules" Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Left" Click="OnOpenSubStudio" Tag="Additional Modules" />
+                                <TextBlock Text="License: MIT License • Copyright (c) 2026 maniraja7806-afk" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

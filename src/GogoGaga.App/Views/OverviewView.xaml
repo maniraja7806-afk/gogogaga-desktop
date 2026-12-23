@@ -15,8 +15,8 @@
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                    <Button Content="⌘ Command Palette" Style="{StaticResource GhostButtonStyle}" Padding="12,7" Margin="0,0,8,0" Click="OnOpenCommandPaletteClick" />
-                    <Button Content="All Modules →" Style="{StaticResource PrimaryButtonStyle}" Padding="14,7" Click="OnLaunchTab" Tag="Additional Modules" />
+                    <Button Content="Notch Studio" Style="{StaticResource GhostButtonStyle}" Padding="12,7" Margin="0,0,8,0" Click="OnLaunchTab" Tag="Notch Studio" />
+                    <Button Content="Settings →" Style="{StaticResource PrimaryButtonStyle}" Padding="14,7" Click="OnLaunchTab" Tag="Settings" />
                 </StackPanel>
             </DockPanel>
 

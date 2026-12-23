@@ -17,7 +17,9 @@
                             BorderThickness="1" CornerRadius="10" Padding="12,6" Margin="0,0,8,0">
                         <CheckBox Content="Mascot Eyes ON" IsChecked="{Binding EyesEnabled}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </Border>
-                    <Button Content="Reset Default" Style="{StaticResource GhostButtonStyle}" Command="{Binding RestoreDefaultsCommand}" Margin="0,0,8,0" />
+                    <Button Content="Reset Default" Style="{StaticResource GhostButtonStyle}" Command="{Binding RestoreDefaultsCommand}" Margin="0,0,6,0" />
+                    <Button Content="Cancel" Style="{StaticResource GhostButtonStyle}" Command="{Binding CancelChangesCommand}" Margin="0,0,6,0" />
+                    <Button Content="Apply" Style="{StaticResource GhostButtonStyle}" Command="{Binding ApplyPreviewCommand}" Margin="0,0,6,0" />
                     <Button Content="Save Changes" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveChangesCommand}" />
                 </StackPanel>
             </DockPanel>
@@ -350,11 +352,11 @@
                     <UniformGrid Columns="3" Margin="0,10,0,8">
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Text="Mascot Skin" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <ComboBox ItemsSource="{Binding MascotSkins}" SelectedItem="{Binding ActiveMascotPreset.Skin}" />
+                            <ComboBox ItemsSource="{Binding MascotSkins}" SelectedItem="{Binding ActiveMascotPreset.Skin}" SelectionChanged="OnMascotSkinEnumChanged" />
                         </StackPanel>
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Text="Animation Personality" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                            <ComboBox ItemsSource="{Binding Personalities}" SelectedItem="{Binding SelectedPersonality}" />
+                            <ComboBox ItemsSource="{Binding Personalities}" SelectedItem="{Binding SelectedPersonality}" SelectionChanged="OnVisualControlChanged" />
                         </StackPanel>
                         <StackPanel>
                             <TextBlock Text="Body / Shell Colour" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />

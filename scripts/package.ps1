@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "3.0.0",
+    [string]$Version = "3.1.0",
     [switch]$SkipPublish
 )
 
@@ -34,6 +34,11 @@ Write-Host "Created self-contained package: $zipOut"
 $wixCmd = Get-Command wix -ErrorAction SilentlyContinue
 if ($wixCmd) {
     $msiOut = Join-Path $outDir "GogoGaga-$Version-win-x64.msi"
-    & wix build installer\Package.wxs -arch x64 -o $msiOut
+    Push-Location (Join-Path $root "installer")
+    try {
+        & wix build Package.wxs -arch x64 -o $msiOut
+        if ($LASTEXITCODE -ne 0) { throw "WiX MSI build failed with exit code $LASTEXITCODE" }
+    }
+    finally { Pop-Location }
     Write-Host "Created MSI installer: $msiOut"
 }
