@@ -20,17 +20,21 @@ public enum ShellReleaseOutcome
 public sealed class FloatingIslandInteractionController
 {
     private const long ToggleDeduplicationWindowMs = 260;
+    private const long ExplicitCollapseSuppressMs = 650;
 
     private bool _isPressed;
     private bool _isDragging;
     private bool _pressedOnInteractiveControl;
     private bool _pressedOnExpandedMascot;
+    private bool _explicitCollapseSuppressHover;
+    private long _lastExplicitCollapseMs = -10000;
     private double _pressStartScreenX;
     private double _pressStartScreenY;
     private long _lastToggleTimestampMs = -10000;
 
     public bool IsPressed => _isPressed;
     public bool IsDragging => _isDragging;
+    public bool IsHoverExpandSuppressed => _explicitCollapseSuppressHover;
 
     public void BeginPress(
         double cursorScreenX,
@@ -127,6 +131,36 @@ public sealed class FloatingIslandInteractionController
         _isDragging = false;
         _pressedOnInteractiveControl = false;
         _pressedOnExpandedMascot = false;
+    }
+
+    public void MarkExplicitCollapse(long nowMs)
+    {
+        _explicitCollapseSuppressHover = true;
+        _lastExplicitCollapseMs = nowMs;
+    }
+
+    public void NotifyPointerExitedShell()
+    {
+        _explicitCollapseSuppressHover = false;
+    }
+
+    public bool CanExpandOnHover(
+        bool isExpanded,
+        bool isTransitioning,
+        bool expandOnHover,
+        NotchOpenTrigger openTrigger,
+        long nowMs)
+    {
+        if (!ShouldExpandOnHover(isExpanded, expandOnHover, openTrigger, _isDragging))
+            return false;
+
+        if (isTransitioning)
+            return false;
+
+        if (_explicitCollapseSuppressHover && (nowMs - _lastExplicitCollapseMs) < ExplicitCollapseSuppressMs)
+            return false;
+
+        return !_explicitCollapseSuppressHover;
     }
 
     public static bool ShouldExpandOnHover(

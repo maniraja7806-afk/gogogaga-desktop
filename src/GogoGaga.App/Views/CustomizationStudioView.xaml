@@ -61,7 +61,7 @@
                 </ScrollViewer>
             </Border>
 
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="22">
+            <ScrollViewer x:Name="CategoryContentScrollViewer" Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="22">
                 <StackPanel MaxWidth="820">
                     <!-- 1. APPEARANCE -->
                     <StackPanel x:Name="PanelAppearance" Visibility="Visible">
@@ -161,7 +161,15 @@
                                 <TextBlock Text="{Binding MonitorWarning}" FontSize="11" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,0,6"
                                            Visibility="{Binding MonitorWarning, Converter={StaticResource NullOrEmptyToVis}}" />
 
-                                <TextBlock Text="Screen Offset &amp; Shortcut (Compact Notch Size Locked at 196 × 38 px)" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,8" />
+                                <TextBlock Text="Compact Content Mode &amp; Status Indicators" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,8" />
+                                <WrapPanel Margin="0,0,0,10">
+                                    <CheckBox Content="Eye-Only Mode (Mode 1 — Auto-Fitted Centered Eyes)" IsChecked="{Binding EyeOnlyMode}" Margin="0,0,16,6" />
+                                    <CheckBox Content="Show Clock in Status Mode" IsChecked="{Binding EditableProfile.StatusShowClock}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Show Battery in Status Mode" IsChecked="{Binding EditableProfile.StatusShowBattery}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Show Charging Indicator (⚡)" IsChecked="{Binding EditableProfile.StatusShowChargingIndicator}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                </WrapPanel>
+
+                                <TextBlock Text="Screen Offset &amp; Shortcut (Eye Mode: 118 × 36 px • Status Mode: 196 × 38 px)" FontWeight="SemiBold" FontSize="13" Margin="0,4,0,8" />
                                 <UniformGrid Columns="3">
                                     <StackPanel Margin="0,0,10,0">
                                         <TextBlock Text="{Binding OffsetX, StringFormat=Horizontal Offset: {0:0} px}" FontSize="12" />
@@ -314,40 +322,144 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- 7. SYSTEM MONITOR -->
+                    <!-- 7. SYSTEM MONITOR & EXPANDED ALERT MENU -->
                     <StackPanel x:Name="PanelSystemMonitor" Visibility="Collapsed">
                         <DockPanel Margin="0,0,0,14">
                             <StackPanel>
-                                <TextBlock Text="System Monitor" FontSize="19" FontWeight="SemiBold" />
-                                <TextBlock Text="Sampling interval, island telemetry layout, Game Mode HUD, and hardware warning alerts." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="System Monitor &amp; Island Alerts" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Polling intervals, Game Mode HUD, categorized hardware/OS alert rules, cooldowns, and recovery notices." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
-                            <Button DockPanel.Dock="Right" Content="Open System Monitor →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="System Monitor" />
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <Button Content="Restore Default Alerts" Style="{StaticResource GhostButtonStyle}" Command="{Binding RestoreDefaultAlertSettingsCommand}" Margin="0,0,8,0" />
+                                <Button Content="Open System Monitor →" Style="{StaticResource GhostButtonStyle}" Click="OnOpenSubStudio" Tag="System Monitor" />
+                            </StackPanel>
                         </DockPanel>
 
-                        <Border Style="{StaticResource CardBorderStyle}">
+                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
                             <StackPanel>
                                 <WrapPanel Margin="0,0,0,10">
                                     <CheckBox Content="System Monitor Polling ON" IsChecked="{Binding EditableProfile.SystemMonitorEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
+                                    <CheckBox Content="Show Alerts Inside Expanded Notch" IsChecked="{Binding EditableProfile.ShowAlertsInExpandedNotch}" Click="OnFieldChanged" Margin="0,0,14,6" />
                                     <CheckBox Content="Game Mode Overlay" IsChecked="{Binding EditableProfile.GameModeEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
                                     <CheckBox Content="Click-Through Overlay" IsChecked="{Binding EditableProfile.GameModeClickThrough}" Click="OnFieldChanged" Margin="0,0,0,6" />
                                 </WrapPanel>
-                                <UniformGrid Columns="2" Margin="0,0,0,10">
-                                    <StackPanel Margin="0,0,12,0">
-                                        <TextBlock Text="Island System Monitor Layout" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                <UniformGrid Columns="4">
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Notch Monitor Layout" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
                                         <ComboBox ItemsSource="{Binding MonitorLayouts}" SelectedItem="{Binding EditableProfile.IslandMonitorLayout}" SelectionChanged="OnFieldChanged" />
                                     </StackPanel>
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Notification Behaviour" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding AlertBehaviors}" SelectedItem="{Binding EditableProfile.AlertBehavior}" SelectionChanged="OnFieldChanged" />
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="Minimum Alert Priority" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                        <ComboBox ItemsSource="{Binding AlertPriorities}" SelectedItem="{Binding EditableProfile.GlobalAlertPriority}" SelectionChanged="OnFieldChanged" />
+                                    </StackPanel>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding EditableProfile.SystemMonitorIntervalMs, StringFormat=Polling Interval: {0} ms}" FontSize="12" />
-                                        <Slider Minimum="500" Maximum="5000" Value="{Binding EditableProfile.SystemMonitorIntervalMs}" ValueChanged="OnSliderFieldChanged" />
+                                        <TextBlock Text="{Binding EditableProfile.SystemMonitorIntervalMs, StringFormat=Polling Interval: {0} ms}" FontSize="11.5" Margin="0,0,0,4" />
+                                        <Slider Minimum="500" Maximum="5000" TickFrequency="250" IsSnapToTickEnabled="True" Value="{Binding EditableProfile.SystemMonitorIntervalMs}" ValueChanged="OnSliderFieldChanged" />
                                     </StackPanel>
                                 </UniformGrid>
-                                <WrapPanel>
-                                    <CheckBox Content="High CPU Alert" IsChecked="{Binding EditableProfile.AlertHighCpuEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="High RAM Alert" IsChecked="{Binding EditableProfile.AlertHighRamEnabled}" Click="OnFieldChanged" Margin="0,0,14,6" />
-                                    <CheckBox Content="Low Battery Alert" IsChecked="{Binding EditableProfile.AlertBatteryLowEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
-                                </WrapPanel>
                             </StackPanel>
                         </Border>
+
+                        <!-- Categorized System Alerts Grid -->
+                        <UniformGrid Columns="2">
+                            <!-- SYSTEM -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,10">
+                                <StackPanel>
+                                    <TextBlock Text="System Telemetry Alerts" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="Hardware thermal/GPU alerts activate only when Windows sensors expose counters." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <CheckBox Content="High CPU Usage Alert" IsChecked="{Binding EditableProfile.AlertHighCpuEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertHighCpuThreshold, StringFormat=CPU Threshold: {0:0}%}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="50" Maximum="99" Value="{Binding EditableProfile.AlertHighCpuThreshold}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="High Memory (RAM) Usage Alert" IsChecked="{Binding EditableProfile.AlertHighRamEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertHighRamThreshold, StringFormat=RAM Threshold: {0:0}%}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="50" Maximum="99" Value="{Binding EditableProfile.AlertHighRamThreshold}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="High CPU Temperature Alert (if supported)" IsChecked="{Binding EditableProfile.AlertCpuTempEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertCpuTempThresholdC, StringFormat=CPU Temp Limit: {0:0} °C}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="60" Maximum="105" Value="{Binding EditableProfile.AlertCpuTempThresholdC}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="High GPU Usage Alert (if supported)" IsChecked="{Binding EditableProfile.AlertHighGpuEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertHighGpuThreshold, StringFormat=GPU Usage Limit: {0:0}%}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="50" Maximum="99" Value="{Binding EditableProfile.AlertHighGpuThreshold}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="High GPU Temperature Alert (if supported)" IsChecked="{Binding EditableProfile.AlertGpuTempEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertGpuTempThresholdC, StringFormat=GPU Temp Limit: {0:0} °C}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="60" Maximum="105" Value="{Binding EditableProfile.AlertGpuTempThresholdC}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="System Performance Pressure Warning" IsChecked="{Binding EditableProfile.AlertSystemPerformanceWarningEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Resource Recovery Notice (Cooldown Hysteresis)" IsChecked="{Binding EditableProfile.AlertResourceRecoveryEnabled}" Click="OnFieldChanged" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- BATTERY -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="Battery &amp; Power Alerts" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="Driven by Windows GetSystemPowerStatus (safely skipped on AC desktop systems)." FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <CheckBox Content="Battery Low Warning" IsChecked="{Binding EditableProfile.AlertBatteryLowEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertBatteryLowThreshold, StringFormat=Low Battery Threshold: {0}%}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="10" Maximum="45" Value="{Binding EditableProfile.AlertBatteryLowThreshold}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="Critical Battery Alert" IsChecked="{Binding EditableProfile.AlertBatteryCriticalEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertBatteryCriticalThreshold, StringFormat=Critical Threshold: {0}%}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="3" Maximum="20" Value="{Binding EditableProfile.AlertBatteryCriticalThreshold}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,8" />
+
+                                    <CheckBox Content="Battery Fully Charged Alert" IsChecked="{Binding EditableProfile.AlertBatteryFullEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                    <CheckBox Content="Charging Started Alert" IsChecked="{Binding EditableProfile.AlertChargingStartedEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                    <CheckBox Content="Charging Completed Alert" IsChecked="{Binding EditableProfile.AlertChargingCompletedEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                    <CheckBox Content="Charger Disconnected Alert" IsChecked="{Binding EditableProfile.AlertChargerDisconnectedEnabled}" Click="OnFieldChanged" Margin="0,0,0,6" />
+                                    <CheckBox Content="Windows Power Saver Enabled Alert" IsChecked="{Binding EditableProfile.AlertPowerSaverEnabled}" Click="OnFieldChanged" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- STORAGE & NETWORK -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="Storage &amp; Network Alerts" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <CheckBox Content="Disk Almost Full Alert" IsChecked="{Binding EditableProfile.AlertLowDiskEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertLowDiskThresholdGb, StringFormat=Low Disk Threshold: {0:0} GB free}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="5" Maximum="50" Value="{Binding EditableProfile.AlertLowDiskThresholdGb}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="Disk Critically Full Alert" IsChecked="{Binding EditableProfile.AlertDiskCriticalEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertDiskCriticalThresholdGb, StringFormat=Critical Free Space: {0:0} GB}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="1" Maximum="15" Value="{Binding EditableProfile.AlertDiskCriticalThresholdGb}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="Storage Device Disconnected Alert" IsChecked="{Binding EditableProfile.AlertStorageDisconnectedEnabled}" Click="OnFieldChanged" Margin="0,0,0,8" />
+
+                                    <CheckBox Content="Wi-Fi / Network Disconnected" IsChecked="{Binding EditableProfile.AlertNetworkDisconnectedEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Wi-Fi Reconnected" IsChecked="{Binding EditableProfile.AlertWifiReconnectedEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Internet Connection Restored" IsChecked="{Binding EditableProfile.AlertInternetRestoredEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Network Connectivity Unstable (Flapping)" IsChecked="{Binding EditableProfile.AlertNetworkUnstableEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Network Speed Below Threshold" IsChecked="{Binding EditableProfile.AlertNetworkSpeedLowEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertNetworkSpeedMinKbps, StringFormat=Min Speed Threshold: {0:0} KB/s}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="32" Maximum="5000" Value="{Binding EditableProfile.AlertNetworkSpeedMinKbps}" ValueChanged="OnSliderFieldChanged" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- AUDIO & APPLICATION -->
+                            <Border Style="{StaticResource CardBorderStyle}" Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Audio &amp; Application Alerts" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <CheckBox Content="Volume Above Threshold Alert" IsChecked="{Binding EditableProfile.AlertVolumeAboveEnabled}" Click="OnFieldChanged" Margin="0,0,0,4" />
+                                    <TextBlock Text="{Binding EditableProfile.AlertVolumeAboveThreshold, StringFormat=High Volume Limit: {0}%}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Slider Minimum="50" Maximum="100" Value="{Binding EditableProfile.AlertVolumeAboveThreshold}" ValueChanged="OnSliderFieldChanged" Margin="0,0,0,6" />
+
+                                    <CheckBox Content="Volume Muted Alert" IsChecked="{Binding EditableProfile.AlertVolumeMutedEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Volume Unmuted Alert" IsChecked="{Binding EditableProfile.AlertVolumeUnmutedEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Audio Output Device Changed" IsChecked="{Binding EditableProfile.AlertAudioDeviceChangedEnabled}" Click="OnFieldChanged" Margin="0,0,0,10" />
+
+                                    <TextBlock Text="Application Responsiveness &amp; Bridge" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <CheckBox Content="Application Not Responding (OS Window Check)" IsChecked="{Binding EditableProfile.AlertAppNotRespondingEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Application Recovered Notice" IsChecked="{Binding EditableProfile.AlertAppRecoveredEnabled}" Click="OnFieldChanged" Margin="0,0,0,5" />
+                                    <CheckBox Content="Important App Notification Bridge (Permission Required)" IsChecked="{Binding EditableProfile.AlertAppNotificationsBridgeEnabled}" Click="OnFieldChanged" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
                     </StackPanel>
 
                     <!-- 8. SCREEN TIME -->
@@ -532,8 +644,8 @@
 
                         <Border Style="{StaticResource CardBorderStyle}">
                             <StackPanel>
-                                <TextBlock Text="GogoGaga Desktop Companion — v2.9.0" FontSize="16" FontWeight="SemiBold" />
-                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V10)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
+                                <TextBlock Text="GogoGaga Desktop Companion — v3.0.0" FontSize="16" FontWeight="SemiBold" />
+                                <TextBlock Text="Native Windows 10 / 11 companion built with C#, .NET 8, WPF, Win32 GetSystemPowerStatus, WinRT SMTC, native Win32 clipboard listeners, and SQLite (Schema V11)." FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,10" TextWrapping="Wrap" />
                                 <TextBlock Text="Privacy Commitment: Cursor tracking uses mouse screen coordinates only — never camera, webcam, keystrokes, or biometrics." FontSize="12" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
                                 <TextBlock Text="Repository: https://github.com/maniraja7806-afk/gogogaga-desktop" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 <TextBlock Text="License: MIT License • Copyright (c) 2026 maniraja7806-afk" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,12" />

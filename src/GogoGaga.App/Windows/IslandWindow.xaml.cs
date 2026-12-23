@@ -82,6 +82,13 @@ public partial class IslandWindow : Window
     private int _activeFollowMonitorIndex;
     private string _tempNotificationText = string.Empty;
 
+    private string _activeExpandedRoute = "Home";
+    private string? _navDragRoute;
+    private System.Windows.Point _navDragStartPoint;
+    private bool _confirmingClipClear;
+    private bool _inlineComboInitializing;
+    private readonly Dictionary<string, double> _inPlaceScrollOffsets = new(StringComparer.OrdinalIgnoreCase);
+
     // Zero-jump Horizontal Drag-to-Position State
     private double _dragStartCursorX;
     private double _dragStartVisibleLeftDip;
@@ -186,8 +193,9 @@ public partial class IslandWindow : Window
         {
             _hoverOpenTimer.Stop();
             var p = _settings.Current;
+            bool transitioning = _animation.State is IslandTransitionState.Expanding or IslandTransitionState.Collapsing;
             if ((IsMouseOver || IsCursorInsideIslandShell()) &&
-                FloatingIslandInteractionController.ShouldExpandOnHover(_isExpanded, p.ExpandOnHover, p.OpenTrigger, _interaction.IsDragging))
+                _interaction.CanExpandOnHover(_isExpanded, transitioning, p.ExpandOnHover, p.OpenTrigger, Environment.TickCount64))
             {
                 SetExpanded(true);
             }
@@ -198,9 +206,17 @@ public partial class IslandWindow : Window
             ApplyProfileLayout(p, animate: false);
             RefreshHud();
             SyncEdgeLightImmediate(p);
+            RebuildCustomNavDock();
         });
         _positioning.PositionPersistenceRequested += (_, _) => Dispatcher.Invoke(PersistCurrentPlacementImmediately);
-        _positioning.DisplayOrPowerRestored += (_, _) => Dispatcher.Invoke(() => ApplyProfileLayout(_settings.Current, animate: false));
+        _positioning.DisplayOrPowerRestored += (_, _) => Dispatcher.Invoke(() =>
+        {
+            _interaction.CancelPress();
+            _hoverOpenTimer?.Stop();
+            _collapseDelayTimer?.Stop();
+            ApplyProfileLayout(_settings.Current, animate: false);
+            RefreshHud();
+        });
         _mascotVm.ActivePresetVisualChanged += (_, _) => Dispatcher.Invoke(SyncMascotPresets);
         _activityBus.ActivityPublished += (_, ev) => Dispatcher.InvokeAsync(() =>
         {
@@ -265,6 +281,8 @@ public partial class IslandWindow : Window
         Loaded += (_, _) =>
         {
             SyncMascotPresets();
+            RebuildCustomNavDock();
+            NavigateInPlace("Home", animate: false);
             ApplyProfileLayout(_settings.Current, animate: false, allowShowWindow: false);
             RefreshHud();
             SyncPinButtonVisual();
@@ -388,6 +406,10 @@ public partial class IslandWindow : Window
 
         if (!_isExpanded && _settings.Current.VisibilityMode != NotchVisibilityMode.Minimal)
         {
+            if (IsExclusiveEyeOnlyLayout(_settings.Current))
+            {
+                ApplyProfileLayout(_settings.Current, animate: true);
+            }
             AnimateCompactNotificationEnter(replacedPrevious);
         }
 
@@ -403,6 +425,10 @@ public partial class IslandWindow : Window
         if (!_isExpanded && _settings.Current.VisibilityMode != NotchVisibilityMode.Minimal)
         {
             AnimateCompactNotificationExitToEyes();
+            if (IsExclusiveEyeOnlyLayout(_settings.Current))
+            {
+                ApplyProfileLayout(_settings.Current, animate: true);
+            }
         }
         else
         {
@@ -615,13 +641,13 @@ public partial class IslandWindow : Window
         bool isMinimalCollapsed = !_isExpanded && p.VisibilityMode == NotchVisibilityMode.Minimal && !HasActiveLiveActivity();
         bool eyesOnly = IsEyesOnlyCollapsedMode(p);
         bool notchFlush = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line;
-        double shadowTopMargin = notchFlush ? 3.0 : 12.0;
+        double shadowTopMargin = notchFlush ? 0.0 : 12.0;
         RootShadowGrid.Margin = new Thickness(14, shadowTopMargin, 14, 14);
 
         IslandShell.BorderThickness = new Thickness(1.0);
         IslandShell.Opacity = Math.Clamp(p.IslandTransparency, 0.35, 1.0);
 
-        // Fixed compact dimensions: strictly horizontal, slim, and non-resizable
+        // Compact dimensions: tight fitted black pill in Eye Mode; full balanced pill in Status Mode / Notifs
         double compactW;
         double compactH;
         if (isMinimalCollapsed)
@@ -633,6 +659,11 @@ public partial class IslandWindow : Window
         {
             compactW = CustomizationProfile.FixedCompactWidth;
             compactH = 14;
+        }
+        else if (eyesOnly && !_isTempNotificationActive && !HasActiveLiveActivity())
+        {
+            compactW = CustomizationProfile.EyeModeCompactWidth;
+            compactH = CustomizationProfile.EyeModeCompactHeight;
         }
         else
         {
@@ -769,6 +800,7 @@ public partial class IslandWindow : Window
             CompactLeftTimeText.Visibility = Visibility.Collapsed;
             CompactCenterPanel.Visibility = Visibility.Collapsed;
             CompactRightGroup.Visibility = Visibility.Collapsed;
+            CompactBatteryCluster.Visibility = Visibility.Collapsed;
             NotificationDot.Visibility = Visibility.Collapsed;
             if (!_isTempNotificationActive && CompactTempNotifHost.Visibility != Visibility.Visible)
             {
@@ -791,12 +823,12 @@ public partial class IslandWindow : Window
         bool hasLive = HasActiveLiveActivity();
         if (hasLive)
         {
-            // Strict fixed 196x38 compact presentation: show only the highest-priority contextual pill
+            // Strict compact presentation: show only highest-priority contextual pill
             CompactLeftTimeText.Visibility = Visibility.Collapsed;
             CompactTimeText.Visibility = Visibility.Collapsed;
             CompactWeatherPill.Visibility = Visibility.Collapsed;
             CompactSystemPill.Visibility = Visibility.Collapsed;
-            CompactRightBatteryText.Visibility = Visibility.Collapsed;
+            CompactBatteryCluster.Visibility = Visibility.Collapsed;
             NotificationDot.Visibility = _hasUnreadNotification ? Visibility.Visible : Visibility.Collapsed;
 
             bool notifActive = CompactNotifPill.Visibility == Visibility.Visible;
@@ -813,14 +845,27 @@ public partial class IslandWindow : Window
             return;
         }
 
-        // Compact idle resting layouts tailored to fixed 196x38 width
+        // System Status Mode when Eye-Only Mode is disabled (or explicit RestingLayout)
+        if (!p.EyeOnlyMode && p.RestingLayout is NotchRestingLayout.EyesOnly or NotchRestingLayout.Corners)
+        {
+            CompactMascot.Visibility = Visibility.Collapsed;
+            CompactLeftTimeText.Visibility = p.StatusShowClock ? Visibility.Visible : Visibility.Collapsed;
+            CompactTimeText.Visibility = Visibility.Collapsed;
+            CompactWeatherPill.Visibility = Visibility.Collapsed;
+            CompactSystemPill.Visibility = Visibility.Collapsed;
+            CompactBatteryCluster.Visibility = p.StatusShowBattery ? Visibility.Visible : Visibility.Collapsed;
+            NotificationDot.Visibility = _hasUnreadNotification ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+
+        // Compact idle resting layouts tailored to fixed compact width
         switch (p.RestingLayout)
         {
             case NotchRestingLayout.Corners:
                 CompactLeftTimeText.Visibility = Visibility.Visible;
                 CompactTimeText.Visibility = Visibility.Collapsed;
                 CompactWeatherPill.Visibility = Visibility.Collapsed;
-                CompactRightBatteryText.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+                CompactBatteryCluster.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
                 CompactSystemPill.Visibility = Visibility.Collapsed;
                 break;
 
@@ -828,7 +873,7 @@ public partial class IslandWindow : Window
                 CompactLeftTimeText.Visibility = Visibility.Collapsed;
                 CompactTimeText.Visibility = Visibility.Visible;
                 CompactWeatherPill.Visibility = Visibility.Collapsed;
-                CompactRightBatteryText.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+                CompactBatteryCluster.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
                 CompactSystemPill.Visibility = Visibility.Collapsed;
                 break;
 
@@ -837,7 +882,7 @@ public partial class IslandWindow : Window
                 CompactMascot.Visibility = Visibility.Collapsed;
                 CompactTimeText.Visibility = Visibility.Visible;
                 CompactWeatherPill.Visibility = Visibility.Collapsed;
-                CompactRightBatteryText.Visibility = Visibility.Collapsed;
+                CompactBatteryCluster.Visibility = Visibility.Collapsed;
                 CompactSystemPill.Visibility = Visibility.Collapsed;
                 break;
 
@@ -846,14 +891,14 @@ public partial class IslandWindow : Window
                 CompactTimeText.Visibility = set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
                 CompactWeatherPill.Visibility = set.Contains("Weather") && !set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
                 CompactSystemPill.Visibility = (set.Contains("System") || set.Contains("CPU")) && !set.Contains("Time") ? Visibility.Visible : Visibility.Collapsed;
-                CompactRightBatteryText.Visibility = p.IslandMonitorLayout == IslandMonitorLayout.BatteryVolume ? Visibility.Visible : Visibility.Collapsed;
+                CompactBatteryCluster.Visibility = p.IslandMonitorLayout == IslandMonitorLayout.BatteryVolume ? Visibility.Visible : Visibility.Collapsed;
                 break;
 
             default:
                 CompactLeftTimeText.Visibility = Visibility.Collapsed;
                 CompactTimeText.Visibility = Visibility.Collapsed;
                 CompactWeatherPill.Visibility = Visibility.Collapsed;
-                CompactRightBatteryText.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+                CompactBatteryCluster.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
                 CompactSystemPill.Visibility = Visibility.Collapsed;
                 break;
         }
@@ -865,6 +910,7 @@ public partial class IslandWindow : Window
     {
         if (_isExpanded == expand) return;
         _isExpanded = expand;
+        _hoverOpenTimer.Stop();
         _collapseDelayTimer.Stop();
 
         if (expand && _hasUnreadNotification)
@@ -876,13 +922,39 @@ public partial class IslandWindow : Window
         if (expand)
         {
             ResetMascotAndNotificationOverlayImmediate();
+            _ = _sysMonitorVm.SampleImmediateAsync();
             RefreshHud();
+            RefreshActiveInPlacePageData();
+            Activate();
         }
         else if (!_isTempNotificationActive)
         {
             ResetMascotAndNotificationOverlayImmediate();
         }
         ApplyProfileLayout(_settings.Current, animate: true);
+    }
+
+    private void ExplicitCollapse()
+    {
+        _interaction.MarkExplicitCollapse(Environment.TickCount64);
+        _isPinned = false;
+        SyncPinButtonVisual();
+        SetExpanded(false);
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        var p = _settings.Current;
+        if (_isExpanded &&
+            !_isPinned &&
+            !_isContextMenuOpen &&
+            !_interaction.IsDragging &&
+            !_isQuickNoteFocused &&
+            p.AutoCollapse &&
+            !IsCursorInsideIslandShell())
+        {
+            ExplicitCollapse();
+        }
     }
 
     private void SyncEdgeLightImmediate(CustomizationProfile p)
@@ -912,21 +984,15 @@ public partial class IslandWindow : Window
         _lastFrameSeconds = now;
         if (dt <= 0 || dt > 0.1) dt = 0.016;
 
-        // Reliable hover-boundary & collapse reversal check
-        if (_isExpanded || _animation.State == IslandTransitionState.Collapsing)
+        // Reliable hover-boundary check without mid-collapse ping-pong
+        if (_isExpanded)
         {
             bool inside = IsCursorInsideIslandShell();
             if (inside)
             {
                 _collapseDelayTimer.Stop();
-                if (_animation.State == IslandTransitionState.Collapsing && !_isExpanded)
-                {
-                    // Reverse collapse smoothly on pointer re-entry
-                    SetExpanded(true);
-                }
             }
-            else if (_isExpanded &&
-                     !_collapseDelayTimer.IsEnabled &&
+            else if (!_collapseDelayTimer.IsEnabled &&
                      FloatingIslandInteractionController.ShouldCollapseOnPointerExit(
                          _isExpanded, _isPinned, p.AutoCollapse, p.GestureMoveAwayCollapseEnabled,
                          _isQuickNoteFocused, _interaction.IsDragging, _isContextMenuOpen))
@@ -1084,12 +1150,7 @@ public partial class IslandWindow : Window
         CompactLeftTimeText.Text = timeText;
         ExpandedDateText.Text = $"{DateTime.Now:dddd, d MMM} • {timeText}";
 
-        string batteryOrVol = _sysMonitorVm.HasBattery
-            ? $"{_sysMonitorVm.BatteryPercent}%"
-            : $"Vol {_sysMonitorVm.MasterVolumePercent}%";
-        CompactRightBatteryText.Text = batteryOrVol;
-        ExpandedBatteryText.Text = batteryOrVol;
-        ExpandedBatteryBadge.Visibility = _sysMonitorVm.HasBattery ? Visibility.Visible : Visibility.Collapsed;
+        UpdateBatteryTelemetryVisuals(p);
 
         CompactWeatherText.Text = _weatherVm.TemperatureDisplay;
 
@@ -1189,19 +1250,23 @@ public partial class IslandWindow : Window
         if (_isExpanded || _animation.State == IslandTransitionState.Expanding)
         {
             RefreshExpandedCommandCentre(p, hasTransferInProgress);
+            RefreshActiveInPlacePageLiveFields();
         }
 
         bool eyesOnly = IsEyesOnlyCollapsedMode(p);
         bool liveNow = HasActiveLiveActivity();
         bool stateKey = eyesOnly || liveNow;
-        if (stateKey != _lastCompactVisualState && _animation.State is IslandTransitionState.Collapsed or IslandTransitionState.Expanded)
+        if (!_isExpanded && _animation.State == IslandTransitionState.Collapsed)
         {
-            _lastCompactVisualState = stateKey;
-            ApplyProfileLayout(p, animate: true);
-        }
-        else
-        {
-            ApplyCompactWidgetVisibility(p, eyesOnly);
+            if (stateKey != _lastCompactVisualState)
+            {
+                _lastCompactVisualState = stateKey;
+                ApplyProfileLayout(p, animate: true);
+            }
+            else
+            {
+                ApplyCompactWidgetVisibility(p, eyesOnly);
+            }
         }
     }
 
@@ -1223,16 +1288,11 @@ public partial class IslandWindow : Window
     {
         _collapseDelayTimer.Stop();
         var p = _settings.Current;
+        bool transitioning = _animation.State is IslandTransitionState.Expanding or IslandTransitionState.Collapsing;
 
-        if (_animation.State == IslandTransitionState.Collapsing && !_isExpanded)
+        if (_interaction.CanExpandOnHover(_isExpanded, transitioning, p.ExpandOnHover, p.OpenTrigger, Environment.TickCount64))
         {
-            SetExpanded(true);
-            return;
-        }
-
-        if (FloatingIslandInteractionController.ShouldExpandOnHover(_isExpanded, p.ExpandOnHover, p.OpenTrigger, _interaction.IsDragging))
-        {
-            _hoverOpenTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(p.HoverDelayMs, 0, 1000));
+            _hoverOpenTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(p.HoverDelayMs, 180, 1000));
             _hoverOpenTimer.Start();
         }
     }
@@ -1241,6 +1301,11 @@ public partial class IslandWindow : Window
     {
         _hoverOpenTimer.Stop();
         _holdActionTimer.Stop();
+
+        if (!IsCursorInsideIslandShell())
+        {
+            _interaction.NotifyPointerExitedShell();
+        }
 
         var p = _settings.Current;
         if (FloatingIslandInteractionController.ShouldCollapseOnPointerExit(
@@ -1274,11 +1339,11 @@ public partial class IslandWindow : Window
         _dragStartVisibleLeftDip = Left + 14.0;
         var monitors = DesktopWindowHelper.GetMonitors();
         var p = _settings.Current;
-        double shadowTopMargin = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line ? 0.0 : 14.0;
+        double shadowTopMargin = p.NotchStyle is NotchVisualStyle.Notch or NotchVisualStyle.Line ? 0.0 : 12.0;
         var placement = _positioning.ResolvePlacement(p, monitors, Math.Max(40, Width - 28), _activeFollowMonitorIndex, 14.0, shadowTopMargin);
         _dragMonitor = placement.Monitor;
 
-        if (p.GestureHoldQuickActionsEnabled && !hitExpandedMascot)
+        if (!_isExpanded && p.GestureHoldQuickActionsEnabled && !hitExpandedMascot)
             _holdActionTimer.Start();
     }
 
@@ -1377,9 +1442,14 @@ public partial class IslandWindow : Window
 
         if (outcome == ShellReleaseOutcome.ToggleExpand)
         {
-            SetExpanded(!_isExpanded);
-            string kind = _settings.Current.GestureDoubleClickExpandEnabled ? "Double-Click Expand" : "Single-Click Expand";
-            _gestures.Report(kind, _isExpanded ? "Expanded" : "Collapsed");
+            // Never collapse when user clicks inside the expanded panel body/navigation;
+            // only toggle open from compact or collapse via explicit header handle / close button / outside click
+            if (!_isExpanded)
+            {
+                SetExpanded(true);
+                string kind = _settings.Current.GestureDoubleClickExpandEnabled ? "Double-Click Expand" : "Single-Click Expand";
+                _gestures.Report(kind, "Expanded");
+            }
         }
     }
 
@@ -1602,10 +1672,668 @@ public partial class IslandWindow : Window
     }
 
     private void OnCloseExpandedClick(object sender, RoutedEventArgs e)
+        => ExplicitCollapse();
+
+    private void OnTopToggleHandleClick(object sender, MouseButtonEventArgs e)
     {
-        _isPinned = false;
-        SyncPinButtonVisual();
-        SetExpanded(false);
+        e.Handled = true;
+        if (_isExpanded) ExplicitCollapse();
+        else SetExpanded(true);
+    }
+
+    private void OnBackToHomeClick(object sender, RoutedEventArgs e)
+        => NavigateInPlace("Home", animate: true);
+
+    private void OnBatteryBadgeClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        NavigateInPlace("System", animate: true);
+    }
+
+    private void OnNavigateInPlaceClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string route)
+        {
+            NavigateInPlace(route, animate: true);
+        }
+    }
+
+    private void UpdateBatteryTelemetryVisuals(CustomizationProfile p)
+    {
+        string compactLabel;
+        string expandedLabel;
+        string glyph;
+        double fillRatio;
+        System.Windows.Media.Color barColor;
+
+        if (!_sysMonitorVm.HasBattery)
+        {
+            compactLabel = "AC";
+            expandedLabel = "AC Power";
+            glyph = "🔌";
+            fillRatio = 1.0;
+            barColor = System.Windows.Media.Color.FromRgb(0x64, 0x74, 0x8B);
+        }
+        else if (_sysMonitorVm.IsBatteryUnavailable)
+        {
+            compactLabel = "N/A";
+            expandedLabel = "Unavailable";
+            glyph = "❓";
+            fillRatio = 0.0;
+            barColor = System.Windows.Media.Color.FromRgb(0x64, 0x74, 0x8B);
+        }
+        else
+        {
+            int pct = Math.Clamp(_sysMonitorVm.BatteryPercent, 0, 100);
+            compactLabel = _sysMonitorVm.IsCharging && p.StatusShowChargingIndicator ? $"{pct}%" : $"{pct}%";
+            expandedLabel = _sysMonitorVm.IsFullyCharged
+                ? $"{pct}% Full"
+                : _sysMonitorVm.IsCharging
+                    ? $"{pct}% ⚡"
+                    : $"{pct}%";
+            glyph = _sysMonitorVm.BatteryIconGlyph;
+            fillRatio = pct / 100.0;
+            barColor = _sysMonitorVm.IsCharging || _sysMonitorVm.IsFullyCharged
+                ? System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E)
+                : pct <= 10
+                    ? System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44)
+                    : pct <= 25
+                        ? System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B)
+                        : System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E);
+        }
+
+        CompactRightBatteryText.Text = compactLabel;
+        CompactBatteryIconText.Text = _sysMonitorVm.IsCharging ? "⚡" : "🔋";
+        CompactBatteryIconText.Visibility = (_sysMonitorVm.HasBattery && _sysMonitorVm.IsCharging && p.StatusShowChargingIndicator)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        CompactBatteryFill.Width = Math.Max(2.0, Math.Round(14.0 * fillRatio));
+        CompactBatteryFill.Background = new SolidColorBrush(barColor);
+
+        ExpandedBatteryIconText.Text = glyph;
+        ExpandedBatteryText.Text = expandedLabel;
+        ExpandedBatteryFill.Width = Math.Max(2.0, Math.Round(12.0 * fillRatio));
+        ExpandedBatteryFill.Background = new SolidColorBrush(barColor);
+        ExpandedBatteryBadge.Visibility = _sysMonitorVm.HasBattery && !_sysMonitorVm.IsBatteryUnavailable
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    // ==================== IN-PLACE NAVIGATION & CUSTOMIZABLE DOCK ====================
+
+    private void NavigateInPlace(string route, bool animate)
+    {
+        if (string.IsNullOrWhiteSpace(route)) route = "Home";
+
+        // Preserve vertical scroll offset of outgoing scrollable page
+        if (_activeExpandedRoute == "System") _inPlaceScrollOffsets["System"] = PageSystem.VerticalOffset;
+        if (_activeExpandedRoute == "Settings") _inPlaceScrollOffsets["Settings"] = PageSettings.VerticalOffset;
+
+        _activeExpandedRoute = route;
+        _confirmingClipClear = false;
+        if (InlineClipConfirmClearBtn != null) InlineClipConfirmClearBtn.Visibility = Visibility.Collapsed;
+
+        PageHome.Visibility = route == "Home" ? Visibility.Visible : Visibility.Collapsed;
+        PageClipboard.Visibility = route == "Clipboard" ? Visibility.Visible : Visibility.Collapsed;
+        PageNotes.Visibility = route == "Notes" ? Visibility.Visible : Visibility.Collapsed;
+        PageFocus.Visibility = route == "Focus" ? Visibility.Visible : Visibility.Collapsed;
+        PageSystem.Visibility = route == "System" ? Visibility.Visible : Visibility.Collapsed;
+        PageAlerts.Visibility = route == "Alerts" ? Visibility.Visible : Visibility.Collapsed;
+        PageMusic.Visibility = route == "Music" ? Visibility.Visible : Visibility.Collapsed;
+        PageFileShelf.Visibility = route == "FileShelf" ? Visibility.Visible : Visibility.Collapsed;
+        PageWeather.Visibility = route == "Weather" ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = route == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+        PageNavCustomizer.Visibility = route == "NavCustomizer" ? Visibility.Visible : Visibility.Collapsed;
+
+        ExpandedBackHomeBtn.Visibility = route == "Home" ? Visibility.Collapsed : Visibility.Visible;
+        ExpandedHeaderTitle.Text = route == "Home" ? "GogoGaga" : route switch
+        {
+            "FileShelf" => "File Shelf",
+            "NavCustomizer" => "Customize Dock",
+            _ => route
+        };
+
+        RefreshActiveInPlacePageData();
+        RebuildCustomNavDock();
+
+        if (route == "System" && _inPlaceScrollOffsets.TryGetValue("System", out double sysOff))
+            PageSystem.ScrollToVerticalOffset(sysOff);
+        else if (route == "Settings" && _inPlaceScrollOffsets.TryGetValue("Settings", out double setOff))
+            PageSettings.ScrollToVerticalOffset(setOff);
+
+        if (animate && !_settings.Current.ReducedMotion)
+        {
+            UIElement activeEl = route switch
+            {
+                "Clipboard" => PageClipboard,
+                "Notes" => PageNotes,
+                "Focus" => PageFocus,
+                "System" => PageSystem,
+                "Alerts" => PageAlerts,
+                "Music" => PageMusic,
+                "FileShelf" => PageFileShelf,
+                "Weather" => PageWeather,
+                "Settings" => PageSettings,
+                "NavCustomizer" => PageNavCustomizer,
+                _ => PageHome
+            };
+            AnimationHelpers.AnimatePageEntrance(activeEl, 145);
+        }
+    }
+
+    private void RefreshActiveInPlacePageData()
+    {
+        switch (_activeExpandedRoute)
+        {
+            case "Clipboard":
+                RefreshInlineClipboardItems();
+                break;
+            case "Notes":
+                InlineNotesList.ItemsSource = _notesVm.Notes;
+                if (InlineNotesList.SelectedItem == null && _notesVm.Notes.Count > 0)
+                    InlineNotesList.SelectedItem = _notesVm.SelectedNote ?? _notesVm.Notes[0];
+                break;
+            case "System":
+                InlineTopProcList.ItemsSource = _sysMonitorVm.TopProcesses.Take(6).ToList();
+                break;
+            case "Alerts":
+                InlineAlertsList.ItemsSource = _sysMonitorVm.RecentSystemAlerts;
+                InlineAlertCapabilitiesText.Text = _sysMonitorVm.HardwareCapabilityBanner;
+                break;
+            case "FileShelf":
+                InlineShelfList.ItemsSource = _fileShelfVm.Items;
+                break;
+            case "Settings":
+                SyncInlineSettingsControls();
+                break;
+            case "NavCustomizer":
+                RefreshNavCustomizerLists();
+                break;
+        }
+        RefreshActiveInPlacePageLiveFields();
+    }
+
+    private void RefreshActiveInPlacePageLiveFields()
+    {
+        if (_activeExpandedRoute == "Focus")
+        {
+            InlineFocusTimeText.Text = _timerVm.DisplayTime;
+            InlineFocusPhaseText.Text = _timerVm.IsRunning
+                ? (_timerVm.IsBreakPhase ? "BREAK PHASE" : "FOCUSING")
+                : "FOCUS READY";
+            InlineFocusStartPauseBtn.Content = _timerVm.IsRunning ? "⏸ Pause" : "▶ Start";
+            InlineFocusScreenTimeText.Text = string.IsNullOrWhiteSpace(_focusRadarVm.TotalUsageText)
+                ? "0m today"
+                : $"{_focusRadarVm.TotalUsageText} today";
+        }
+        else if (_activeExpandedRoute == "System")
+        {
+            InlineSysCpuText.Text = $"{_sysMonitorVm.CpuPercent:0.0}%";
+            InlineSysCpuTempText.Text = _sysMonitorVm.HasTemperature ? $"{_sysMonitorVm.TemperatureCelsius:0.0} °C" : "Temp: Unsupported";
+            InlineSysRamText.Text = $"{_sysMonitorVm.RamPercent:0}%";
+            InlineSysRamDetailText.Text = $"{_sysMonitorVm.RamUsedGb:0.1} / {_sysMonitorVm.RamTotalGb:0.0} GB";
+            InlineSysBatteryText.Text = _sysMonitorVm.HasBattery
+                ? (_sysMonitorVm.IsBatteryUnavailable ? "N/A" : $"{_sysMonitorVm.BatteryPercent}%")
+                : "AC";
+            InlineSysBatteryStateText.Text = _sysMonitorVm.BatteryStateLabel;
+            InlineSysNetText.Text = $"↓ {_sysMonitorVm.NetworkDownKbps:0} • ↑ {_sysMonitorVm.NetworkUpKbps:0} KB/s";
+            InlineSysGpuText.Text = _sysMonitorVm.HasGpu ? $"GPU {_sysMonitorVm.GpuPercent:0}%" : "GPU: Unsupported";
+            InlineSysDiskText.Text = $"Disk {_sysMonitorVm.SelectedDrivePercent:0}% • {_sysMonitorVm.DiskReadKbps:0} KB/s R";
+        }
+        else if (_activeExpandedRoute == "Music")
+        {
+            InlineMusicPageArt.Source = _musicVm.AlbumArt;
+            InlineMusicPageSource.Text = _musicVm.SourceAppName;
+            InlineMusicPageTitle.Text = _musicVm.TrackTitle;
+            InlineMusicPageArtist.Text = _musicVm.TrackArtist;
+            InlineMusicPagePlayBtn.Content = _musicVm.IsPlaying ? "⏸" : "▶";
+            InlineMusicPageSlider.Maximum = Math.Max(1, _musicVm.DurationSeconds);
+            if (!InlineMusicPageSlider.IsMouseCaptureWithin)
+                InlineMusicPageSlider.Value = Math.Clamp(_musicVm.PositionSeconds, 0, Math.Max(1, _musicVm.DurationSeconds));
+        }
+        else if (_activeExpandedRoute == "Weather")
+        {
+            var cur = _weatherVm.CurrentWeather;
+            InlineWeatherPageLocation.Text = cur?.LocationName ?? _settings.Current.WeatherLocation;
+            InlineWeatherPageTemp.Text = cur != null ? $"{Math.Round(cur.TemperatureC):0}°" : _weatherVm.TemperatureDisplay;
+            InlineWeatherPageCond.Text = cur?.ConditionLabel ?? "Weather";
+            InlineWeatherPageGlyph.Text = ResolveWeatherGlyph(InlineWeatherPageCond.Text, DateTime.Now.Hour);
+            InlineWeatherPageDetails.Text = cur != null
+                ? $"Wind {cur.WindSpeedKmh:0} km/h  •  Humidity {cur.HumidityPercent}%"
+                : "Click Refresh to fetch latest weather";
+        }
+    }
+
+    private void RebuildCustomNavDock()
+    {
+        if (ExpandedCustomNavGrid == null || DockHomeBtn == null) return;
+
+        bool homeActive = _activeExpandedRoute == "Home";
+        DockHomeBtn.Foreground = new SolidColorBrush(homeActive
+            ? System.Windows.Media.Color.FromRgb(0x85, 0x85, 0xFF)
+            : System.Windows.Media.Color.FromRgb(0x8F, 0x9B, 0xB0));
+        DockHomeBtn.Background = homeActive
+            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1E, 0x27, 0x38))
+            : System.Windows.Media.Brushes.Transparent;
+
+        ExpandedCustomNavGrid.Children.Clear();
+        var items = _settings.Current.GetNormalizedNotchNavItems();
+        foreach (var route in items)
+        {
+            bool isActive = string.Equals(_activeExpandedRoute, route, StringComparison.OrdinalIgnoreCase);
+            var btn = new System.Windows.Controls.Button
+            {
+                Style = (Style)FindResource("DockIconBtnStyle"),
+                Tag = route,
+                ToolTip = $"{GetNavDisplayLabel(route)} (Click to open • Drag to reorder)",
+                AllowDrop = true,
+                Background = isActive
+                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1E, 0x27, 0x38))
+                    : System.Windows.Media.Brushes.Transparent,
+                Foreground = new SolidColorBrush(isActive
+                    ? System.Windows.Media.Color.FromRgb(0x85, 0x85, 0xFF)
+                    : System.Windows.Media.Color.FromRgb(0x8F, 0x9B, 0xB0)),
+                Content = BuildNavButtonContent(route)
+            };
+
+            btn.Click += (_, _) => NavigateInPlace(route, animate: true);
+            btn.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                _navDragRoute = route;
+                _navDragStartPoint = e.GetPosition(ExpandedCustomNavGrid);
+            };
+            btn.MouseMove += (_, e) =>
+            {
+                if (e.LeftButton == MouseButtonState.Pressed && _navDragRoute == route)
+                {
+                    var cur = e.GetPosition(ExpandedCustomNavGrid);
+                    if (Math.Abs(cur.X - _navDragStartPoint.X) > 10 || Math.Abs(cur.Y - _navDragStartPoint.Y) > 10)
+                    {
+                        DragDrop.DoDragDrop(btn, new System.Windows.DataObject("GogoNavRoute", route), System.Windows.DragDropEffects.Move);
+                        _navDragRoute = null;
+                    }
+                }
+            };
+            btn.Drop += async (_, e) =>
+            {
+                if (e.Data.GetDataPresent("GogoNavRoute") && e.Data.GetData("GogoNavRoute") is string sourceRoute)
+                {
+                    e.Handled = true;
+                    await ReorderNotchNavItemAsync(sourceRoute, route);
+                }
+            };
+            ExpandedCustomNavGrid.Children.Add(btn);
+        }
+    }
+
+    private static string GetNavDisplayLabel(string route) => route switch
+    {
+        "FileShelf" => "File Shelf",
+        "NavCustomizer" => "Customize Nav",
+        _ => route
+    };
+
+    private static UIElement BuildNavButtonContent(string route)
+    {
+        string pathData = route switch
+        {
+            "Clipboard" => "M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z",
+            "Notes" => "M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2Z",
+            "Focus" => "M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22A9,9 0 0,0 21,13A9,9 0 0,0 12,4M12.5,8H11V14L15.75,16.85L16.5,15.62L12.5,13.25V8Z",
+            "System" => "M3,17H6V10H3V17M10,17H13V5H10V17M17,17H20V12H17V17Z",
+            "Alerts" => "M12,22A2,2 0 0,0 14,20H10A2,2 0 0,0 12,22M18,16V11C18,7.93 16.36,5.36 13.5,4.68V4A1.5,1.5 0 0,0 12,2.5A1.5,1.5 0 0,0 10.5,4V4.68C7.63,5.36 6,7.92 6,11V16L4,18V19H20V18L18,16Z",
+            "Music" => "M12,3V13.55A4,4 0 1,0 14,17V7H18V3H12Z",
+            "FileShelf" => "M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z",
+            "Weather" => "M6,19A5,5 0 0,1 1,14A5,5 0 0,1 6,9C7,6.65 9.3,5 12,5A6,6 0 0,1 18,11C19.66,11 21,12.34 21,14A5,5 0 0,1 16,19H6Z",
+            _ => "M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37L19.66,5.27L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42H9.5L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05L2.34,8.73L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.34,15.27L4.34,18.73L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58H14.5L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.66,18.73L21.66,15.27L19.43,12.97Z"
+        };
+
+        var panel = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var icon = new System.Windows.Shapes.Path
+        {
+            Width = 12,
+            Height = 12,
+            Stretch = Stretch.Uniform,
+            Data = Geometry.Parse(pathData)
+        };
+        icon.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding("Foreground")
+        {
+            RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(System.Windows.Controls.Button), 1)
+        });
+        panel.Children.Add(icon);
+        return panel;
+    }
+
+    private async Task ReorderNotchNavItemAsync(string sourceRoute, string targetRoute)
+    {
+        if (string.Equals(sourceRoute, targetRoute, StringComparison.OrdinalIgnoreCase)) return;
+        var list = _settings.Current.GetNormalizedNotchNavItems().ToList();
+        int fromIdx = list.FindIndex(x => string.Equals(x, sourceRoute, StringComparison.OrdinalIgnoreCase));
+        int toIdx = list.FindIndex(x => string.Equals(x, targetRoute, StringComparison.OrdinalIgnoreCase));
+        if (fromIdx < 0 || toIdx < 0) return;
+
+        var item = list[fromIdx];
+        list.RemoveAt(fromIdx);
+        list.Insert(toIdx, item);
+
+        var prof = _settings.Current.Clone();
+        prof.NotchNavItemsCsv = string.Join(",", list);
+        await _settings.SaveAsync(prof);
+        RefreshNavCustomizerLists();
+    }
+
+    // Inline Clipboard handlers
+    private void RefreshInlineClipboardItems()
+    {
+        string q = InlineClipSearchBox?.Text?.Trim() ?? string.Empty;
+        var filtered = string.IsNullOrEmpty(q)
+            ? _clipboardVm.Entries.Take(40).ToList()
+            : _clipboardVm.Entries
+                .Where(x => (!string.IsNullOrEmpty(x.PreviewText) && x.PreviewText.Contains(q, StringComparison.OrdinalIgnoreCase)) ||
+                            x.Content.Contains(q, StringComparison.OrdinalIgnoreCase))
+                .Take(40)
+                .ToList();
+        InlineClipList.ItemsSource = filtered;
+    }
+
+    private void OnInlineClipSearchChanged(object sender, TextChangedEventArgs e) => RefreshInlineClipboardItems();
+
+    private void OnInlineClipCopyClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is ClipboardEntry entry)
+            _ = _clipboardVm.CopyEntryAsync(entry);
+    }
+
+    private async void OnInlineClipDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is ClipboardEntry entry)
+        {
+            await _clipboardVm.DeleteEntryAsync(entry);
+            RefreshInlineClipboardItems();
+        }
+    }
+
+    private void OnInlineClipClearClick(object sender, RoutedEventArgs e)
+    {
+        _confirmingClipClear = !_confirmingClipClear;
+        InlineClipConfirmClearBtn.Visibility = _confirmingClipClear ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void OnInlineClipConfirmClearClick(object sender, RoutedEventArgs e)
+    {
+        _confirmingClipClear = false;
+        InlineClipConfirmClearBtn.Visibility = Visibility.Collapsed;
+        await _clipboardVm.ClearUnpinnedAsync();
+        RefreshInlineClipboardItems();
+    }
+
+    // Inline Notes handlers
+    private async void OnInlineNoteNewClick(object sender, RoutedEventArgs e)
+    {
+        await _notesVm.CreateNoteAsync();
+        InlineNotesList.ItemsSource = _notesVm.Notes;
+        InlineNotesList.SelectedItem = _notesVm.SelectedNote;
+        if (_notesVm.SelectedNote != null)
+        {
+            InlineNoteTitleBox.Text = _notesVm.SelectedNote.Title;
+            InlineNoteContentBox.Text = _notesVm.SelectedNote.Content;
+            InlineNoteStatusText.Text = "New note created";
+        }
+    }
+
+    private void OnInlineNoteSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (InlineNotesList.SelectedItem is NoteItem note)
+        {
+            _notesVm.SelectedNote = note;
+            InlineNoteTitleBox.Text = note.Title;
+            InlineNoteContentBox.Text = note.Content;
+            InlineNoteStatusText.Text = $"Updated {note.UpdatedAtUtc.ToLocalTime():g}";
+        }
+    }
+
+    private async void OnInlineNoteSaveClick(object sender, RoutedEventArgs e)
+    {
+        if (_notesVm.SelectedNote == null)
+        {
+            await _notesVm.CreateNoteAsync();
+        }
+        if (_notesVm.SelectedNote != null)
+        {
+            _notesVm.SelectedNote.Title = string.IsNullOrWhiteSpace(InlineNoteTitleBox.Text) ? "Untitled Note" : InlineNoteTitleBox.Text.Trim();
+            _notesVm.SelectedNote.Content = InlineNoteContentBox.Text ?? string.Empty;
+            await _notesVm.SaveSelectedNoteAsync();
+            InlineNotesList.Items.Refresh();
+            InlineNoteStatusText.Text = $"Saved at {DateTime.Now:t}";
+        }
+    }
+
+    private async void OnInlineNoteDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (_notesVm.SelectedNote != null)
+        {
+            await _notesVm.DeleteNoteAsync(_notesVm.SelectedNote);
+            InlineNotesList.ItemsSource = _notesVm.Notes;
+            InlineNoteTitleBox.Text = _notesVm.SelectedNote?.Title ?? string.Empty;
+            InlineNoteContentBox.Text = _notesVm.SelectedNote?.Content ?? string.Empty;
+            InlineNoteStatusText.Text = "Note deleted";
+        }
+    }
+
+    // Inline Focus / System / Alerts / Music / Weather handlers
+    private void OnInlineFocusPresetClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && int.TryParse(fe.Tag?.ToString(), out int mins))
+        {
+            _timerVm.CountdownMinutes = mins;
+            _timerVm.SelectMode("Countdown");
+            if (!_timerVm.IsRunning) _timerVm.StartPause();
+            RefreshActiveInPlacePageLiveFields();
+        }
+    }
+
+    private void OnInlineAlertsClearClick(object sender, RoutedEventArgs e)
+        => _sysMonitorVm.ClearSystemAlerts();
+
+    private void OnInlineMusicSeekMouseUp(object sender, MouseButtonEventArgs e)
+        => _musicVm.SeekToSeconds(InlineMusicPageSlider.Value);
+
+    private void OnInlineWeatherRefreshClick(object sender, RoutedEventArgs e)
+        => _ = _weatherVm.LoadAsync();
+
+    // Inline Settings & Compact Mode Switching
+    private void SyncInlineSettingsControls()
+    {
+        _inlineComboInitializing = true;
+        try
+        {
+            var p = _settings.Current;
+            InlineEyeStyleCombo.ItemsSource = _mascotVm.EyePresets;
+            InlineEyeStyleCombo.SelectedItem = _mascotVm.EyePresets.FirstOrDefault(x => x.Id == _mascotVm.ActiveEyePreset.Id)
+                ?? _mascotVm.ActiveEyePreset;
+            InlineOpenTriggerCombo.ItemsSource = Enum.GetValues<NotchOpenTrigger>();
+            InlineOpenTriggerCombo.SelectedItem = p.OpenTrigger;
+            InlineThemeToggle.IsChecked = p.ThemeMode == AppThemeMode.Dark;
+
+            InlineModeEyesBtn.BorderBrush = new SolidColorBrush(p.EyeOnlyMode
+                ? System.Windows.Media.Color.FromRgb(0x85, 0x85, 0xFF)
+                : System.Windows.Media.Color.FromRgb(0x25, 0x30, 0x44));
+            InlineModeStatusBtn.BorderBrush = new SolidColorBrush(!p.EyeOnlyMode
+                ? System.Windows.Media.Color.FromRgb(0x85, 0x85, 0xFF)
+                : System.Windows.Media.Color.FromRgb(0x25, 0x30, 0x44));
+        }
+        finally
+        {
+            _inlineComboInitializing = false;
+        }
+    }
+
+    private async void OnInlineSelectEyeModeClick(object sender, RoutedEventArgs e)
+    {
+        var prof = _settings.Current.Clone();
+        prof.EyeOnlyMode = true;
+        prof.EyesEnabled = true;
+        prof.CompactDisplayMode = CompactDisplayContentMode.MascotEyes;
+        prof.RestingLayout = NotchRestingLayout.EyesOnly;
+        await _settings.SaveAsync(prof);
+        SyncInlineSettingsControls();
+    }
+
+    private async void OnInlineSelectStatusModeClick(object sender, RoutedEventArgs e)
+    {
+        var prof = _settings.Current.Clone();
+        prof.EyeOnlyMode = false;
+        prof.CompactDisplayMode = CompactDisplayContentMode.SystemStatus;
+        prof.RestingLayout = NotchRestingLayout.Corners;
+        await _settings.SaveAsync(prof);
+        SyncInlineSettingsControls();
+    }
+
+    private async void OnInlineEyeStyleChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_inlineComboInitializing) return;
+        if (InlineEyeStyleCombo.SelectedItem is EyePreset preset)
+        {
+            await _mascotVm.SelectEyePresetAsync(preset);
+            var prof = _settings.Current.Clone();
+            prof.EyePresetId = preset.Id;
+            await _settings.SaveAsync(prof);
+            SyncMascotPresets();
+        }
+    }
+
+    private async void OnInlineOpenTriggerChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_inlineComboInitializing) return;
+        if (InlineOpenTriggerCombo.SelectedItem is NotchOpenTrigger trig)
+        {
+            var prof = _settings.Current.Clone();
+            prof.OpenTrigger = trig;
+            prof.ExpandOnHover = trig == NotchOpenTrigger.Hover;
+            await _settings.SaveAsync(prof);
+        }
+    }
+
+    private async void OnInlineThemeToggleClick(object sender, RoutedEventArgs e)
+    {
+        var prof = _settings.Current.Clone();
+        prof.ThemeMode = InlineThemeToggle.IsChecked == true ? AppThemeMode.Dark : AppThemeMode.Light;
+        await _settings.SaveAsync(prof);
+    }
+
+    // Inline Customizable Dock Editor (Add / Remove / Drag Reorder / Restore)
+    private void RefreshNavCustomizerLists()
+    {
+        var active = _settings.Current.GetNormalizedNotchNavItems().ToList();
+        var activeSet = active.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var available = CustomizationProfile.AllAvailableNotchNavItems
+            .Where(a => !activeSet.Contains(a))
+            .ToList();
+
+        NavActiveItemsList.ItemsSource = active;
+        NavAvailableItemsList.ItemsSource = available;
+    }
+
+    private void OnNavActiveItemMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _navDragStartPoint = e.GetPosition(NavActiveItemsList);
+    }
+
+    private void OnNavActiveItemMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed && NavActiveItemsList.SelectedItem is string route)
+        {
+            var pos = e.GetPosition(NavActiveItemsList);
+            if (Math.Abs(pos.X - _navDragStartPoint.X) > 6 || Math.Abs(pos.Y - _navDragStartPoint.Y) > 6)
+            {
+                DragDrop.DoDragDrop(NavActiveItemsList, new System.Windows.DataObject("GogoNavListRoute", route), System.Windows.DragDropEffects.Move);
+            }
+        }
+    }
+
+    private async void OnNavActiveItemDrop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent("GogoNavListRoute") && e.Data.GetData("GogoNavListRoute") is string sourceRoute)
+        {
+            var targetContainer = FindAncestor<System.Windows.Controls.ListBoxItem>(e.OriginalSource as DependencyObject);
+            if (targetContainer?.DataContext is string targetRoute)
+            {
+                await ReorderNotchNavItemAsync(sourceRoute, targetRoute);
+            }
+        }
+    }
+
+    private async void OnNavMoveUpClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string route)
+        {
+            var list = _settings.Current.GetNormalizedNotchNavItems().ToList();
+            int idx = list.FindIndex(x => string.Equals(x, route, StringComparison.OrdinalIgnoreCase));
+            if (idx > 0)
+            {
+                (list[idx - 1], list[idx]) = (list[idx], list[idx - 1]);
+                await SaveNotchNavListAsync(list);
+            }
+        }
+    }
+
+    private async void OnNavMoveDownClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string route)
+        {
+            var list = _settings.Current.GetNormalizedNotchNavItems().ToList();
+            int idx = list.FindIndex(x => string.Equals(x, route, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0 && idx < list.Count - 1)
+            {
+                (list[idx], list[idx + 1]) = (list[idx + 1], list[idx]);
+                await SaveNotchNavListAsync(list);
+            }
+        }
+    }
+
+    private async void OnNavRemoveItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string route)
+        {
+            var list = _settings.Current.GetNormalizedNotchNavItems().ToList();
+            if (list.Count <= 1) return; // Keep at least 1 shortcut
+            list.RemoveAll(x => string.Equals(x, route, StringComparison.OrdinalIgnoreCase));
+            await SaveNotchNavListAsync(list);
+        }
+    }
+
+    private async void OnNavAddItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string route)
+        {
+            var list = _settings.Current.GetNormalizedNotchNavItems().ToList();
+            if (!list.Contains(route, StringComparer.OrdinalIgnoreCase))
+            {
+                list.Add(route);
+                await SaveNotchNavListAsync(list);
+            }
+        }
+    }
+
+    private async void OnRestoreDefaultNavClick(object sender, RoutedEventArgs e)
+        => await SaveNotchNavListAsync(CustomizationProfile.DefaultNotchNavItems.ToList());
+
+    private async Task SaveNotchNavListAsync(List<string> list)
+    {
+        var prof = _settings.Current.Clone();
+        prof.NotchNavItemsCsv = string.Join(",", list.Distinct(StringComparer.OrdinalIgnoreCase));
+        await _settings.SaveAsync(prof);
+        RefreshNavCustomizerLists();
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null)
+        {
+            if (d is T match) return match;
+            d = VisualTreeHelper.GetParent(d);
+        }
+        return null;
     }
 
     private void OnOpenDashboardClick(object sender, RoutedEventArgs e)

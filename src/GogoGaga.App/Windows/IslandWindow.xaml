@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mascot="clr-namespace:GogoGaga.Mascot.Rendering;assembly=GogoGaga.Mascot"
         xmlns:controls="clr-namespace:GogoGaga.UI.Controls;assembly=GogoGaga.UI"
+        xmlns:behaviors="clr-namespace:GogoGaga.UI.Behaviors;assembly=GogoGaga.UI"
         Title="GogoGaga Island"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -15,7 +16,8 @@
         Drop="OnDrop"
         PreviewMouseWheel="OnIslandMouseWheel"
         MouseEnter="OnIslandMouseEnter"
-        MouseLeave="OnIslandMouseLeave">
+        MouseLeave="OnIslandMouseLeave"
+        Deactivated="OnWindowDeactivated">
     <Window.Resources>
         <Style x:Key="MinimalPanelCardStyle" TargetType="Border">
             <Setter Property="Background" Value="#10151F" />
@@ -110,7 +112,7 @@
         </Style>
     </Window.Resources>
 
-    <Grid x:Name="RootShadowGrid" Margin="14,3,14,14">
+    <Grid x:Name="RootShadowGrid" Margin="14,0,14,14">
         <Border x:Name="IslandShell"
                 Panel.ZIndex="1"
                 Background="#05070C"
@@ -215,7 +217,7 @@
                         </Border>
                     </StackPanel>
 
-                    <!-- Compact Right Group (Music / Battery / Notification Dot) -->
+                    <!-- Compact Right Group (Music / Real-Time Battery Pill + Charging Bolt / Notification Dot) -->
                     <StackPanel x:Name="CompactRightGroup" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Border x:Name="CompactMusicPill" Background="#171E2B" CornerRadius="8" Padding="6,2" Margin="0,0,4,0" Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -225,7 +227,13 @@
                                 <TextBlock x:Name="CompactMusicText" Text="♫ Track" Foreground="#F5F7FC" FontSize="10.5" MaxWidth="92" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </StackPanel>
                         </Border>
-                        <TextBlock x:Name="CompactRightBatteryText" Text="100%" FontSize="10.5" FontWeight="SemiBold" Foreground="#34D399" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed" />
+                        <StackPanel x:Name="CompactBatteryCluster" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed">
+                            <TextBlock x:Name="CompactBatteryIconText" Text="⚡" FontSize="10" Foreground="#34D399" VerticalAlignment="Center" Margin="0,0,3,0" Visibility="Collapsed" />
+                            <Border x:Name="CompactBatteryShell" Width="18" Height="10" CornerRadius="2.5" BorderBrush="#64748B" BorderThickness="1" Padding="1" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <Border x:Name="CompactBatteryFill" Width="14" HorizontalAlignment="Left" CornerRadius="1.5" Background="#22C55E" />
+                            </Border>
+                            <TextBlock x:Name="CompactRightBatteryText" Text="--%" FontSize="10.5" FontWeight="SemiBold" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                        </StackPanel>
                         <Ellipse x:Name="NotificationDot" Width="5" Height="5" Fill="#8585FF" Visibility="Collapsed" VerticalAlignment="Center" />
                     </StackPanel>
 
@@ -267,317 +275,695 @@
                     </Grid>
                 </Grid>
 
-                <!-- MINIMALIST EXPANDED COMMAND CENTRE VIEW (Section 4) -->
-                <Grid x:Name="ExpandedView" Margin="18,14,18,14" Visibility="Collapsed">
+                <!-- INTERACTIVE EXPANDED DYNAMIC COMMAND CENTRE VIEW (In-Place Navigation) -->
+                <Grid x:Name="ExpandedView" Margin="16,8,16,12" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- Slim Refined Header -->
-                    <Grid Grid.Row="0" Margin="0,0,0,12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                    <!-- Row 0: Interactive Notch Toggle Handle + Slim Header -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Border x:Name="ExpandedTopToggleHandle"
+                                HorizontalAlignment="Center" Width="56" Height="5" CornerRadius="2.5"
+                                Background="#334155" Margin="0,0,0,8" Cursor="Hand"
+                                ToolTip="Click handle to collapse notch"
+                                MouseLeftButtonUp="OnTopToggleHandleClick" />
 
-                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <mascot:GogoMascotControl x:Name="ExpandedMascot"
-                                                      Width="42" Height="24"
-                                                      ScaleMultiplier="1.0"
-                                                      ShowMascotBody="True"
-                                                      VerticalAlignment="Center"
-                                                      HorizontalAlignment="Center" />
-                            <TextBlock Text="GogoGaga" FontSize="13.5" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" Margin="10,0,0,0" />
-                            <Border Width="1" Height="12" Background="#293447" VerticalAlignment="Center" Margin="10,0" />
-                            <TextBlock x:Name="ExpandedDateText" Text="Tuesday, 3 Nov • 10:15" FontSize="12" Foreground="#A4AFC0" VerticalAlignment="Center" />
-                            <Border x:Name="ExpandedActivityChip" Background="#171E2B" BorderBrush="#293447" BorderThickness="1" CornerRadius="8" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
-                                <TextBlock x:Name="ExpandedActivityText" Text="Ready" FontSize="10.5" Foreground="#A5B4FC" MaxWidth="160" TextTrimming="CharacterEllipsis" />
-                            </Border>
-                        </StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                <TextBlock x:Name="ExpandedBatteryText" Text="100%" FontSize="11.5" FontWeight="SemiBold" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                <StackPanel x:Name="ExpandedBatteryBadge" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Width="15" Height="9" CornerRadius="2.5" Background="#22C55E" />
-                                    <Border Width="2" Height="4" CornerRadius="1" Background="#86EFAC" Margin="1,0,0,0" VerticalAlignment="Center" />
-                                </StackPanel>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="ExpandedBackHomeBtn"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Padding="8,3" FontSize="11" Margin="0,0,8,0"
+                                        Visibility="Collapsed"
+                                        Click="OnBackToHomeClick"
+                                        ToolTip="Back to Notch Home Dashboard">
+                                    <TextBlock Text="← Home" Foreground="#F5F7FC" FontWeight="SemiBold" FontSize="11" />
+                                </Button>
+                                <mascot:GogoMascotControl x:Name="ExpandedMascot"
+                                                          Width="40" Height="22"
+                                                          ScaleMultiplier="1.0"
+                                                          ShowMascotBody="True"
+                                                          VerticalAlignment="Center"
+                                                          HorizontalAlignment="Center" />
+                                <TextBlock x:Name="ExpandedHeaderTitle" Text="GogoGaga" FontSize="13.5" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                <Border Width="1" Height="12" Background="#293447" VerticalAlignment="Center" Margin="10,0" />
+                                <TextBlock x:Name="ExpandedDateText" Text="--" FontSize="11.5" Foreground="#A4AFC0" VerticalAlignment="Center" />
+                                <Border x:Name="ExpandedActivityChip" Background="#171E2B" BorderBrush="#293447" BorderThickness="1" CornerRadius="8" Padding="7,2" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                    <TextBlock x:Name="ExpandedActivityText" Text="Ready" FontSize="10.5" Foreground="#A5B4FC" MaxWidth="130" TextTrimming="CharacterEllipsis" />
+                                </Border>
                             </StackPanel>
 
-                            <Button x:Name="PinButton"
-                                    Style="{StaticResource HeaderIconBtnStyle}"
-                                    Click="OnTogglePinClick"
-                                    ToolTip="Pin / Unpin Island Open"
-                                    Margin="0,0,3,0">
-                                <Path Width="12" Height="12" Stretch="Uniform"
-                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="1.6"
-                                      Data="M14,4V10L16,12V14H12V20L11,21L10,20V14H6V12L8,10V4H7V2H15V4H14Z" />
-                            </Button>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <!-- Live Native Battery & Power State Badge -->
+                                <Border Background="#131926" BorderBrush="#253044" BorderThickness="1" CornerRadius="9" Padding="8,3" Margin="0,0,8,0" VerticalAlignment="Center"
+                                        ToolTip="Live Windows Battery &amp; Power Status" Cursor="Hand" MouseLeftButtonUp="OnBatteryBadgeClick">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="ExpandedBatteryIconText" Text="🔋" FontSize="11" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                        <TextBlock x:Name="ExpandedBatteryText" Text="--%" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                        <StackPanel x:Name="ExpandedBatteryBadge" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border x:Name="ExpandedBatteryOuter" Width="16" Height="9" CornerRadius="2.5" BorderBrush="#64748B" BorderThickness="1" Padding="1">
+                                                <Border x:Name="ExpandedBatteryFill" Width="12" HorizontalAlignment="Left" CornerRadius="1.5" Background="#22C55E" />
+                                            </Border>
+                                            <Border Width="2" Height="4" CornerRadius="1" Background="#64748B" Margin="1,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
 
-                            <Button Click="OnOpenDashboardClick"
-                                    Style="{StaticResource HeaderIconBtnStyle}"
-                                    Width="Auto" Padding="9,0"
-                                    ToolTip="Open Full Dashboard"
-                                    Margin="0,0,3,0">
-                                <TextBlock Text="Dashboard" FontSize="11.5" FontWeight="SemiBold" />
-                            </Button>
+                                <Button x:Name="PinButton"
+                                        Style="{StaticResource HeaderIconBtnStyle}"
+                                        Click="OnTogglePinClick"
+                                        ToolTip="Pin / Unpin Island Open"
+                                        Margin="0,0,3,0">
+                                    <Path Width="12" Height="12" Stretch="Uniform"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.6"
+                                          Data="M14,4V10L16,12V14H12V20L11,21L10,20V14H6V12L8,10V4H7V2H15V4H14Z" />
+                                </Button>
 
-                            <Button Style="{StaticResource HeaderIconBtnStyle}"
-                                    Click="OnCloseExpandedClick"
-                                    ToolTip="Collapse Notch">
-                                <Path Width="9" Height="9" Stretch="Uniform"
-                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="1.8"
-                                      Data="M 1,1 L 9,9 M 9,1 L 1,9" />
-                            </Button>
-                        </StackPanel>
-                    </Grid>
+                                <Button Click="OnOpenDashboardClick"
+                                        Style="{StaticResource HeaderIconBtnStyle}"
+                                        Width="Auto" Padding="8,0"
+                                        ToolTip="Open Full Desktop App Window"
+                                        Margin="0,0,3,0">
+                                    <TextBlock Text="Full App ↗" FontSize="11" FontWeight="SemiBold" />
+                                </Button>
 
-                    <!-- Clean Uncluttered Primary Content -->
-                    <StackPanel Grid.Row="1" VerticalAlignment="Stretch">
-                        <!-- Combined Essential System Status Strip (Single scannable button -> opens System Monitor) -->
-                        <Button Style="{StaticResource MinimalCardButtonStyle}"
-                                Click="OnQuickToolClick" Tag="System Monitor"
-                                Margin="0,0,0,10"
-                                ToolTip="Open Detailed System Monitor">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="System" FontSize="12" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                    <TextBlock x:Name="ExpandedSystemText"
-                                               Text="CPU 12%  •  RAM 45%  •  Disk 60%  •  Net 0 KB/s  •  Vol 75%"
-                                               FontSize="12" Foreground="#A4AFC0" VerticalAlignment="Center" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="2" Text="Details →" FontSize="11" Foreground="#8585FF" VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
+                                <Button Style="{StaticResource HeaderIconBtnStyle}"
+                                        Click="OnCloseExpandedClick"
+                                        ToolTip="Collapse Notch">
+                                    <Path Width="9" Height="9" Stretch="Uniform"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.8"
+                                          Data="M 1,1 L 9,9 M 9,1 L 1,9" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
 
-                        <!-- Contextual Active Playback Card (Section 8: SMTC External + Internal Unified Controls) -->
-                        <Border x:Name="ExpandedMusicCard" Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,0,10" Visibility="Collapsed">
-                            <StackPanel>
+                    <!-- Row 1: In-Place Feature Pages Host (All routes swap inside this same panel) -->
+                    <Grid x:Name="ExpandedInPlaceHost" Grid.Row="1">
+
+                        <!-- 1. HOME DASHBOARD -->
+                        <StackPanel x:Name="PageHome" Visibility="Visible">
+                            <Button Style="{StaticResource MinimalCardButtonStyle}"
+                                    Click="OnNavigateInPlaceClick" Tag="System"
+                                    Margin="0,0,0,8"
+                                    ToolTip="Inspect live CPU, RAM, Battery &amp; Hardware Details in-place">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border x:Name="ExpandedMusicArtBorder" Width="40" Height="40" CornerRadius="8" Background="#171E2B" Margin="0,0,10,0" ClipToBounds="True" Visibility="Collapsed">
-                                        <Image x:Name="ExpandedMusicArt" Stretch="UniformToFill" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <DockPanel>
-                                            <Border DockPanel.Dock="Right" Background="#1B2334" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock x:Name="ExpandedMusicSourceApp" Text="Media" FontSize="10" Foreground="#8585FF" FontWeight="SemiBold" />
-                                            </Border>
-                                            <TextBlock x:Name="ExpandedMusicTitle" Text="No Track Loaded" FontWeight="SemiBold" FontSize="12.5" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
-                                        </DockPanel>
-                                        <TextBlock x:Name="ExpandedMusicArtist" Text="" FontSize="11" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="System" FontSize="12" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <TextBlock x:Name="ExpandedSystemText"
+                                                   Text="CPU --%  •  RAM --%  •  Disk --%  •  Net --  •  Vol --%"
+                                                   FontSize="11.5" Foreground="#A4AFC0" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
-                                        <Button x:Name="ExpandedMusicPrevBtn" Content="⏮" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPrevClick" />
-                                        <Button x:Name="ExpandedPlayBtn" Content="▶" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPlayPauseClick" Margin="2,0" />
-                                        <Button x:Name="ExpandedMusicNextBtn" Content="⏭" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicNextClick" />
-                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="Monitor →" FontSize="11" Foreground="#8585FF" VerticalAlignment="Center" />
                                 </Grid>
+                            </Button>
 
-                                <Grid Margin="0,6,0,0">
+                            <!-- Active Playback Card -->
+                            <Border x:Name="ExpandedMusicCard" Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,0,8" Visibility="Collapsed">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border x:Name="ExpandedMusicArtBorder" Width="38" Height="38" CornerRadius="8" Background="#171E2B" Margin="0,0,10,0" ClipToBounds="True" Visibility="Collapsed">
+                                            <Image x:Name="ExpandedMusicArt" Stretch="UniformToFill" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Background="#1B2334" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                    <TextBlock x:Name="ExpandedMusicSourceApp" Text="Media" FontSize="10" Foreground="#8585FF" FontWeight="SemiBold" />
+                                                </Border>
+                                                <TextBlock x:Name="ExpandedMusicTitle" Text="No Track Loaded" FontWeight="SemiBold" FontSize="12.5" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <TextBlock x:Name="ExpandedMusicArtist" Text="" FontSize="11" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <Button x:Name="ExpandedMusicPrevBtn" Content="⏮" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPrevClick" />
+                                            <Button x:Name="ExpandedPlayBtn" Content="▶" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicPlayPauseClick" Margin="2,0" />
+                                            <Button x:Name="ExpandedMusicNextBtn" Content="⏭" Style="{StaticResource HeaderIconBtnStyle}" Click="OnMusicNextClick" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <Grid Margin="0,5,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="ExpandedMusicElapsedText" Grid.Column="0" Text="00:00" FontSize="10" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Slider x:Name="ExpandedMusicSeekSlider" Grid.Column="1" Minimum="0" Maximum="1" Value="0"
+                                                VerticalAlignment="Center" PreviewMouseLeftButtonUp="OnMusicSeekMouseUp" />
+                                        <TextBlock x:Name="ExpandedMusicDurationText" Grid.Column="2" Text="00:00" FontSize="10" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Active Timer / Drop / Alert Strip -->
+                            <Border x:Name="ExpandedLiveStrip" Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,0,8" Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <StackPanel x:Name="ExpandedActiveTimerBlock" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0" Visibility="Collapsed">
+                                            <Ellipse Width="7" Height="7" Fill="#34D399" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="ExpandedTimerHeadline" Text="25:00" FontWeight="SemiBold" FontSize="12.5" Foreground="#F5F7FC" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBlock x:Name="ExpandedTimerStatus" Text="Focusing" FontSize="11" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <Button x:Name="ExpandedTimerToggleBtn" Content="⏸" Style="{StaticResource HeaderIconBtnStyle}" Width="24" Height="24" Click="OnTimerPauseResumeClick" />
+                                            <Button Content="↺" Style="{StaticResource HeaderIconBtnStyle}" Width="24" Height="24" Click="OnTimerStopClick" ToolTip="Reset Timer" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="ExpandedActiveDropBlock" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
+                                            <TextBlock x:Name="ExpandedDropHeadline" Text="Drop Active" FontSize="11.5" Foreground="#38BDF8" VerticalAlignment="Center" />
+                                            <Button x:Name="ExpandedDropCancelBtn" Content="Cancel" Style="{StaticResource GhostButtonStyle}" Padding="7,2" FontSize="11" Margin="8,0,0,0"
+                                                    Visibility="Collapsed" Click="OnDropCancelClick" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource HeaderIconBtnStyle}" Width="Auto" Padding="6,0" Click="OnNavigateInPlaceClick" Tag="Alerts" ToolTip="Open System Alerts">
+                                        <TextBlock x:Name="ExpandedLiveAlertText" Text="" FontSize="11" Foreground="#FBBF24" VerticalAlignment="Center" MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <!-- Home Quick Bento Row -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Style="{StaticResource MinimalPanelCardStyle}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,7">
+                                            <TextBlock Text="Quick Capture" FontSize="11" FontWeight="SemiBold" Foreground="#A4AFC0" />
+                                            <TextBlock x:Name="ExpandedLatestNoteText" Text="" FontSize="11" Foreground="#8585FF"
+                                                       HorizontalAlignment="Right" MaxWidth="175" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid Grid.Column="0">
+                                                <TextBox x:Name="QuickNoteBox"
+                                                         Background="#171E2B" Foreground="#F5F7FC" CaretBrush="#F5F7FC"
+                                                         BorderBrush="#293447" BorderThickness="1" Padding="9,5" FontSize="11.5"
+                                                         GotFocus="OnQuickNoteGotFocus" LostFocus="OnQuickNoteLostFocus" KeyDown="OnQuickNoteKeyDown" />
+                                                <TextBlock x:Name="QuickNotePlaceholder" Text="Write a quick note..." Foreground="#626F86"
+                                                           FontSize="11.5" Margin="10,6,8,0" IsHitTestVisible="False" VerticalAlignment="Top" />
+                                            </Grid>
+                                            <Button Grid.Column="2" Style="{StaticResource HeaderIconBtnStyle}" Width="28" Height="28" Background="#171E2B"
+                                                    Click="OnSaveQuickNoteClick" ToolTip="Save Quick Note">
+                                                <TextBlock Text="+" FontSize="15" FontWeight="SemiBold" />
+                                            </Button>
+                                        </Grid>
+
+                                        <Border x:Name="ExpandedLatestClipRow" Background="#171E2B" CornerRadius="8" Padding="8,5" Margin="0,7,0,0" Visibility="Collapsed">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource HeaderIconBtnStyle}" Width="20" Height="20"
+                                                        Click="OnCopyLatestClipClick" ToolTip="Copy Latest Clipboard Entry">
+                                                    <TextBlock Text="⧉" FontSize="10.5" />
+                                                </Button>
+                                                <TextBlock x:Name="ExpandedLatestClipText" Text="" FontSize="11" Foreground="#D8E0EF"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
+                                            </DockPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" Style="{StaticResource MinimalPanelCardStyle}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,7">
+                                            <TextBlock Text="Focus &amp; Weather" FontSize="11" FontWeight="SemiBold" Foreground="#A4AFC0" />
+                                            <TextBlock x:Name="ExpandedScreenTimeTotal" Text="0m today" FontSize="11" Foreground="#A4AFC0" HorizontalAlignment="Right" />
+                                        </DockPanel>
+                                        <Button Style="{StaticResource MinimalCardButtonStyle}" Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                Click="OnNavigateInPlaceClick" Tag="Weather" Margin="0,0,0,7" Padding="2,2">
+                                            <DockPanel>
+                                                <TextBlock x:Name="ExpandedWeatherGlyph" DockPanel.Dock="Right" Text="☀" FontSize="18" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                <StackPanel>
+                                                    <TextBlock x:Name="ExpandedWeatherHeadline" Text="--° • Weather" FontSize="13.5" FontWeight="SemiBold" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock x:Name="ExpandedWeatherRange" Text="Loading forecast..." FontSize="11" Foreground="#A4AFC0" Margin="0,1,0,0" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Button>
+                                        <DockPanel>
+                                            <Button x:Name="ExpandedIdleFocusBtn" DockPanel.Dock="Right" Content="▶ Focus" Style="{StaticResource GhostButtonStyle}"
+                                                    Padding="9,4" FontSize="11" Click="OnTimerPauseResumeClick" />
+                                            <TextBlock x:Name="ExpandedScreenTimeTopApp" Text="Ready for focus" FontSize="11" Foreground="#A4AFC0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- 2. IN-PLACE CLIPBOARD PAGE -->
+                        <Grid x:Name="PageClipboard" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="InlineClipClearBtn" Content="Clear History" Style="{StaticResource GhostButtonStyle}" Padding="10,4" FontSize="11" Click="OnInlineClipClearClick" />
+                                    <Button x:Name="InlineClipConfirmClearBtn" Content="Confirm Clear?" Style="{StaticResource PrimaryButtonStyle}" Background="#EF4444" Padding="10,4" FontSize="11" Margin="6,0,0,0" Visibility="Collapsed" Click="OnInlineClipConfirmClearClick" />
+                                </StackPanel>
+                                <TextBox x:Name="InlineClipSearchBox" Width="280" HorizontalAlignment="Left" FontSize="12" Padding="9,5"
+                                         Tag="Search clipboard history..." TextChanged="OnInlineClipSearchChanged" />
+                            </DockPanel>
+                            <ListBox x:Name="InlineClipList" Grid.Row="1" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                     behaviors:SmoothScrollBehavior.BubbleNestedWheel="True">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#131926" BorderBrush="#253044" BorderThickness="1" CornerRadius="10" Padding="10,7" Margin="0,0,0,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="6" Background="#1D2638" Margin="0,0,9,0" ClipToBounds="True"
+                                                        Visibility="{Binding ImagePath, Converter={StaticResource NullOrEmptyToVis}}">
+                                                    <Image Source="{Binding ImagePath}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding PreviewText}" Foreground="#F5F7FC" FontSize="11.5" MaxHeight="34" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Category}" FontSize="10" Foreground="#8585FF" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                    <Button Content="Copy" Style="{StaticResource PrimaryButtonStyle}" Padding="8,3" FontSize="11" Margin="0,0,5,0"
+                                                            Click="OnInlineClipCopyClick" Tag="{Binding}" />
+                                                    <Button Content="✕" Style="{StaticResource HeaderIconBtnStyle}" Width="24" Height="24"
+                                                            Click="OnInlineClipDeleteClick" Tag="{Binding}" ToolTip="Delete Entry" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+
+                        <!-- 3. IN-PLACE NOTES PAGE -->
+                        <Grid x:Name="PageNotes" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="220" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource MinimalPanelCardStyle}" Padding="8">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Saved Notes" FontSize="11.5" FontWeight="SemiBold" Foreground="#A4AFC0" VerticalAlignment="Center" />
+                                        <Button DockPanel.Dock="Right" Content="+ New" Style="{StaticResource PrimaryButtonStyle}" Padding="8,3" FontSize="11" Click="OnInlineNoteNewClick" />
+                                    </DockPanel>
+                                    <ListBox x:Name="InlineNotesList" Grid.Row="1" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                             SelectionChanged="OnInlineNoteSelected"
+                                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                             behaviors:SmoothScrollBehavior.BubbleNestedWheel="True">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#171E2B" CornerRadius="8" Padding="8,6" Margin="0,0,0,4">
+                                                    <TextBlock Text="{Binding Title}" FontSize="11.5" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource MinimalPanelCardStyle}" Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,7">
+                                        <Button DockPanel.Dock="Right" Content="Delete" Style="{StaticResource GhostButtonStyle}" Padding="8,3" FontSize="11" Margin="6,0,0,0" Click="OnInlineNoteDeleteClick" />
+                                        <Button DockPanel.Dock="Right" Content="Save" Style="{StaticResource PrimaryButtonStyle}" Padding="9,3" FontSize="11" Margin="6,0,0,0" Click="OnInlineNoteSaveClick" />
+                                        <TextBox x:Name="InlineNoteTitleBox" FontSize="12.5" FontWeight="SemiBold" Padding="8,4" />
+                                    </DockPanel>
+                                    <TextBox x:Name="InlineNoteContentBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" FontSize="11.5" Padding="8,6"
+                                             behaviors:SmoothScrollBehavior.BubbleNestedWheel="True" />
+                                    <TextBlock x:Name="InlineNoteStatusText" Grid.Row="2" Text="Select or create a note" FontSize="10.5" Foreground="#A4AFC0" Margin="0,5,0,0" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- 4. IN-PLACE FOCUS TIMER PAGE -->
+                        <Border x:Name="PageFocus" Style="{StaticResource MinimalPanelCardStyle}" Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="14" />
+                                    <ColumnDefinition Width="260" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <TextBlock x:Name="InlineFocusPhaseText" Text="FOCUS SESSION" FontSize="11" FontWeight="Bold" Foreground="#8585FF" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="InlineFocusTimeText" Text="25:00" FontSize="48" FontWeight="Bold" Foreground="#F5F7FC" HorizontalAlignment="Center" Margin="0,2,0,10" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button x:Name="InlineFocusStartPauseBtn" Content="▶ Start" Style="{StaticResource PrimaryButtonStyle}" Padding="16,7" Margin="0,0,8,0" Click="OnTimerPauseResumeClick" />
+                                        <Button Content="↺ Reset" Style="{StaticResource GhostButtonStyle}" Padding="14,7" Click="OnTimerStopClick" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <Border Grid.Column="2" Background="#171E2B" CornerRadius="10" Padding="12">
+                                    <StackPanel>
+                                        <TextBlock Text="Quick Duration Presets" FontSize="12" FontWeight="SemiBold" Foreground="#F5F7FC" Margin="0,0,0,8" />
+                                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                                            <Button Content="15m" Style="{StaticResource GhostButtonStyle}" Padding="0,6" Margin="0,0,4,0" Click="OnInlineFocusPresetClick" Tag="15" />
+                                            <Button Content="25m" Style="{StaticResource GhostButtonStyle}" Padding="0,6" Margin="0,0,4,0" Click="OnInlineFocusPresetClick" Tag="25" />
+                                            <Button Content="45m" Style="{StaticResource GhostButtonStyle}" Padding="0,6" Click="OnInlineFocusPresetClick" Tag="45" />
+                                        </UniformGrid>
+                                        <TextBlock Text="Today Screen Time" FontSize="11" Foreground="#A4AFC0" />
+                                        <TextBlock x:Name="InlineFocusScreenTimeText" Text="0m today" FontSize="14" FontWeight="SemiBold" Foreground="#34D399" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <!-- 5. IN-PLACE SYSTEM & BATTERY TELEMETRY PAGE -->
+                        <ScrollViewer x:Name="PageSystem" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <UniformGrid Columns="4" Margin="0,0,0,8">
+                                    <Border Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,6,0" Padding="10,8">
+                                        <StackPanel>
+                                            <TextBlock Text="CPU" FontSize="10.5" Foreground="#A4AFC0" />
+                                            <TextBlock x:Name="InlineSysCpuText" Text="0%" FontSize="17" FontWeight="Bold" Foreground="#38BDF8" />
+                                            <TextBlock x:Name="InlineSysCpuTempText" Text="Temp: --" FontSize="10" Foreground="#A4AFC0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,6,0" Padding="10,8">
+                                        <StackPanel>
+                                            <TextBlock Text="MEMORY" FontSize="10.5" Foreground="#A4AFC0" />
+                                            <TextBlock x:Name="InlineSysRamText" Text="0%" FontSize="17" FontWeight="Bold" Foreground="#A855F7" />
+                                            <TextBlock x:Name="InlineSysRamDetailText" Text="-- GB" FontSize="10" Foreground="#A4AFC0" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,6,0" Padding="10,8">
+                                        <StackPanel>
+                                            <TextBlock Text="BATTERY" FontSize="10.5" Foreground="#A4AFC0" />
+                                            <TextBlock x:Name="InlineSysBatteryText" Text="--%" FontSize="17" FontWeight="Bold" Foreground="#22C55E" />
+                                            <TextBlock x:Name="InlineSysBatteryStateText" Text="Checking" FontSize="10" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource MinimalPanelCardStyle}" Padding="10,8">
+                                        <StackPanel>
+                                            <TextBlock Text="NETWORK &amp; GPU" FontSize="10.5" Foreground="#A4AFC0" />
+                                            <TextBlock x:Name="InlineSysNetText" Text="↓ 0 KB/s" FontSize="13.5" FontWeight="Bold" Foreground="#10B981" Margin="0,2,0,0" />
+                                            <TextBlock x:Name="InlineSysGpuText" Text="GPU: --" FontSize="10" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <Border Style="{StaticResource MinimalPanelCardStyle}" Padding="10,8">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,5">
+                                            <TextBlock Text="Top Active Processes" FontSize="11.5" FontWeight="SemiBold" Foreground="#F5F7FC" />
+                                            <TextBlock x:Name="InlineSysDiskText" DockPanel.Dock="Right" Text="Disk --" FontSize="11" Foreground="#A4AFC0" />
+                                        </DockPanel>
+                                        <ItemsControl x:Name="InlineTopProcList">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,2">
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding MemoryDisplay}" FontSize="11" Foreground="#A4AFC0" Width="64" TextAlignment="Right" />
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CpuDisplay}" FontSize="11" Foreground="#38BDF8" Width="46" TextAlignment="Right" Margin="0,0,8,0" />
+                                                        <TextBlock Text="{Binding Name}" FontSize="11.5" Foreground="#E2E8F0" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- 6. IN-PLACE EXPANDED ISLAND SYSTEM ALERTS PAGE -->
+                        <Grid x:Name="PageAlerts" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="System &amp; Hardware Alerts Feed" FontSize="13" FontWeight="SemiBold" Foreground="#F5F7FC" />
+                                    <TextBlock x:Name="InlineAlertCapabilitiesText" Text="OS Hardware Telemetry Active" FontSize="10.5" Foreground="#A4AFC0" />
+                                </StackPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="Configure Alerts ↗" Style="{StaticResource GhostButtonStyle}" Padding="9,4" FontSize="11" Margin="0,0,6,0" Click="OnQuickToolClick" Tag="Settings" />
+                                    <Button Content="Clear" Style="{StaticResource GhostButtonStyle}" Padding="9,4" FontSize="11" Click="OnInlineAlertsClearClick" />
+                                </StackPanel>
+                            </DockPanel>
+                            <ListBox x:Name="InlineAlertsList" Grid.Row="1" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                     behaviors:SmoothScrollBehavior.BubbleNestedWheel="True">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#131926" BorderBrush="#253044" BorderThickness="1" CornerRadius="9" Padding="10,7" Margin="0,0,0,5">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Background="#1D2638" CornerRadius="6" Padding="7,2" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Priority}" FontSize="10" FontWeight="SemiBold" Foreground="#FBBF24" />
+                                                </Border>
+                                                <StackPanel>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding Category}" FontSize="10.5" FontWeight="Bold" Foreground="#8585FF" Margin="0,0,7,0" />
+                                                        <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold" Foreground="#F5F7FC" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Message}" FontSize="11" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+
+                        <!-- 7. IN-PLACE MUSIC PLAYER PAGE -->
+                        <Border x:Name="PageMusic" Style="{StaticResource MinimalPanelCardStyle}" Visibility="Collapsed">
+                            <StackPanel VerticalAlignment="Center">
+                                <Grid Margin="0,0,0,12">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="ExpandedMusicElapsedText" Grid.Column="0" Text="00:00" FontSize="10" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <Slider x:Name="ExpandedMusicSeekSlider" Grid.Column="1" Minimum="0" Maximum="1" Value="0"
-                                            VerticalAlignment="Center" PreviewMouseLeftButtonUp="OnMusicSeekMouseUp" />
-                                    <TextBlock x:Name="ExpandedMusicDurationText" Grid.Column="2" Text="00:00" FontSize="10" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                    <Border Width="62" Height="62" CornerRadius="10" Background="#171E2B" Margin="0,0,12,0" ClipToBounds="True">
+                                        <Image x:Name="InlineMusicPageArt" Stretch="UniformToFill" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="InlineMusicPageSource" Text="Media Session" FontSize="10.5" Foreground="#8585FF" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="InlineMusicPageTitle" Text="No Track Active" FontSize="16" FontWeight="Bold" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="InlineMusicPageArtist" Text="Start Spotify, YouTube, or internal player" FontSize="12" Foreground="#A4AFC0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="⏮" Style="{StaticResource HeaderIconBtnStyle}" Width="34" Height="34" Click="OnMusicPrevClick" />
+                                        <Button x:Name="InlineMusicPagePlayBtn" Content="▶" Style="{StaticResource PrimaryButtonStyle}" Width="38" Height="38" Padding="0" Margin="4,0" Click="OnMusicPlayPauseClick" />
+                                        <Button Content="⏭" Style="{StaticResource HeaderIconBtnStyle}" Width="34" Height="34" Click="OnMusicNextClick" />
+                                    </StackPanel>
                                 </Grid>
+                                <Slider x:Name="InlineMusicPageSlider" Minimum="0" Maximum="1" Value="0" PreviewMouseLeftButtonUp="OnInlineMusicSeekMouseUp" />
                             </StackPanel>
                         </Border>
 
-                        <!-- Contextual Active Timer / Drop / Recording / Alert Strip (Shown ONLY when active) -->
-                        <Border x:Name="ExpandedLiveStrip" Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,0,10" Visibility="Collapsed">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <StackPanel x:Name="ExpandedActiveTimerBlock" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0" Visibility="Collapsed">
-                                        <Ellipse Width="7" Height="7" Fill="#34D399" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                        <TextBlock x:Name="ExpandedTimerHeadline" Text="25:00" FontWeight="SemiBold" FontSize="12.5" Foreground="#F5F7FC" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                        <TextBlock x:Name="ExpandedTimerStatus" Text="Focusing" FontSize="11" Foreground="#A4AFC0" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <Button x:Name="ExpandedTimerToggleBtn" Content="⏸" Style="{StaticResource HeaderIconBtnStyle}" Width="24" Height="24" Click="OnTimerPauseResumeClick" />
-                                        <Button Content="↺" Style="{StaticResource HeaderIconBtnStyle}" Width="24" Height="24" Click="OnTimerStopClick" ToolTip="Reset Timer" />
-                                    </StackPanel>
+                        <!-- 8. IN-PLACE FILE SHELF PAGE -->
+                        <Grid x:Name="PageFileShelf" Visibility="Collapsed">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <TextBlock Text="File Shelf — Parked Files (Drag &amp; drop onto notch)" FontSize="12" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" />
+                                <Button DockPanel.Dock="Right" Content="Open Full Shelf ↗" Style="{StaticResource GhostButtonStyle}" Padding="9,4" FontSize="11" Click="OnQuickToolClick" Tag="File Shelf" />
+                            </DockPanel>
+                            <ListBox x:Name="InlineShelfList" Grid.Row="1" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                     behaviors:SmoothScrollBehavior.BubbleNestedWheel="True">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#131926" BorderBrush="#253044" BorderThickness="1" CornerRadius="9" Padding="9,6" Margin="0,0,0,5">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding FormattedSize}" FontSize="11" Foreground="#A4AFC0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Model.FileName}" FontSize="11.5" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
 
-                                    <StackPanel x:Name="ExpandedActiveDropBlock" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
-                                        <TextBlock x:Name="ExpandedDropHeadline" Text="Drop Active" FontSize="11.5" Foreground="#38BDF8" VerticalAlignment="Center" />
-                                        <Button x:Name="ExpandedDropCancelBtn" Content="Cancel" Style="{StaticResource GhostButtonStyle}" Padding="7,2" FontSize="11" Margin="8,0,0,0"
-                                                Visibility="Collapsed" Click="OnDropCancelClick" />
-                                    </StackPanel>
+                        <!-- 9. IN-PLACE WEATHER PAGE -->
+                        <Border x:Name="PageWeather" Style="{StaticResource MinimalPanelCardStyle}" Visibility="Collapsed">
+                            <DockPanel VerticalAlignment="Center">
+                                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <TextBlock x:Name="InlineWeatherPageGlyph" Text="☀" FontSize="42" HorizontalAlignment="Center" />
+                                    <Button Content="Refresh" Style="{StaticResource GhostButtonStyle}" Padding="10,4" FontSize="11" Margin="0,8,0,0" Click="OnInlineWeatherRefreshClick" />
                                 </StackPanel>
-
-                                <TextBlock x:Name="ExpandedLiveAlertText" Grid.Column="1" Text="" FontSize="11" Foreground="#FBBF24" VerticalAlignment="Center" MaxWidth="240" TextTrimming="CharacterEllipsis" />
-                            </Grid>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="InlineWeatherPageLocation" Text="Location" FontSize="12" Foreground="#8585FF" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="InlineWeatherPageTemp" Text="--°" FontSize="36" FontWeight="Bold" Foreground="#F5F7FC" />
+                                    <TextBlock x:Name="InlineWeatherPageCond" Text="--" FontSize="13.5" Foreground="#E2E8F0" />
+                                    <TextBlock x:Name="InlineWeatherPageDetails" Text="" FontSize="11.5" Foreground="#A4AFC0" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
 
-                        <!-- Two Clean Companion Modules: Quick Capture & Context Snapshot -->
-                        <Grid>
+                        <!-- 10. IN-PLACE SETTINGS PAGE -->
+                        <ScrollViewer x:Name="PageSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <Border Style="{StaticResource MinimalPanelCardStyle}" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock Text="Compact Notch Display Mode" FontSize="12.5" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" />
+                                            <Button DockPanel.Dock="Right" Content="Customize Nav Bar →" Style="{StaticResource GhostButtonStyle}" Padding="9,4" FontSize="11" Click="OnNavigateInPlaceClick" Tag="NavCustomizer" />
+                                        </DockPanel>
+                                        <UniformGrid Columns="2" Margin="0,0,0,8">
+                                            <Button x:Name="InlineModeEyesBtn" Style="{StaticResource GhostButtonStyle}" Margin="0,0,6,0" Padding="10,7" Click="OnInlineSelectEyeModeClick">
+                                                <StackPanel>
+                                                    <TextBlock Text="Mode 1 • Mascot Eye Mode" FontWeight="SemiBold" FontSize="12" />
+                                                    <TextBlock Text="Centered animated eyes only (auto-fitted pill)" FontSize="10.5" Foreground="#A4AFC0" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button x:Name="InlineModeStatusBtn" Style="{StaticResource GhostButtonStyle}" Margin="6,0,0,0" Padding="10,7" Click="OnInlineSelectStatusModeClick">
+                                                <StackPanel>
+                                                    <TextBlock Text="Mode 2 • System Status Mode" FontWeight="SemiBold" FontSize="12" />
+                                                    <TextBlock Text="Current clock + live battery % + charging bolt" FontSize="10.5" Foreground="#A4AFC0" />
+                                                </StackPanel>
+                                            </Button>
+                                        </UniformGrid>
+                                        <UniformGrid Columns="3">
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="Eye Design Style" FontSize="11" Foreground="#A4AFC0" Margin="0,0,0,3" />
+                                                <ComboBox x:Name="InlineEyeStyleCombo" DisplayMemberPath="Name" SelectionChanged="OnInlineEyeStyleChanged" />
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,8,0">
+                                                <TextBlock Text="Open Trigger" FontSize="11" Foreground="#A4AFC0" Margin="0,0,0,3" />
+                                                <ComboBox x:Name="InlineOpenTriggerCombo" SelectionChanged="OnInlineOpenTriggerChanged" />
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Bottom">
+                                                <CheckBox x:Name="InlineThemeToggle" Content="Dark Theme" Click="OnInlineThemeToggleClick" Margin="0,0,0,4" />
+                                            </StackPanel>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- 11. IN-PLACE CUSTOMIZABLE NAVIGATION BAR EDITOR (Drag-and-drop + Add/Remove + Restore) -->
+                        <Grid x:Name="PageNavCustomizer" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="10" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-
-                            <!-- Quick Note + Latest Copy (no blank placeholder when empty) -->
-                            <Border Grid.Column="0" Style="{StaticResource MinimalPanelCardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,8">
-                                        <TextBlock Text="Quick Capture" FontSize="11" FontWeight="SemiBold" Foreground="#A4AFC0" />
-                                        <TextBlock x:Name="ExpandedLatestNoteText" Text="" FontSize="11" Foreground="#8585FF"
-                                                   HorizontalAlignment="Right" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+                            <Border Grid.Column="0" Style="{StaticResource MinimalPanelCardStyle}" Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <DockPanel Margin="0,0,0,6">
+                                        <TextBlock Text="Active Dock Order (Drag to Reorder)" FontSize="11.5" FontWeight="SemiBold" Foreground="#F5F7FC" VerticalAlignment="Center" />
+                                        <Button DockPanel.Dock="Right" Content="Restore Default" Style="{StaticResource GhostButtonStyle}" Padding="8,3" FontSize="10.5" Click="OnRestoreDefaultNavClick" />
                                     </DockPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="6" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid Grid.Column="0">
-                                            <TextBox x:Name="QuickNoteBox"
-                                                     Background="#171E2B"
-                                                     Foreground="#F5F7FC"
-                                                     CaretBrush="#F5F7FC"
-                                                     BorderBrush="#293447"
-                                                     BorderThickness="1"
-                                                     Padding="9,6"
-                                                     FontSize="11.5"
-                                                     GotFocus="OnQuickNoteGotFocus"
-                                                     LostFocus="OnQuickNoteLostFocus"
-                                                     KeyDown="OnQuickNoteKeyDown"
-                                                     ToolTip="Type a quick note and press Enter" />
-                                            <TextBlock x:Name="QuickNotePlaceholder"
-                                                       Text="Write a quick note..."
-                                                       Foreground="#626F86"
-                                                       FontSize="11.5"
-                                                       Margin="10,7,8,0"
-                                                       IsHitTestVisible="False"
-                                                       VerticalAlignment="Top" />
-                                        </Grid>
-                                        <Button Grid.Column="2"
-                                                Style="{StaticResource HeaderIconBtnStyle}"
-                                                Width="30" Height="30"
-                                                Background="#171E2B"
-                                                Click="OnSaveQuickNoteClick"
-                                                ToolTip="Save Note">
-                                            <TextBlock Text="+" FontSize="15" FontWeight="SemiBold" />
-                                        </Button>
-                                    </Grid>
-
-                                    <Border x:Name="ExpandedLatestClipRow" Background="#171E2B" CornerRadius="8" Padding="8,5" Margin="0,8,0,0" Visibility="Collapsed">
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource HeaderIconBtnStyle}" Width="20" Height="20"
-                                                    Click="OnCopyLatestClipClick" ToolTip="Copy Latest Clipboard Item">
-                                                <TextBlock Text="⧉" FontSize="10.5" />
-                                            </Button>
-                                            <TextBlock x:Name="ExpandedLatestClipText" Text="" FontSize="11" Foreground="#D8E0EF"
-                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" />
-                                        </DockPanel>
-                                    </Border>
-                                </StackPanel>
+                                    <ListBox x:Name="NavActiveItemsList" Grid.Row="1" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                             AllowDrop="True" PreviewMouseLeftButtonDown="OnNavActiveItemMouseDown" MouseMove="OnNavActiveItemMouseMove" Drop="OnNavActiveItemDrop"
+                                             VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                             behaviors:SmoothScrollBehavior.BubbleNestedWheel="True">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#171E2B" CornerRadius="8" Padding="8,5" Margin="0,0,0,4" Cursor="SizeAll">
+                                                    <DockPanel>
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <Button Content="↑" Style="{StaticResource HeaderIconBtnStyle}" Width="22" Height="22" Click="OnNavMoveUpClick" Tag="{Binding}" />
+                                                            <Button Content="↓" Style="{StaticResource HeaderIconBtnStyle}" Width="22" Height="22" Click="OnNavMoveDownClick" Tag="{Binding}" />
+                                                            <Button Content="✕" Style="{StaticResource HeaderIconBtnStyle}" Width="22" Height="22" Click="OnNavRemoveItemClick" Tag="{Binding}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="☰  " Foreground="#64748B" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding}" FontSize="11.5" Foreground="#F5F7FC" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
                             </Border>
 
-                            <!-- Context Weather & Focus Snapshot -->
-                            <Border Grid.Column="2" Style="{StaticResource MinimalPanelCardStyle}">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,8">
-                                        <TextBlock Text="Focus &amp; Weather" FontSize="11" FontWeight="SemiBold" Foreground="#A4AFC0" />
-                                        <TextBlock x:Name="ExpandedScreenTimeTotal" Text="0m today" FontSize="11" Foreground="#A4AFC0" HorizontalAlignment="Right" />
-                                    </DockPanel>
-
-                                    <Button Style="{StaticResource HeaderIconBtnStyle}" Width="Auto" Height="Auto" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                                            Click="OnQuickToolClick" Tag="Weather &amp; Converter" Margin="0,0,0,8" Padding="2,2">
-                                        <DockPanel>
-                                            <TextBlock x:Name="ExpandedWeatherGlyph" DockPanel.Dock="Right" Text="☀" FontSize="18" VerticalAlignment="Center" Margin="8,0,0,0" />
-                                            <StackPanel>
-                                                <TextBlock x:Name="ExpandedWeatherHeadline" Text="26° • Clear Sky" FontSize="13.5" FontWeight="SemiBold" Foreground="#F5F7FC" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock x:Name="ExpandedWeatherRange" Text="H 29°  L 18°" FontSize="11" Foreground="#A4AFC0" Margin="0,1,0,0" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Button>
-
-                                    <DockPanel>
-                                        <Button x:Name="ExpandedIdleFocusBtn" DockPanel.Dock="Right"
-                                                Content="▶ Focus" Style="{StaticResource GhostButtonStyle}"
-                                                Padding="9,4" FontSize="11"
-                                                Click="OnTimerPauseResumeClick"
-                                                ToolTip="Quick Start 25m Focus Timer" />
-                                        <TextBlock x:Name="ExpandedScreenTimeTopApp" Text="Ready for focus"
-                                                   FontSize="11" Foreground="#A4AFC0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                                    </DockPanel>
-                                </StackPanel>
+                            <Border Grid.Column="2" Style="{StaticResource MinimalPanelCardStyle}" Padding="10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Text="Available Shortcuts (Add to Dock)" FontSize="11.5" FontWeight="SemiBold" Foreground="#F5F7FC" Margin="0,0,0,6" />
+                                    <ListBox x:Name="NavAvailableItemsList" Grid.Row="1" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch"
+                                             VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                             behaviors:SmoothScrollBehavior.BubbleNestedWheel="True">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#171E2B" CornerRadius="8" Padding="8,5" Margin="0,0,0,4">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Content="+ Add" Style="{StaticResource PrimaryButtonStyle}" Padding="8,2" FontSize="10.5"
+                                                                Click="OnNavAddItemClick" Tag="{Binding}" />
+                                                        <TextBlock Text="{Binding}" FontSize="11.5" Foreground="#E2E8F0" VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
                             </Border>
                         </Grid>
-                    </StackPanel>
+                    </Grid>
 
-                    <!-- Clean Secondary Icon Navigation Bar (Section 4) -->
-                    <Border Grid.Row="2" Background="#0C101A" BorderBrush="#253044" BorderThickness="1" CornerRadius="16" Padding="8,4" Margin="0,10,0,0">
+                    <!-- Row 2: Customizable Bottom Navigation Bar (In-Place Feature Switching + Drag Reorder) -->
+                    <Border Grid.Row="2" Background="#0C101A" BorderBrush="#253044" BorderThickness="1" CornerRadius="16" Padding="8,4" Margin="0,8,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <UniformGrid Grid.Column="0" Rows="1">
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="System Monitor" ToolTip="System Monitor">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7"
-                                          Data="M3,17V10 M9,17V5 M15,17V12" />
-                                </Button>
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="Clipboard" ToolTip="Clipboard">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M19,3H14.82C14.4,1.84 13.3,1 12,1C10.7,1 9.6,1.84 9.18,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z" />
-                                </Button>
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="File Shelf" ToolTip="File Shelf">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z" />
-                                </Button>
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="GogoGaga Drop" ToolTip="GogoGaga Drop">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M12,2L4.5,11H9V20H15V11H19.5L12,2Z" />
-                                </Button>
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="Notes" ToolTip="Notes">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2Z" />
-                                </Button>
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="Calendar" ToolTip="Calendar">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M19,4H18V2H16V4H8V2H6V4H5A2,2 0 0,0 3,6V20A2,2 0 0,0 5,22H19A2,2 0 0,0 21,20V6A2,2 0 0,0 19,4M19,20H5V10H19V20Z" />
-                                </Button>
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="Additional Modules" ToolTip="All Tools &amp; Modules">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M3,3H10V10H3V3M14,3H21V10H14V3M3,14H10V21H3V14M14,14H21V21H14V14Z" />
-                                </Button>
-                                <Button Style="{StaticResource DockIconBtnStyle}" Click="OnQuickToolClick" Tag="Settings" ToolTip="Settings">
-                                    <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37L19.66,5.27L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42H9.5L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05L2.34,8.73L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.34,15.27L4.34,18.73L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58H14.5L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.66,18.73L21.66,15.27L19.43,12.97Z" />
-                                </Button>
-                            </UniformGrid>
-
-                            <Border Grid.Column="1" Width="1" Height="16" Background="#253044" Margin="8,0" VerticalAlignment="Center" />
-
-                            <Button Grid.Column="2" Style="{StaticResource DockIconBtnStyle}" Click="OnOpenCommandPaletteClick" ToolTip="Command Palette (Ctrl+Space)">
-                                <TextBlock Text="⌘" FontSize="13.5" FontWeight="SemiBold" />
+                            <Button x:Name="DockHomeBtn" Grid.Column="0" Style="{StaticResource DockIconBtnStyle}" Click="OnBackToHomeClick" ToolTip="Home Dashboard">
+                                <Path Width="13" Height="13" Stretch="Uniform" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      Data="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z" />
                             </Button>
+
+                            <UniformGrid x:Name="ExpandedCustomNavGrid" Grid.Column="1" Rows="1" Margin="4,0" />
+
+                            <Border Grid.Column="2" Width="1" Height="16" Background="#253044" Margin="6,0" VerticalAlignment="Center" />
+
+                            <StackPanel Grid.Column="3" Orientation="Horizontal">
+                                <Button Style="{StaticResource DockIconBtnStyle}" Padding="8,0" Click="OnNavigateInPlaceClick" Tag="NavCustomizer" ToolTip="Customize Navigation Bar">
+                                    <TextBlock Text="✎" FontSize="12.5" />
+                                </Button>
+                                <Button Style="{StaticResource DockIconBtnStyle}" Padding="8,0" Click="OnOpenCommandPaletteClick" ToolTip="Command Palette (Ctrl+Space)">
+                                    <TextBlock Text="⌘" FontSize="13.5" FontWeight="SemiBold" />
+                                </Button>
+                            </StackPanel>
                         </Grid>
                     </Border>
                 </Grid>

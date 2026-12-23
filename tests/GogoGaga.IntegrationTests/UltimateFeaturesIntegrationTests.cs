@@ -189,6 +189,31 @@ public sealed class UltimateFeaturesIntegrationTests : IDisposable
         Assert.False(reloaded.Current.EyeOnlyMode);
     }
 
+    [Fact]
+    public async Task NavigationBarCustomization_DeduplicatesReordersAndPersistsAcrossRestart()
+    {
+        await _repo.InitializeAsync();
+        await _settings.LoadAsync();
+
+        var custom = _settings.Current.Clone();
+        custom.NotchNavItemsCsv = "Notes,Clipboard,Notes,System,Settings,Focus"; // duplicate Notes
+        custom.AlertVolumeAboveEnabled = true;
+        custom.AlertVolumeAboveThreshold = 82;
+        custom.AlertBehavior = AlertBehaviorMode.ExpandedNotchOnly;
+        custom.GlobalAlertPriority = AlertPriority.High;
+        await _settings.SaveAsync(custom);
+
+        var restarted = new SettingsService(_repo);
+        await restarted.LoadAsync();
+
+        var normalized = restarted.Current.GetNormalizedNotchNavItems();
+        Assert.Equal(new[] { "Notes", "Clipboard", "System", "Settings", "Focus" }, normalized);
+        Assert.True(restarted.Current.AlertVolumeAboveEnabled);
+        Assert.Equal(82, restarted.Current.AlertVolumeAboveThreshold);
+        Assert.Equal(AlertBehaviorMode.ExpandedNotchOnly, restarted.Current.AlertBehavior);
+        Assert.Equal(AlertPriority.High, restarted.Current.GlobalAlertPriority);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

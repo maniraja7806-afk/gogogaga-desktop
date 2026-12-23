@@ -71,11 +71,16 @@
             </DockPanel>
         </Border>
 
-        <!-- Notifications List -->
+        <!-- Notifications List (Virtualized) -->
         <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}">
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding FilteredNotifications}">
-                    <ItemsControl.ItemTemplate>
+            <ListBox ItemsSource="{Binding FilteredNotifications}"
+                     Background="Transparent" BorderThickness="0"
+                     HorizontalContentAlignment="Stretch"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Pixel"
+                     ScrollViewer.CanContentScroll="True">
+                <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10" Padding="12" Margin="0,0,0,8">
                                 <DockPanel>
@@ -108,9 +113,8 @@
                                 </DockPanel>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+                </ListBox.ItemTemplate>
+            </ListBox>
         </Border>
     </Grid>
 </UserControl>

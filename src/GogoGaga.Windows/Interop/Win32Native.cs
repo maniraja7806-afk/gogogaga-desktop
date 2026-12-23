@@ -180,6 +180,20 @@ public static class Win32Native
     [DllImport("user32.dll")]
     public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct SYSTEM_POWER_STATUS
+    {
+        public byte ACLineStatus;        // 0 = Offline, 1 = Online, 255 = Unknown
+        public byte BatteryFlag;         // 1=High, 2=Low, 4=Critical, 8=Charging, 128=NoSystemBattery, 255=Unknown
+        public byte BatteryLifePercent;  // 0..100, 255 = Unknown
+        public byte SystemStatusFlag;    // 0 = Off, 1 = Battery Saver On
+        public int BatteryLifeTime;      // seconds or -1
+        public int BatteryFullLifeTime;  // seconds or -1
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS lpSystemPowerStatus);
+
     [DllImport("kernel32.dll", SetLastError = true)]
     public static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 

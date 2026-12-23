@@ -10,6 +10,8 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
 {
     private readonly CustomizationStudioViewModel _vm;
     private readonly MascotStudioViewModel? _mascotVm;
+    private readonly Dictionary<string, double> _categoryScrollOffsets = new(StringComparer.OrdinalIgnoreCase);
+    private string _activeCategory = "Appearance";
     private bool _initializing;
 
     public CustomizationStudioView(CustomizationStudioViewModel vm)
@@ -56,6 +58,12 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
 
     private void ShowCategory(string category)
     {
+        if (CategoryContentScrollViewer != null && !string.IsNullOrEmpty(_activeCategory))
+        {
+            _categoryScrollOffsets[_activeCategory] = CategoryContentScrollViewer.VerticalOffset;
+        }
+        _activeCategory = category;
+
         PanelAppearance.Visibility = category == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
         PanelFloatingNotch.Visibility = category == "Floating Notch" ? Visibility.Visible : Visibility.Collapsed;
         PanelMascotAndEyes.Visibility = category == "Mascot & Eyes" ? Visibility.Visible : Visibility.Collapsed;
@@ -97,6 +105,11 @@ public partial class CustomizationStudioView : System.Windows.Controls.UserContr
                 _ => PanelAbout
             };
             GogoGaga.Animations.AnimationHelpers.AnimatePageEntrance(visiblePanel, 165);
+            if (CategoryContentScrollViewer != null)
+            {
+                double savedOffset = _categoryScrollOffsets.TryGetValue(category, out var off) ? off : 0.0;
+                CategoryContentScrollViewer.ScrollToVerticalOffset(savedOffset);
+            }
         }
     }
 

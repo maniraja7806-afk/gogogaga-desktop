@@ -3,10 +3,12 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GogoGaga.Core.Interfaces;
+using GogoGaga.Domain.Enums;
 using GogoGaga.Domain.Models;
 using GogoGaga.Modules.Services;
 using GogoGaga.Windows.Interop;
 using GogoGaga.Windows.Services;
+using Microsoft.Win32;
 
 namespace GogoGaga.Modules.ViewModels;
 
@@ -44,19 +46,18 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
     private readonly Queue<HistoryGraphPoint> _netBuffer = new(MaxHistorySamples);
     private readonly Dictionary<string, ImageSource?> _iconCache = new(StringComparer.OrdinalIgnoreCase);
 
-    // Alert cooldown tracking (avoids repeated spam)
-    private readonly Dictionary<string, DateTime> _alertCooldowns = new();
-    private bool? _lastNetConnected;
-    private bool? _lastCharging;
-    private bool? _lastMuted;
+    // Alert cooldown, recovery & hardware capability engine
+    private readonly SystemAlertEvaluator _alertEvaluator = new();
     private bool _suppressVolumeWrite;
 
     public event EventHandler<string>? LiveSystemAlert;
+    public event EventHandler<SystemAlertEntry>? SystemAlertRaised;
     public event EventHandler? MetricsUpdated;
 
     public ObservableCollection<DiskDriveInfoItem> Drives { get; } = new();
     public ObservableCollection<ProcessRowViewModel> TopProcesses { get; } = new();
     public ObservableCollection<BrowserGroupSummary> BrowserGroups { get; } = new();
+    public ObservableCollection<SystemAlertEntry> RecentSystemAlerts { get; } = new();
     public IReadOnlyList<string> GraphMetrics { get; } = ["CPU", "Memory", "Disk", "Network"];
     private List<ProcessRowViewModel> _allSampledProcesses = new();
 
@@ -103,9 +104,14 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
 
     // Battery
     [ObservableProperty] private bool _hasBattery;
+    [ObservableProperty] private bool _isBatteryUnavailable;
+    [ObservableProperty] private bool _isBatterySaverOn;
+    [ObservableProperty] private bool _isFullyCharged;
     [ObservableProperty] private int _batteryPercent;
     [ObservableProperty] private bool _isCharging;
     [ObservableProperty] private string _batterySummary = "Checking...";
+    [ObservableProperty] private string _batteryStateLabel = "Checking";
+    [ObservableProperty] private string _batteryIconGlyph = "🔋";
 
     // Optional GPU & Thermal Telemetry (only displayed when hardware/OS exposes counters)
     [ObservableProperty] private bool _hasGpu;
@@ -114,6 +120,10 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
     [ObservableProperty] private bool _hasTemperature;
     [ObservableProperty] private double _temperatureCelsius;
     [ObservableProperty] private string _temperatureDisplay = "Unavailable";
+    [ObservableProperty] private bool _hasGpuTemperature;
+    [ObservableProperty] private double _gpuTemperatureCelsius;
+    [ObservableProperty] private string _gpuTemperatureDisplay = "Unavailable on this adapter";
+    [ObservableProperty] private string _hardwareCapabilityBanner = string.Empty;
 
     // Volume
     [ObservableProperty] private int _masterVolumePercent;
@@ -140,8 +150,22 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
         _sampleTimer = new System.Timers.Timer(1000);
         _sampleTimer.Elapsed += async (_, _) => await SampleOnceAsync();
         _sampleTimer.Start();
+        try { SystemEvents.PowerModeChanged += OnSystemPowerModeChanged; } catch { }
         _ = SampleOnceAsync();
     }
+
+    private void OnSystemPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode is PowerModes.StatusChange or PowerModes.Resume)
+        {
+            _ = SampleOnceAsync();
+        }
+    }
+
+    public Task SampleImmediateAsync() => SampleOnceAsync();
+
+    [RelayCommand]
+    public void ClearSystemAlerts() => RecentSystemAlerts.Clear();
 
     partial void OnSelectedGraphMetricChanged(string value) => RefreshGraphBinding();
     partial void OnSelectedDriveChanged(DiskDriveInfoItem? value) => UpdateSelectedDriveText();
@@ -263,9 +287,9 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
 
         var snap = await Task.Run(() => _monitor.CaptureSnapshot());
         var audio = await Task.Run(() => _audio.GetSnapshot());
-        var (hasGpu, gpuPct, hasTemp, tempC) = (_procTickCounter % 2 == 0)
+        var (hasGpu, gpuPct, hasCpuTemp, cpuTempC, hasGpuTemp, gpuTempC) = (_procTickCounter % 2 == 0)
             ? await Task.Run(SystemMonitorService.SampleOptionalGpuAndThermal)
-            : (HasGpu, GpuPercent, HasTemperature, TemperatureCelsius);
+            : (HasGpu, GpuPercent, HasTemperature, TemperatureCelsius, HasGpuTemperature, GpuTemperatureCelsius);
         var now = DateTime.Now;
 
         EnqueueBounded(_cpuBuffer, new HistoryGraphPoint(now, snap.CpuPercent, "CPU"));
@@ -291,8 +315,24 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
             DiskWriteKbps = snap.DiskWriteKbps;
 
             var prevDriveName = SelectedDrive?.Name;
-            Drives.Clear();
-            foreach (var d in snap.Drives) Drives.Add(d);
+            bool drivesChanged = Drives.Count != snap.Drives.Count;
+            if (!drivesChanged)
+            {
+                for (int i = 0; i < snap.Drives.Count; i++)
+                {
+                    if (!string.Equals(Drives[i].Name, snap.Drives[i].Name, StringComparison.OrdinalIgnoreCase) ||
+                        Math.Abs(Drives[i].FreeGb - snap.Drives[i].FreeGb) > 0.09)
+                    {
+                        drivesChanged = true;
+                        break;
+                    }
+                }
+            }
+            if (drivesChanged)
+            {
+                Drives.Clear();
+                foreach (var d in snap.Drives) Drives.Add(d);
+            }
             SelectedDrive = Drives.FirstOrDefault(d => d.Name == prevDriveName) ?? Drives.FirstOrDefault();
             UpdateSelectedDriveText();
 
@@ -304,16 +344,34 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
             NetworkUpKbps = snap.NetworkUpKbps;
 
             HasBattery = snap.HasBattery;
+            IsBatteryUnavailable = snap.IsBatteryUnavailable;
+            IsBatterySaverOn = snap.IsBatterySaverOn;
+            IsFullyCharged = snap.IsFullyCharged;
             BatteryPercent = snap.BatteryPercent;
             IsCharging = snap.IsCharging;
             BatterySummary = snap.BatteryStatusText;
+            BatteryStateLabel = snap.BatteryStateLabel;
+            BatteryIconGlyph = !snap.HasBattery ? "🔌"
+                : snap.IsBatteryUnavailable ? "❓"
+                : snap.IsFullyCharged ? "🔌"
+                : snap.IsCharging ? "⚡"
+                : snap.BatteryPercent <= 15 ? "🪫"
+                : "🔋";
 
             HasGpu = hasGpu;
             GpuPercent = gpuPct;
             GpuDisplay = hasGpu ? $"{gpuPct:0.0}%" : "Unavailable on this adapter";
-            HasTemperature = hasTemp;
-            TemperatureCelsius = tempC;
-            TemperatureDisplay = hasTemp ? $"{tempC:0.0} °C" : "Unavailable on this hardware";
+            HasTemperature = hasCpuTemp;
+            TemperatureCelsius = cpuTempC;
+            TemperatureDisplay = hasCpuTemp ? $"{cpuTempC:0.0} °C" : "Unsupported on this hardware";
+            HasGpuTemperature = hasGpuTemp;
+            GpuTemperatureCelsius = gpuTempC;
+            GpuTemperatureDisplay = hasGpuTemp ? $"{gpuTempC:0.0} °C" : "Unsupported by GPU driver";
+            HardwareCapabilityBanner =
+                $"Battery: {(snap.HasBattery ? (snap.IsBatteryUnavailable ? "Unavailable" : "Native OS") : "Desktop AC")}  •  " +
+                $"GPU: {(hasGpu ? "Supported" : "Unsupported")}  •  " +
+                $"CPU Temp: {(hasCpuTemp ? "Supported" : "Unsupported")}  •  " +
+                $"GPU Temp: {(hasGpuTemp ? "Supported" : "Unsupported")}";
 
             _suppressVolumeWrite = true;
             MasterVolumePercent = audio.MasterVolumePercent;
@@ -326,7 +384,7 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
 
             UptimeText = $"{(int)snap.Uptime.TotalHours}h {snap.Uptime.Minutes:00}m";
             RefreshGraphBinding();
-            EvaluateAlerts(snap, audio);
+            EvaluateAlerts(snap, audio, hasGpu, gpuPct, hasCpuTemp, cpuTempC, hasGpuTemp, gpuTempC);
             MetricsUpdated?.Invoke(this, EventArgs.Empty);
         });
 
@@ -391,44 +449,41 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
         GraphAvgText = $"Avg: {avg:0.#}{GraphUnit}";
     }
 
-    private void EvaluateAlerts(SystemMetricsSnapshot snap, AudioEndpointSnapshot audio)
+    private void EvaluateAlerts(
+        SystemMetricsSnapshot snap,
+        AudioEndpointSnapshot audio,
+        bool hasGpu,
+        double gpuPct,
+        bool hasCpuTemp,
+        double cpuTempC,
+        bool hasGpuTemp,
+        double gpuTempC)
     {
         var p = _settings.Current;
+        var procItems = _allSampledProcesses
+            .Select(x => new ProcessResourceItem(x.Pid, x.Name, x.CpuPercent, x.MemoryMb, x.DiskKbps, x.Status, x.IsBrowser, x.ExecutablePath))
+            .ToList();
 
-        if (p.AlertHighCpuEnabled && snap.CpuPercent >= p.AlertHighCpuThreshold)
-            RaiseWithCooldown("HighCpu", $"High CPU: {snap.CpuPercent:0}%");
+        var alerts = _alertEvaluator.Evaluate(
+            p, snap, audio, hasGpu, gpuPct, hasCpuTemp, cpuTempC, hasGpuTemp, gpuTempC, procItems, DateTime.UtcNow);
 
-        if (p.AlertHighRamEnabled && snap.RamPercent >= p.AlertHighRamThreshold)
-            RaiseWithCooldown("HighRam", $"High RAM: {snap.RamPercent:0}%");
+        foreach (var entry in alerts)
+        {
+            if (entry.Priority < p.GlobalAlertPriority)
+                continue;
 
-        var sysDrive = snap.Drives.FirstOrDefault();
-        if (p.AlertLowDiskEnabled && sysDrive != null && sysDrive.FreeGb <= p.AlertLowDiskThresholdGb)
-            RaiseWithCooldown("LowDisk", $"Low Disk {sysDrive.Name} ({sysDrive.FreeGb:0.1} GB free)");
+            RecentSystemAlerts.Insert(0, entry);
+            while (RecentSystemAlerts.Count > 40)
+            {
+                RecentSystemAlerts.RemoveAt(RecentSystemAlerts.Count - 1);
+            }
 
-        bool netConnected = snap.Wifi.ConnectionStatus != "Disconnected";
-        if (p.AlertNetworkDisconnectedEnabled && _lastNetConnected == true && !netConnected)
-            RaiseWithCooldown("NetDown", "Network Disconnected");
-        _lastNetConnected = netConnected;
-
-        if (p.AlertBatteryLowEnabled && snap.HasBattery && !snap.IsCharging && snap.BatteryPercent <= p.AlertBatteryLowThreshold)
-            RaiseWithCooldown("BatLow", $"Battery Low: {snap.BatteryPercent}%");
-
-        if (p.AlertChargingStartedEnabled && snap.HasBattery && _lastCharging == false && snap.IsCharging)
-            RaiseWithCooldown("Charging", $"Charging Started ({snap.BatteryPercent}%)");
-        _lastCharging = snap.HasBattery ? snap.IsCharging : null;
-
-        if (p.AlertVolumeMutedEnabled && _lastMuted == false && audio.IsOutputMuted)
-            RaiseWithCooldown("Muted", "Master Volume Muted");
-        _lastMuted = audio.IsOutputMuted;
-    }
-
-    private void RaiseWithCooldown(string key, string message)
-    {
-        var now = DateTime.UtcNow;
-        if (_alertCooldowns.TryGetValue(key, out var last) && (now - last) < TimeSpan.FromSeconds(45))
-            return;
-        _alertCooldowns[key] = now;
-        LiveSystemAlert?.Invoke(this, message);
+            SystemAlertRaised?.Invoke(this, entry);
+            if (p.AlertBehavior == AlertBehaviorMode.NotchAndBanner)
+            {
+                LiveSystemAlert?.Invoke(this, entry.Message);
+            }
+        }
     }
 
     private static void EnqueueBounded(Queue<HistoryGraphPoint> q, HistoryGraphPoint pt)
@@ -437,5 +492,9 @@ public sealed partial class SystemMonitorDashboardViewModel : ObservableObject, 
         q.Enqueue(pt);
     }
 
-    public void Dispose() => _sampleTimer.Dispose();
+    public void Dispose()
+    {
+        try { SystemEvents.PowerModeChanged -= OnSystemPowerModeChanged; } catch { }
+        _sampleTimer.Dispose();
+    }
 }

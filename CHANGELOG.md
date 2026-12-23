@@ -2,6 +2,16 @@
 
 All notable changes to **GogoGaga** will be documented in this file.
 
+## [3.0.0] - 2026-12-23
+
+### Upgraded (Complete Desktop Companion Reliability, Telemetry, Dynamic Compact Modes & In-Place Navigation)
+- **Top-Centre Unlock Positioning & Single-Instance Guard (`App` + `IslandPositioningService` + `IslandWindow`)**: Added single-instance `Mutex` preventing duplicate notch windows on startup/unlock, subscribed to `SystemEvents.SessionSwitch` (`SessionUnlock`/`SessionLock`), debounced display/resume/unlock re-layout (`200 ms`), and aligned flush top notch margins (`0 px` top gap) cleanly across DPI and multi-monitor setups.
+- **Anti-Flicker Interaction State Machine (`FloatingIslandInteractionController` + `FloatingIslandAnimationController` + `IslandWindow`)**: Eliminated hover/click expand-collapse flicker by replacing `75 ms` exit grace with `340 ms`, adding explicit click-collapse hover suppression until pointer exits, preventing mid-collapse bounce loops, keeping expanded interior clicks non-collapsing, and collapsing cleanly when clicking outside (`Deactivated`).
+- **Real-Time Native OS Battery Monitoring (`Win32Native.GetSystemPowerStatus` + `SystemMonitorService` + `SystemMonitorDashboardViewModel`)**: Replaced static/cached status with native Win32 `GetSystemPowerStatus` parsing exact battery percentage (`0–100%` or graceful `Unavailable` / `AC`), charging/discharging/full/Power Saver states, live `PowerModeChanged` (`StatusChange`) triggers, and immediate refresh on notch expansion.
+- **Native Responsive Scrolling & List Virtualization (`SharedStyles.xaml` + `SmoothScrollBehavior` + `ClipboardView` / `NotesView` / `NotificationsCenterView` / `CustomizationStudioView`)**: Restored hardware-composited native Precision Touchpad and mouse-wheel scrolling (disabling global blocking software scroll loop and `CanContentScroll="False"`), enabled `VirtualizingPanel.IsVirtualizing` recycling across lists, eliminated per-second `Drives` UI rebuild thrash, and preserved per-category scroll positions.
+- **Expanded Island System Alert Menu (`SystemAlertEvaluator` + Schema V11 + `CustomizationStudioView`)**: Added 6 organized alert categories (**System**, **Battery**, **Storage**, **Network**, **Audio**, **Application**) with per-alert toggles, customizable thresholds, priority & notification behaviour controls, hardware sensor capability checks, cooldowns + hysteresis recovery notices, and a live Alerts feed inside the expanded notch.
+- **Dual Dynamic Compact Modes (`Eye Mode` 118×36 vs `System Status Mode` 196×38) & In-Place Navigation Dock**: Tightened Eye Mode compact pill around centered animated mascot eyes with smooth animated transition into System Status Mode (`Clock + Battery % + Icon + ⚡`), and upgraded the expanded Dynamic Island panel into an in-place control centre supporting **Home, Clipboard, Notes, Focus, System, Alerts, Music, File Shelf, Weather, Settings**, and a **drag-and-drop Customizable Bottom Navigation Bar** persisted in SQLite.
+
 ## [2.9.0] - 2026-12-19
 
 ### Added & Upgraded (Ultra-Smooth Scrolling, Exclusive Eye-Only Notch Mode & Smart Queued Notifications)

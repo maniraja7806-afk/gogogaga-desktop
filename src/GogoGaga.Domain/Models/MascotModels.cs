@@ -56,6 +56,8 @@ public sealed class MascotPreset
 
 public sealed class CustomizationProfile
 {
+    public const double EyeModeCompactWidth = 118.0;
+    public const double EyeModeCompactHeight = 36.0;
     public const double FixedCompactWidth = 196.0;
     public const double FixedCompactHeight = 38.0;
     public const double FixedCompactCornerRadius = 18.0;
@@ -80,7 +82,7 @@ public sealed class CustomizationProfile
     public bool AlwaysOnTop { get; set; } = true;
     public bool AutoCollapse { get; set; } = true;
     public int AutoCollapseDelayMs { get; set; } = 1200;
-    public int HoverDelayMs { get; set; } = 140;
+    public int HoverDelayMs { get; set; } = 220;
     public bool ExpandOnHover { get; set; } = true;
     public bool ShowNotch { get; set; } = true;
     public double NotchScale { get; set; } = 1.0;
@@ -113,6 +115,57 @@ public sealed class CustomizationProfile
     public int AlertBatteryLowThreshold { get; set; } = 20;
     public bool AlertChargingStartedEnabled { get; set; } = true;
     public bool AlertVolumeMutedEnabled { get; set; } = false;
+
+    // Expanded System Alert Menu Categories, Thresholds, Priority & Behaviour
+    public bool AlertCpuTempEnabled { get; set; } = true;
+    public double AlertCpuTempThresholdC { get; set; } = 85.0;
+    public bool AlertHighGpuEnabled { get; set; } = true;
+    public double AlertHighGpuThreshold { get; set; } = 90.0;
+    public bool AlertGpuTempEnabled { get; set; } = true;
+    public double AlertGpuTempThresholdC { get; set; } = 83.0;
+    public bool AlertSystemPerformanceWarningEnabled { get; set; } = true;
+    public bool AlertResourceRecoveryEnabled { get; set; } = true;
+
+    public bool AlertBatteryCriticalEnabled { get; set; } = true;
+    public int AlertBatteryCriticalThreshold { get; set; } = 10;
+    public bool AlertBatteryFullEnabled { get; set; } = true;
+    public bool AlertChargerDisconnectedEnabled { get; set; } = true;
+    public bool AlertPowerSaverEnabled { get; set; } = true;
+    public bool AlertChargingCompletedEnabled { get; set; } = true;
+
+    public bool AlertDiskCriticalEnabled { get; set; } = true;
+    public double AlertDiskCriticalThresholdGb { get; set; } = 4.0;
+    public bool AlertStorageDisconnectedEnabled { get; set; } = true;
+
+    public bool AlertInternetRestoredEnabled { get; set; } = true;
+    public bool AlertWifiReconnectedEnabled { get; set; } = true;
+    public bool AlertNetworkSpeedLowEnabled { get; set; } = false;
+    public double AlertNetworkSpeedMinKbps { get; set; } = 256.0;
+    public bool AlertNetworkUnstableEnabled { get; set; } = true;
+
+    public bool AlertVolumeAboveEnabled { get; set; } = false;
+    public int AlertVolumeAboveThreshold { get; set; } = 85;
+    public bool AlertVolumeUnmutedEnabled { get; set; } = false;
+    public bool AlertAudioDeviceChangedEnabled { get; set; } = true;
+
+    public bool AlertAppNotRespondingEnabled { get; set; } = true;
+    public bool AlertAppRecoveredEnabled { get; set; } = true;
+    public bool AlertAppNotificationsBridgeEnabled { get; set; } = true;
+
+    public AlertPriority GlobalAlertPriority { get; set; } = AlertPriority.Normal;
+    public AlertBehaviorMode AlertBehavior { get; set; } = AlertBehaviorMode.NotchAndBanner;
+    public bool ShowAlertsInExpandedNotch { get; set; } = true;
+
+    // Compact Display Content Mode (Eye Mode vs System Status Mode) & Status Options
+    public CompactDisplayContentMode CompactDisplayMode { get; set; } = CompactDisplayContentMode.MascotEyes;
+    public bool StatusShowClock { get; set; } = true;
+    public bool StatusShowBattery { get; set; } = true;
+    public bool StatusShowChargingIndicator { get; set; } = true;
+
+    // Customizable Expanded Notch Navigation Bar (ordered, deduplicated route IDs)
+    public string NotchNavItemsCsv { get; set; } = "Clipboard,Notes,Focus,System,Alerts,Settings";
+    public static IReadOnlyList<string> DefaultNotchNavItems => ["Clipboard", "Notes", "Focus", "System", "Alerts", "Settings"];
+    public static IReadOnlyList<string> AllAvailableNotchNavItems => ["Clipboard", "Notes", "Focus", "System", "Alerts", "Music", "FileShelf", "Weather", "Settings"];
 
     public string CompactWidgetsCsv { get; set; } = "Mascot,Time,Weather,Music,Timer,Transfer";
     public string MascotPresetId { get; set; } = "mascot-futuristic";
@@ -263,6 +316,87 @@ public sealed class CustomizationProfile
                 .Select(p => p.Clone())
                 .ToList();
         }
+
+        if (string.IsNullOrWhiteSpace(NotchNavItemsCsv))
+        {
+            NotchNavItemsCsv = string.Join(",", DefaultNotchNavItems);
+        }
+
+        CompactDisplayMode = EyeOnlyMode
+            ? CompactDisplayContentMode.MascotEyes
+            : CompactDisplayContentMode.SystemStatus;
+    }
+
+    public IReadOnlyList<string> GetNormalizedNotchNavItems()
+    {
+        var allowed = AllAvailableNotchNavItems.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var raw in (NotchNavItemsCsv ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var canonical = AllAvailableNotchNavItems.FirstOrDefault(a => string.Equals(a, raw, StringComparison.OrdinalIgnoreCase));
+            if (canonical != null && allowed.Contains(canonical) && seen.Add(canonical))
+            {
+                list.Add(canonical);
+            }
+        }
+
+        return list.Count > 0 ? list : DefaultNotchNavItems.ToList();
+    }
+
+    public void RestoreDefaultAlertSettings()
+    {
+        AlertHighCpuEnabled = true;
+        AlertHighCpuThreshold = 90.0;
+        AlertHighRamEnabled = true;
+        AlertHighRamThreshold = 88.0;
+        AlertLowDiskEnabled = true;
+        AlertLowDiskThresholdGb = 10.0;
+        AlertNetworkDisconnectedEnabled = true;
+        AlertBatteryLowEnabled = true;
+        AlertBatteryLowThreshold = 20;
+        AlertChargingStartedEnabled = true;
+        AlertVolumeMutedEnabled = false;
+
+        AlertCpuTempEnabled = true;
+        AlertCpuTempThresholdC = 85.0;
+        AlertHighGpuEnabled = true;
+        AlertHighGpuThreshold = 90.0;
+        AlertGpuTempEnabled = true;
+        AlertGpuTempThresholdC = 83.0;
+        AlertSystemPerformanceWarningEnabled = true;
+        AlertResourceRecoveryEnabled = true;
+
+        AlertBatteryCriticalEnabled = true;
+        AlertBatteryCriticalThreshold = 10;
+        AlertBatteryFullEnabled = true;
+        AlertChargerDisconnectedEnabled = true;
+        AlertPowerSaverEnabled = true;
+        AlertChargingCompletedEnabled = true;
+
+        AlertDiskCriticalEnabled = true;
+        AlertDiskCriticalThresholdGb = 4.0;
+        AlertStorageDisconnectedEnabled = true;
+
+        AlertInternetRestoredEnabled = true;
+        AlertWifiReconnectedEnabled = true;
+        AlertNetworkSpeedLowEnabled = false;
+        AlertNetworkSpeedMinKbps = 256.0;
+        AlertNetworkUnstableEnabled = true;
+
+        AlertVolumeAboveEnabled = false;
+        AlertVolumeAboveThreshold = 85;
+        AlertVolumeUnmutedEnabled = false;
+        AlertAudioDeviceChangedEnabled = true;
+
+        AlertAppNotRespondingEnabled = true;
+        AlertAppRecoveredEnabled = true;
+        AlertAppNotificationsBridgeEnabled = true;
+
+        GlobalAlertPriority = AlertPriority.Normal;
+        AlertBehavior = AlertBehaviorMode.NotchAndBanner;
+        ShowAlertsInExpandedNotch = true;
     }
 
     /// <summary>

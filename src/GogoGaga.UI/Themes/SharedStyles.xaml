@@ -642,12 +642,18 @@
         </Setter>
     </Style>
 
-    <!-- ListBox & ListBoxItem -->
+    <!-- ListBox & ListBoxItem (Virtualized Smooth Defaults) -->
     <Style TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
         <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.PanningMode" Value="VerticalOnly" />
+        <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="False" />
     </Style>
 
     <Style TargetType="ListBoxItem">
@@ -885,12 +891,11 @@
         <Setter Property="BorderThickness" Value="0" />
     </Style>
 
-    <!-- Global Ultra-Smooth 60/120Hz Inertia ScrollViewer -->
+    <!-- Native Responsive Precision Touchpad & Mouse-Wheel ScrollViewer (no software inertia blocking) -->
     <Style TargetType="ScrollViewer">
-        <Setter Property="CanContentScroll" Value="False" />
         <Setter Property="PanningMode" Value="VerticalOnly" />
-        <Setter Property="PanningDeceleration" Value="0.0018" />
-        <Setter Property="behaviors:SmoothScrollBehavior.IsEnabled" Value="True" />
+        <Setter Property="PanningDeceleration" Value="0.002" />
+        <Setter Property="IsDeferredScrollingEnabled" Value="False" />
     </Style>
 
     <!-- Minimal ScrollBar with themed thumb -->

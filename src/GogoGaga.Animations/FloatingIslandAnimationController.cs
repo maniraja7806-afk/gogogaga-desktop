@@ -15,7 +15,7 @@ public sealed class FloatingIslandAnimationController
 {
     public const int ExpandDurationMs = 300;
     public const int CollapseDurationMs = 500;
-    public const int HoverExitGraceMs = 75;
+    public const int HoverExitGraceMs = 340;
 
     private int _transitionVersion;
 

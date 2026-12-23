@@ -18,6 +18,7 @@ namespace GogoGaga.App;
 
 public partial class App : System.Windows.Application
 {
+    private Mutex? _singleInstanceMutex;
     private ServiceProvider? _services;
     private System.Windows.Forms.NotifyIcon? _trayIcon;
     private IslandWindow? _islandWindow;
@@ -30,6 +31,14 @@ public partial class App : System.Windows.Application
 
     protected override async void OnStartup(StartupEventArgs e)
     {
+        string sanitizedUser = new string((Environment.UserName ?? "default").Where(char.IsLetterOrDigit).ToArray());
+        _singleInstanceMutex = new Mutex(true, $@"Local\GogoGaga_Desktop_SingleInstance_{sanitizedUser}", out bool createdNew);
+        if (!createdNew)
+        {
+            Shutdown(0);
+            return;
+        }
+
         base.OnStartup(e);
         AppPaths.EnsureDirectories();
 
@@ -317,6 +326,9 @@ public partial class App : System.Windows.Application
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
             }
+            try { _singleInstanceMutex?.ReleaseMutex(); } catch { }
+            _singleInstanceMutex?.Dispose();
+            _singleInstanceMutex = null;
             Log.CloseAndFlush();
             Shutdown();
         }

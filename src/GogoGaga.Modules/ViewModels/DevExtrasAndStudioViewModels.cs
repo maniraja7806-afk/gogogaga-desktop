@@ -398,6 +398,9 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
     public IReadOnlyList<IslandMonitorLayout> MonitorLayouts { get; } = Enum.GetValues<IslandMonitorLayout>();
     public IReadOnlyList<MascotPersonality> Personalities { get; } = Enum.GetValues<MascotPersonality>();
     public IReadOnlyList<MediaControlMode> MediaModes { get; } = Enum.GetValues<MediaControlMode>();
+    public IReadOnlyList<AlertPriority> AlertPriorities { get; } = Enum.GetValues<AlertPriority>();
+    public IReadOnlyList<AlertBehaviorMode> AlertBehaviors { get; } = Enum.GetValues<AlertBehaviorMode>();
+    public IReadOnlyList<CompactDisplayContentMode> CompactDisplayModes { get; } = Enum.GetValues<CompactDisplayContentMode>();
     public IReadOnlyList<MonitorDescriptor> Monitors { get; private set; } = DesktopWindowHelper.GetMonitors();
 
     [ObservableProperty] private CustomizationProfile _editableProfile = new();
@@ -795,6 +798,17 @@ public sealed partial class CustomizationStudioViewModel : ObservableObject
         HasUnsavedChanges = true;
         StatusMessage = "Reset preview to defaults. Click Save Changes to persist.";
         return Task.CompletedTask;
+    }
+
+    [RelayCommand]
+    public async Task RestoreDefaultAlertSettingsAsync()
+    {
+        EditableProfile.RestoreDefaultAlertSettings();
+        var updated = EditableProfile.Clone();
+        SyncFromProfile(updated);
+        await _islandSettings.SaveAsync(EditableProfile);
+        HasUnsavedChanges = false;
+        StatusMessage = "System alert settings restored to defaults and saved.";
     }
 
     private static bool IsValidHexColor(string? hex)

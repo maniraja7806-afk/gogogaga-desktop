@@ -26,6 +26,7 @@ public sealed class IslandPositioningService : IDisposable
     private readonly ISettingsService _settings;
     private readonly IStorageRepository _repository;
     private readonly List<MonitorPositionRecord> _cachedMonitorPositions = new();
+    private readonly System.Timers.Timer _restoreDebounceTimer;
     private string _activeRestoredMonitorId = string.Empty;
 
     public event EventHandler? PositionPersistenceRequested;
@@ -35,11 +36,14 @@ public sealed class IslandPositioningService : IDisposable
     {
         _settings = settings;
         _repository = repository;
+        _restoreDebounceTimer = new System.Timers.Timer(200) { AutoReset = false };
+        _restoreDebounceTimer.Elapsed += (_, _) => DisplayOrPowerRestored?.Invoke(this, EventArgs.Empty);
 
         try
         {
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            SystemEvents.SessionSwitch += OnSessionSwitch;
         }
         catch { }
     }
@@ -298,21 +302,42 @@ public sealed class IslandPositioningService : IDisposable
         if (e.Mode == PowerModes.Suspend)
             PositionPersistenceRequested?.Invoke(this, EventArgs.Empty);
         else if (e.Mode == PowerModes.Resume)
-            DisplayOrPowerRestored?.Invoke(this, EventArgs.Empty);
+            ScheduleDebouncedRestore();
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason == SessionSwitchReason.SessionLock)
+            PositionPersistenceRequested?.Invoke(this, EventArgs.Empty);
+        else if (e.Reason == SessionSwitchReason.SessionUnlock)
+            ScheduleDebouncedRestore();
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
-        // Only notify to validate monitor availability or adjust resolution/DPI without unexpected jump
-        DisplayOrPowerRestored?.Invoke(this, EventArgs.Empty);
+        // Debounce display/DPI re-enumeration so DWM finishes settling before repositioning
+        ScheduleDebouncedRestore();
+    }
+
+    private void ScheduleDebouncedRestore()
+    {
+        try
+        {
+            _restoreDebounceTimer.Stop();
+            _restoreDebounceTimer.Start();
+        }
+        catch { }
     }
 
     public void Dispose()
     {
         try
         {
+            _restoreDebounceTimer.Stop();
+            _restoreDebounceTimer.Dispose();
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            SystemEvents.SessionSwitch -= OnSessionSwitch;
         }
         catch { }
     }

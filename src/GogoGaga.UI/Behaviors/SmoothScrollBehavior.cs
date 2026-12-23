@@ -38,6 +38,16 @@ public static class SmoothScrollBehavior
     public static double GetDampingSpeed(DependencyObject obj) => (double)obj.GetValue(DampingSpeedProperty);
     public static void SetDampingSpeed(DependencyObject obj, double value) => obj.SetValue(DampingSpeedProperty, value);
 
+    public static readonly DependencyProperty BubbleNestedWheelProperty =
+        DependencyProperty.RegisterAttached(
+            "BubbleNestedWheel",
+            typeof(bool),
+            typeof(SmoothScrollBehavior),
+            new PropertyMetadata(false, OnBubbleNestedWheelChanged));
+
+    public static bool GetBubbleNestedWheel(DependencyObject obj) => (bool)obj.GetValue(BubbleNestedWheelProperty);
+    public static void SetBubbleNestedWheel(DependencyObject obj, bool value) => obj.SetValue(BubbleNestedWheelProperty, value);
+
     public static double StepExponentialInertia(double currentOffset, double targetOffset, double dtSeconds, double dampingSpeed = 12.5)
     {
         double dt = Math.Clamp(dtSeconds, 0.001, 0.05);
@@ -75,6 +85,66 @@ public static class SmoothScrollBehavior
             sv.Unloaded -= OnUnloaded;
             sv.ClearValue(StateProperty);
         }
+    }
+
+    private static void OnBubbleNestedWheelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not UIElement el) return;
+        if (e.NewValue is true)
+        {
+            el.PreviewMouseWheel += OnNestedPreviewMouseWheel;
+        }
+        else
+        {
+            el.PreviewMouseWheel -= OnNestedPreviewMouseWheel;
+        }
+    }
+
+    private static void OnNestedPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not DependencyObject d) return;
+        var innerSv = d as ScrollViewer ?? FindVisualChild<ScrollViewer>(d);
+        if (innerSv == null) return;
+
+        bool atTop = e.Delta > 0 && innerSv.VerticalOffset <= 0.5;
+        bool atBottom = e.Delta < 0 && innerSv.VerticalOffset >= innerSv.ScrollableHeight - 0.5;
+        if (innerSv.ScrollableHeight <= 0.5 || atTop || atBottom)
+        {
+            var parentSv = FindVisualParent<ScrollViewer>(d);
+            if (parentSv != null)
+            {
+                e.Handled = true;
+                var forwarded = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+                {
+                    RoutedEvent = UIElement.MouseWheelEvent,
+                    Source = d
+                };
+                parentSv.RaiseEvent(forwarded);
+            }
+        }
+    }
+
+    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T match) return match;
+            var nested = FindVisualChild<T>(child);
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+
+    private static T? FindVisualParent<T>(DependencyObject child) where T : DependencyObject
+    {
+        var cur = VisualTreeHelper.GetParent(child);
+        while (cur != null)
+        {
+            if (cur is T match) return match;
+            cur = VisualTreeHelper.GetParent(cur);
+        }
+        return null;
     }
 
     private static void OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)

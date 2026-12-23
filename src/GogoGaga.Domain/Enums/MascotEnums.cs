@@ -324,3 +324,24 @@ public enum MessageBannerStyle
     Accent = 1,
     SubtleGlow = 2
 }
+
+public enum AlertPriority
+{
+    Low = 0,
+    Normal = 1,
+    High = 2,
+    Critical = 3
+}
+
+public enum AlertBehaviorMode
+{
+    NotchAndBanner = 0,
+    ExpandedNotchOnly = 1,
+    SilentLog = 2
+}
+
+public enum CompactDisplayContentMode
+{
+    MascotEyes = 0,
+    SystemStatus = 1
+}

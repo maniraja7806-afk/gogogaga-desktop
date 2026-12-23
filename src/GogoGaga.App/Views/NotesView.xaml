@@ -20,7 +20,8 @@
                     <Button Content="+ New" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateNoteCommand}" HorizontalAlignment="Right" />
                 </DockPanel>
                 <TextBox Grid.Row="1" Style="{StaticResource ModernTextBoxStyle}" Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" ToolTip="Search notes" />
-                <ListBox Grid.Row="2" ItemsSource="{Binding Notes}" SelectedItem="{Binding SelectedNote}" Background="Transparent" BorderThickness="0">
+                <ListBox Grid.Row="2" ItemsSource="{Binding Notes}" SelectedItem="{Binding SelectedNote}" Background="Transparent" BorderThickness="0"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="9" Padding="10" Margin="0,0,0,6">

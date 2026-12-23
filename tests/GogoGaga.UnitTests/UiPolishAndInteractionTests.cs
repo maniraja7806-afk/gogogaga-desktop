@@ -914,23 +914,25 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             var refreshMethod = islandType.GetMethod("RefreshHud", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var rootGrid = (FrameworkElement)islandWin.Content;
 
-            // Render collapsed fixed-size rounded Notch over wallpaper strip (exact actual IslandWindow dimensions!)
+            // Render collapsed auto-fitted Eye Mode rounded Notch over wallpaper strip (0 px flush top margin)
             refreshMethod.Invoke(islandWin, null);
-            double expectedCompactWinW = CustomizationProfile.FixedCompactWidth + 28.0; // 224
-            double expectedCompactWinH = CustomizationProfile.FixedCompactHeight + 3.0 + 14.0; // 55
-            Assert.Equal(expectedCompactWinW, islandWin.Width);
-            Assert.Equal(expectedCompactWinH, islandWin.Height);
-            Assert.Equal(expectedCompactWinW, islandWin.MinWidth);
-            Assert.Equal(expectedCompactWinW, islandWin.MaxWidth);
-            Assert.Equal(expectedCompactWinH, islandWin.MinHeight);
-            Assert.Equal(expectedCompactWinH, islandWin.MaxHeight);
+            double expectedEyeWinW = CustomizationProfile.EyeModeCompactWidth + 28.0; // 146
+            double expectedEyeWinH = CustomizationProfile.EyeModeCompactHeight + 14.0; // 50
+            double expectedStatusWinW = CustomizationProfile.FixedCompactWidth + 28.0; // 224
+            double expectedStatusWinH = CustomizationProfile.FixedCompactHeight + 14.0; // 52
+            Assert.Equal(expectedEyeWinW, islandWin.Width);
+            Assert.Equal(expectedEyeWinH, islandWin.Height);
+            Assert.Equal(expectedEyeWinW, islandWin.MinWidth);
+            Assert.Equal(expectedEyeWinW, islandWin.MaxWidth);
+            Assert.Equal(expectedEyeWinH, islandWin.MinHeight);
+            Assert.Equal(expectedEyeWinH, islandWin.MaxHeight);
 
             var shellBorder = (Border)islandWin.FindName("IslandShell");
             Assert.Equal(new Thickness(1), shellBorder.BorderThickness);
-            Assert.Equal(19, shellBorder.CornerRadius.TopLeft);
-            Assert.Equal(19, shellBorder.CornerRadius.TopRight);
-            Assert.Equal(19, shellBorder.CornerRadius.BottomLeft);
-            Assert.Equal(19, shellBorder.CornerRadius.BottomRight);
+            Assert.Equal(18, shellBorder.CornerRadius.TopLeft);
+            Assert.Equal(18, shellBorder.CornerRadius.TopRight);
+            Assert.Equal(18, shellBorder.CornerRadius.BottomLeft);
+            Assert.Equal(18, shellBorder.CornerRadius.BottomRight);
 
             // Verify switching eye designs updates the real live notch mascot immediately without restarting
             var compactMascot = (GogoGaga.Mascot.Rendering.GogoMascotControl)islandWin.FindName("CompactMascot");
@@ -944,18 +946,24 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             islandType.GetMethod("SyncMascotPresets", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, null);
             Assert.Equal(EyeStyle.Vayli, compactMascot.EyePreset.Style);
 
-            // Verify Exclusive Eye-Only Mode hides clock/music/battery/widgets even when music plays,
-            // and temporary notifications overlay smoothly without resizing fixed 224x55 compact notch
+            // Verify Exclusive Eye-Only Mode hides clock/music/battery/widgets even when music plays
             var musicVm = (MusicPlayerViewModel)ResolveForTest(typeof(MusicPlayerViewModel));
             musicVm.TrackTitle = "Very Long Song Title That Must Be Truncated Inside Compact Notch";
             musicVm.IsPlaying = true;
             refreshMethod.Invoke(islandWin, null);
-            Assert.Equal(expectedCompactWinW, islandWin.Width);
-            Assert.Equal(expectedCompactWinH, islandWin.Height);
+            Assert.Equal(expectedEyeWinW, islandWin.Width);
+            Assert.Equal(expectedEyeWinH, islandWin.Height);
             Assert.Equal(Visibility.Visible, compactMascot.Visibility);
             Assert.Equal(Visibility.Collapsed, ((FrameworkElement)islandWin.FindName("CompactCenterPanel")).Visibility);
             Assert.Equal(Visibility.Collapsed, ((FrameworkElement)islandWin.FindName("CompactRightGroup")).Visibility);
             Assert.Equal(Visibility.Collapsed, ((FrameworkElement)islandWin.FindName("NotificationDot")).Visibility);
+
+            var animField = islandType.GetField("_animation", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            var animCtrl = (FloatingIslandAnimationController)animField.GetValue(islandWin)!;
+            var cornerDepProp = (DependencyProperty)islandType.GetField("AnimatedCornerRadiusProperty", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+            var compactGrid = (Grid)islandWin.FindName("CompactView");
+            var expandedGrid = (Grid)islandWin.FindName("ExpandedView");
+            var minimalBar = (Border)islandWin.FindName("MinimalBarView");
 
             var showBannerMethod = islandType.GetMethod("ShowTemporaryBanner", BindingFlags.NonPublic | BindingFlags.Instance)!;
             showBannerMethod.Invoke(islandWin, new object[] { "Build Succeeded", NotificationCategory.System });
@@ -963,8 +971,6 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             var tempNotifText = (TextBlock)islandWin.FindName("CompactQueueNotifText");
             Assert.Equal(Visibility.Visible, tempNotifHost.Visibility);
             Assert.Equal("Build Succeeded", tempNotifText.Text);
-            Assert.Equal(expectedCompactWinW, islandWin.Width);
-            Assert.Equal(expectedCompactWinH, islandWin.Height);
 
             var queueField = islandType.GetField("_notificationQueue", BindingFlags.NonPublic | BindingFlags.Instance)!;
             var notifQueue = (SmartNotchNotificationQueue)queueField.GetValue(islandWin)!;
@@ -972,9 +978,22 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             Assert.False(notifQueue.IsShowingNotification);
 
             musicVm.IsPlaying = false;
-            refreshMethod.Invoke(islandWin, null);
 
-            var cornerDepProp = (DependencyProperty)islandType.GetField("AnimatedCornerRadiusProperty", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+            // Verify switching from Eye Mode to System Status Mode displays clock + battery and snaps cleanly
+            var statusProf = _settings.Current.Clone();
+            statusProf.EyeOnlyMode = false;
+            statusProf.RestingLayout = NotchRestingLayout.Corners;
+            _settings.SaveAsync(statusProf).GetAwaiter().GetResult();
+            animCtrl.SnapToState(islandWin, cornerDepProp, expectedStatusWinW, expectedStatusWinH, 100, 0, 18, compactGrid, expandedGrid, minimalBar, isExpanded: false, isMinimalCollapsed: false);
+            refreshMethod.Invoke(islandWin, null);
+            Assert.Equal(Visibility.Collapsed, compactMascot.Visibility);
+            Assert.Equal(Visibility.Visible, ((FrameworkElement)islandWin.FindName("CompactLeftTimeText")).Visibility);
+            Assert.Equal(Visibility.Visible, ((FrameworkElement)islandWin.FindName("CompactBatteryCluster")).Visibility);
+
+            // Switch back to Eye Mode for clean screenshot render
+            _settings.SaveAsync(prof).GetAwaiter().GetResult();
+            animCtrl.SnapToState(islandWin, cornerDepProp, expectedEyeWinW, expectedEyeWinH, 100, 0, 18, compactGrid, expandedGrid, minimalBar, isExpanded: false, isMinimalCollapsed: false);
+            refreshMethod.Invoke(islandWin, null);
             var collapsedStage = new Grid { Width = 620, Height = 120 };
             collapsedStage.Background = new LinearGradientBrush(
                 Color.FromRgb(0x63, 0xB3, 0xED),
@@ -1000,17 +1019,21 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             RenderAndMaybeSave(collapsedStage, "notch_edge_light_smooth.png", 620, 140);
             edgeOverlay.IsLightEnabled = false;
 
-            // Switch IslandWindow to expanded Bento state, verify separate expanded size, and snap back to exact compact dimensions
+            // Switch IslandWindow to expanded Bento state, verify in-place navigation inside SAME panel, and snap back cleanly
             islandType.GetMethod("SetExpanded", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, new object[] { true });
-            var animField = islandType.GetField("_animation", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            var animCtrl = (FloatingIslandAnimationController)animField.GetValue(islandWin)!;
-            var compactGrid = (Grid)islandWin.FindName("CompactView");
-            var expandedGrid = (Grid)islandWin.FindName("ExpandedView");
-            var minimalBar = (Border)islandWin.FindName("MinimalBarView");
             animCtrl.SnapToState(islandWin, cornerDepProp, 788, 398, 100, 0, 22, compactGrid, expandedGrid, minimalBar, isExpanded: true, isMinimalCollapsed: false);
             Assert.Equal(788, islandWin.Width);
             Assert.Equal(398, islandWin.Height);
             refreshMethod.Invoke(islandWin, null);
+
+            var navMethod = islandType.GetMethod("NavigateInPlace", BindingFlags.NonPublic | BindingFlags.Instance)!;
+            foreach (string route in new[] { "Clipboard", "Notes", "Focus", "System", "Alerts", "Settings", "NavCustomizer", "Home" })
+            {
+                navMethod.Invoke(islandWin, new object[] { route, false });
+                Assert.Equal(Visibility.Visible, ((FrameworkElement)islandWin.FindName($"Page{route}")).Visibility);
+                Assert.Equal(788, islandWin.Width);
+                Assert.Equal(398, islandWin.Height);
+            }
 
             // Render expanded Bento view cleanly
             collapsedStage.Children.Clear();
@@ -1026,13 +1049,13 @@ public sealed class UiPolishAndInteractionTests : IDisposable
             expandedStage.Children.Add(rootGrid);
             RenderAndMaybeSave(expandedStage, "notch_expanded_bento.png", 840, 440);
 
-            // Collapse back and ensure exact fixed compact size is re-locked
+            // Collapse back and ensure tight fitted Eye Mode compact size is re-locked
             islandType.GetMethod("SetExpanded", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(islandWin, new object[] { false });
-            animCtrl.SnapToState(islandWin, cornerDepProp, expectedCompactWinW, expectedCompactWinH, 100, 0, 18, compactGrid, expandedGrid, minimalBar, isExpanded: false, isMinimalCollapsed: false);
-            Assert.Equal(expectedCompactWinW, islandWin.Width);
-            Assert.Equal(expectedCompactWinH, islandWin.Height);
-            Assert.Equal(expectedCompactWinW, islandWin.MinWidth);
-            Assert.Equal(expectedCompactWinH, islandWin.MaxHeight);
+            animCtrl.SnapToState(islandWin, cornerDepProp, expectedEyeWinW, expectedEyeWinH, 100, 0, 18, compactGrid, expandedGrid, minimalBar, isExpanded: false, isMinimalCollapsed: false);
+            Assert.Equal(expectedEyeWinW, islandWin.Width);
+            Assert.Equal(expectedEyeWinH, islandWin.Height);
+            Assert.Equal(expectedEyeWinW, islandWin.MinWidth);
+            Assert.Equal(expectedEyeWinH, islandWin.MaxHeight);
 
             islandWin.Close();
         });
@@ -1119,6 +1142,135 @@ public sealed class UiPolishAndInteractionTests : IDisposable
         Assert.Equal(NotchRestingLayout.EyesOnly, builtInDefault.RestingLayout);
         Assert.Equal(2.0, builtInDefault.NotificationDurationSeconds);
         Assert.Equal(2, builtInDefault.NotificationToastDurationSeconds);
+    }
+
+    [Fact]
+    public void BatteryTelemetry_ParseSystemPowerStatus_ReportsRealPercentagesChargingFullSaverAndUnavailable()
+    {
+        var normal = GogoGaga.Windows.Services.SystemMonitorService.ParseSystemPowerStatus(new Win32Native.SYSTEM_POWER_STATUS
+        {
+            ACLineStatus = 0, BatteryFlag = 1, BatteryLifePercent = 63, SystemStatusFlag = 0, BatteryLifeTime = 10800
+        });
+        Assert.True(normal.HasBattery);
+        Assert.False(normal.IsUnavailable);
+        Assert.False(normal.IsCharging);
+        Assert.Equal(63, normal.Percent);
+        Assert.Equal("Normal Battery", normal.StateLabel);
+
+        var critical = GogoGaga.Windows.Services.SystemMonitorService.ParseSystemPowerStatus(new Win32Native.SYSTEM_POWER_STATUS
+        {
+            ACLineStatus = 0, BatteryFlag = 4, BatteryLifePercent = 10, SystemStatusFlag = 1, BatteryLifeTime = 900
+        });
+        Assert.Equal(10, critical.Percent);
+        Assert.True(critical.IsBatterySaverOn);
+        Assert.Equal("Battery Saver", critical.StateLabel);
+
+        var full = GogoGaga.Windows.Services.SystemMonitorService.ParseSystemPowerStatus(new Win32Native.SYSTEM_POWER_STATUS
+        {
+            ACLineStatus = 1, BatteryFlag = 1, BatteryLifePercent = 100, SystemStatusFlag = 0, BatteryLifeTime = -1
+        });
+        Assert.True(full.IsFullyCharged);
+        Assert.Equal("Fully Charged", full.StateLabel);
+
+        var charging = GogoGaga.Windows.Services.SystemMonitorService.ParseSystemPowerStatus(new Win32Native.SYSTEM_POWER_STATUS
+        {
+            ACLineStatus = 1, BatteryFlag = 8, BatteryLifePercent = 48, SystemStatusFlag = 0, BatteryLifeTime = -1
+        });
+        Assert.True(charging.IsCharging);
+        Assert.Equal("Charging", charging.StateLabel);
+
+        var desktop = GogoGaga.Windows.Services.SystemMonitorService.ParseSystemPowerStatus(new Win32Native.SYSTEM_POWER_STATUS
+        {
+            ACLineStatus = 1, BatteryFlag = 128, BatteryLifePercent = 255
+        });
+        Assert.False(desktop.HasBattery);
+        Assert.Equal("No Battery", desktop.StateLabel);
+
+        var unavailable = GogoGaga.Windows.Services.SystemMonitorService.ParseSystemPowerStatus(new Win32Native.SYSTEM_POWER_STATUS
+        {
+            ACLineStatus = 255, BatteryFlag = 255, BatteryLifePercent = 255
+        });
+        Assert.True(unavailable.IsUnavailable);
+        Assert.Equal("Unavailable", unavailable.StateLabel);
+    }
+
+    [Fact]
+    public void FloatingIslandInteractionController_AntiFlickerStateMachine_PreventsHoverReopenAfterExplicitCollapse()
+    {
+        var ctrl = new FloatingIslandInteractionController();
+        Assert.True(ctrl.CanExpandOnHover(isExpanded: false, isTransitioning: false, expandOnHover: true, NotchOpenTrigger.Hover, nowMs: 1000));
+
+        // Explicit collapse suppresses hover re-open while cursor hasn't exited the shell
+        ctrl.MarkExplicitCollapse(1000);
+        Assert.False(ctrl.CanExpandOnHover(isExpanded: false, isTransitioning: false, expandOnHover: true, NotchOpenTrigger.Hover, nowMs: 1100));
+        Assert.False(ctrl.CanExpandOnHover(isExpanded: false, isTransitioning: false, expandOnHover: true, NotchOpenTrigger.Hover, nowMs: 2500));
+
+        // Once pointer genuinely exits and re-enters, hover expansion is unlocked cleanly
+        ctrl.NotifyPointerExitedShell();
+        Assert.True(ctrl.CanExpandOnHover(isExpanded: false, isTransitioning: false, expandOnHover: true, NotchOpenTrigger.Hover, nowMs: 2600));
+    }
+
+    [Fact]
+    public void SystemAlertEvaluator_CoversAllCategoriesWithCooldownAndRecoveryHysteresis()
+    {
+        var profile = new CustomizationProfile
+        {
+            AlertVolumeAboveEnabled = true,
+            AlertVolumeAboveThreshold = 85
+        };
+        var evaluator = new SystemAlertEvaluator { DefaultCooldown = TimeSpan.FromSeconds(60) };
+        var drives = new List<GogoGaga.Windows.Services.DiskDriveInfoItem>
+        {
+            new("C:\\", "System", 500, 497, 3.0, 99.4),
+            new("D:\\", "USB", 64, 10, 54, 15.6)
+        };
+        var t0 = new DateTime(2026, 12, 23, 10, 0, 0, DateTimeKind.Utc);
+
+        var highSnap = new GogoGaga.Windows.Services.SystemMetricsSnapshot(
+            95.0, "CPU", 8, 15, 1, 16, 93.0, 497, 500, 99.4, 0, 0, drives,
+            8, false, true, 600, "8% • Critical", 10, 5,
+            new GogoGaga.Windows.Services.WifiStatusSnapshot("OfficeWiFi", "Connected", 80, "Wi-Fi", 10, 5),
+            TimeSpan.FromHours(1), false, true, false, "Critical Battery");
+        var audio = new AudioEndpointSnapshot(92, false, "Speakers", false, "", false);
+        var procs = new List<GogoGaga.Windows.Services.ProcessResourceItem>
+        {
+            new(1234, "FrozenApp", 1, 100, 0, "Not Responding", false, null)
+        };
+
+        var alerts = evaluator.Evaluate(profile, highSnap, audio, true, 92.0, true, 88.0, false, 0, procs, t0);
+        Assert.Contains(alerts, a => a.Key == "HighCpu" && a.Category == "System");
+        Assert.Contains(alerts, a => a.Key == "HighRam");
+        Assert.Contains(alerts, a => a.Key == "CpuTemp");
+        Assert.Contains(alerts, a => a.Key == "HighGpu");
+        Assert.Contains(alerts, a => a.Key == "BatCritical" && a.Category == "Battery");
+        Assert.Contains(alerts, a => a.Key == "DiskCritical" && a.Category == "Storage");
+        Assert.Contains(alerts, a => a.Key == "VolHigh" && a.Category == "Audio");
+        Assert.Contains(alerts, a => a.Key == "AppHung:FrozenApp" && a.Category == "Application");
+
+        // Re-evaluating inside cooldown must NOT spam identical unchanged alerts
+        var noSpam = evaluator.Evaluate(profile, highSnap, audio, true, 92.0, true, 88.0, false, 0, procs, t0.AddSeconds(10));
+        Assert.DoesNotContain(noSpam, a => a.Key == "HighCpu");
+
+        // Resource recovery, USB disconnect, charger connected, Wi-Fi drop, audio device change, app recovery
+        var normalSnap = new GogoGaga.Windows.Services.SystemMetricsSnapshot(
+            22.0, "CPU", 8, 6, 10, 16, 37.0, 300, 500, 60.0, 0, 0,
+            new List<GogoGaga.Windows.Services.DiskDriveInfoItem> { new("C:\\", "System", 500, 300, 200, 60.0) },
+            99, true, true, -1, "99% • Charging", 0, 0,
+            new GogoGaga.Windows.Services.WifiStatusSnapshot("Not Connected", "Disconnected", 0, "None", 0, 0),
+            TimeSpan.FromHours(1), false, false, true, "Fully Charged");
+        var audio2 = new AudioEndpointSnapshot(40, false, "Bluetooth Headphones", false, "", false);
+        var procs2 = new List<GogoGaga.Windows.Services.ProcessResourceItem>
+        {
+            new(1234, "FrozenApp", 1, 100, 0, "Running", false, null)
+        };
+
+        var recoveryAlerts = evaluator.Evaluate(profile, normalSnap, audio2, true, 12.0, true, 50.0, false, 0, procs2, t0.AddSeconds(65));
+        Assert.Contains(recoveryAlerts, a => a.IsRecovery && a.Key == "HighCpu:Rec");
+        Assert.Contains(recoveryAlerts, a => a.Key == "ChargingStart");
+        Assert.Contains(recoveryAlerts, a => a.Key == "DriveRemoved:D:\\");
+        Assert.Contains(recoveryAlerts, a => a.Key == "NetDown");
+        Assert.Contains(recoveryAlerts, a => a.Key == "AudioDeviceChanged");
+        Assert.Contains(recoveryAlerts, a => a.Key == "AppRecovered:FrozenApp");
     }
 
     private static double ComputeContrastRatio(Color fg, Color bg)

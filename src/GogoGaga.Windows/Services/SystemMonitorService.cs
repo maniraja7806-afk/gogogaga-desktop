@@ -59,7 +59,11 @@ public sealed record SystemMetricsSnapshot(
     double NetworkDownKbps,
     double NetworkUpKbps,
     WifiStatusSnapshot Wifi,
-    TimeSpan Uptime);
+    TimeSpan Uptime,
+    bool IsBatteryUnavailable = false,
+    bool IsBatterySaverOn = false,
+    bool IsFullyCharged = false,
+    string BatteryStateLabel = "Normal");
 
 public sealed class SystemMonitorService
 {
@@ -98,7 +102,7 @@ public sealed class SystemMonitorService
         var drives = SampleAllDrives();
         var sysDrive = drives.FirstOrDefault();
         var (diskReadKbps, diskWriteKbps) = SampleDiskIoKbps();
-        var (batPct, charging, hasBat, batRemSecs, batText) = SampleBattery();
+        var (batPct, charging, hasBat, batRemSecs, batText, batUnavail, batSaver, batFull, batLabel) = SampleBattery();
         var (downKbps, upKbps, adapterName, netConnected) = SampleNetwork();
         var wifi = SampleWifiStatus(adapterName, netConnected, downKbps, upKbps);
         var uptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
@@ -125,7 +129,11 @@ public sealed class SystemMonitorService
             downKbps,
             upKbps,
             wifi,
-            uptime);
+            uptime,
+            batUnavail,
+            batSaver,
+            batFull,
+            batLabel);
     }
 
     public IReadOnlyList<ProcessResourceItem> SampleTopProcesses(string sortBy = "CPU", int maxCount = 60)
@@ -342,28 +350,64 @@ public sealed class SystemMonitorService
         return (Math.Round(readDelta / 1024.0 / secs, 1), Math.Round(writeDelta / 1024.0 / secs, 1));
     }
 
-    private static (int Percent, bool IsCharging, bool HasBattery, int RemainingSecs, string StatusText) SampleBattery()
+    public static (int Percent, bool IsCharging, bool HasBattery, int RemainingSecs, string StatusText, bool IsUnavailable, bool IsBatterySaverOn, bool IsFullyCharged, string StateLabel) SampleBattery()
     {
         try
         {
-            var status = System.Windows.Forms.SystemInformation.PowerStatus;
-            bool hasBat = (status.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) == 0;
-            if (!hasBat)
-                return (0, false, false, -1, "No battery detected (AC Desktop)");
+            if (!Win32Native.GetSystemPowerStatus(out var status))
+            {
+                return (0, false, false, -1, "Battery telemetry unavailable", true, false, false, "Unavailable");
+            }
 
-            int pct = (int)Math.Clamp(Math.Round(status.BatteryLifePercent * 100), 0, 100);
-            bool charging = status.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online;
-            int rem = status.BatteryLifeRemaining;
-            string remText = rem > 0
-                ? $" • {TimeSpan.FromSeconds(rem):h\\h\\ mm\\m} left"
-                : string.Empty;
-            string text = charging ? $"{pct}% (Charging • AC Connected)" : $"{pct}% (Discharging{remText})";
-            return (pct, charging, true, rem, text);
+            return ParseSystemPowerStatus(status);
         }
         catch
         {
-            return (0, false, false, -1, "No battery detected");
+            return (0, false, false, -1, "Battery telemetry unavailable", true, false, false, "Unavailable");
         }
+    }
+
+    public static (int Percent, bool IsCharging, bool HasBattery, int RemainingSecs, string StatusText, bool IsUnavailable, bool IsBatterySaverOn, bool IsFullyCharged, string StateLabel) ParseSystemPowerStatus(Win32Native.SYSTEM_POWER_STATUS status)
+    {
+        bool noBattery = status.BatteryFlag != 255 && (status.BatteryFlag & 128) != 0;
+        if (noBattery)
+        {
+            return (0, false, false, -1, "No battery detected (AC Desktop)", false, status.SystemStatusFlag == 1, false, "No Battery");
+        }
+
+        bool isUnavailable = status.BatteryLifePercent == 255 || status.BatteryFlag == 255;
+        if (isUnavailable)
+        {
+            return (0, status.ACLineStatus == 1, false, -1, "Battery telemetry unavailable", true, status.SystemStatusFlag == 1, false, "Unavailable");
+        }
+
+        int pct = Math.Clamp((int)status.BatteryLifePercent, 0, 100);
+        bool acOnline = status.ACLineStatus == 1;
+        bool flagCharging = (status.BatteryFlag & 8) != 0;
+        bool isCharging = flagCharging || (acOnline && pct < 100);
+        bool isFullyCharged = acOnline && pct >= 99 && !flagCharging;
+        bool isSaver = status.SystemStatusFlag == 1;
+        int rem = status.BatteryLifeTime > 0 ? status.BatteryLifeTime : -1;
+
+        string stateLabel = isFullyCharged ? "Fully Charged"
+            : flagCharging ? "Charging"
+            : acOnline ? "Plugged In"
+            : isSaver ? "Battery Saver"
+            : pct <= 10 ? "Critical Battery"
+            : pct <= 25 ? "Low Battery"
+            : "Normal Battery";
+
+        string remText = rem > 0
+            ? $" • {TimeSpan.FromSeconds(rem):h\\h\\ mm\\m} left"
+            : string.Empty;
+
+        string summary = isFullyCharged
+            ? $"{pct}% • Fully Charged (AC)"
+            : isCharging
+                ? $"{pct}% • Charging (AC Connected)"
+                : $"{pct}% • {stateLabel}{remText}";
+
+        return (pct, isCharging, true, rem, summary, false, isSaver, isFullyCharged, stateLabel);
     }
 
     private (double DownKbps, double UpKbps, string AdapterName, bool Connected) SampleNetwork()
@@ -470,7 +514,7 @@ public sealed class SystemMonitorService
         return new WifiStatusSnapshot(anyNetUp ? "Wired / Virtual" : "Not Connected", status, anyNetUp ? 100 : 0, activeAdapter, downKbps, upKbps);
     }
 
-    public static (bool HasGpu, double GpuPercent, bool HasTemperature, double TempCelsius) SampleOptionalGpuAndThermal()
+    public static (bool HasGpu, double GpuPercent, bool HasCpuTemp, double CpuTempCelsius, bool HasGpuTemp, double GpuTempCelsius) SampleOptionalGpuAndThermal()
     {
         bool hasGpu = false;
         double gpuPct = 0;
@@ -502,8 +546,10 @@ public sealed class SystemMonitorService
         }
         catch { }
 
-        bool hasTemp = false;
-        double tempC = 0;
+        bool hasCpuTemp = false;
+        double cpuTempC = 0;
+        bool hasGpuTemp = false;
+        double gpuTempC = 0;
         try
         {
             if (PerformanceCounterCategory.Exists("Thermal Zone Information"))
@@ -517,9 +563,20 @@ public sealed class SystemMonitorService
                         float raw = pc.NextValue();
                         if (raw > 200.0f && raw < 450.0f)
                         {
-                            tempC = Math.Round(raw - 273.15, 1);
-                            hasTemp = true;
-                            break;
+                            double c = Math.Round(raw - 273.15, 1);
+                            if (inst.Contains("GPU", StringComparison.OrdinalIgnoreCase) || inst.Contains("VGA", StringComparison.OrdinalIgnoreCase))
+                            {
+                                if (!hasGpuTemp)
+                                {
+                                    gpuTempC = c;
+                                    hasGpuTemp = true;
+                                }
+                            }
+                            else if (!hasCpuTemp)
+                            {
+                                cpuTempC = c;
+                                hasCpuTemp = true;
+                            }
                         }
                     }
                     catch { }
@@ -528,7 +585,7 @@ public sealed class SystemMonitorService
         }
         catch { }
 
-        return (hasGpu, gpuPct, hasTemp, tempC);
+        return (hasGpu, gpuPct, hasCpuTemp, cpuTempC, hasGpuTemp, gpuTempC);
     }
 
     [StructLayout(LayoutKind.Sequential)]
